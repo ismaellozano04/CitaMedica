@@ -1,0 +1,1595 @@
+(function (modules) {
+  modules.views = Object.freeze({
+    createRenderers(context) {
+      const {
+        getState, ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
+        CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
+        FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_PASS_MIN, BACKUP_PASS_MIN, esc, futureDateStr,
+        formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
+        getPrepInfo, findConflict, getMember
+      } = context;
+      const state = new Proxy({}, { get: (_, property) => getState()[property] });
+
+      function renderMemberColorPicker(currentColor, action, label, memberIndex = null) {
+        const existingMember = memberIndex !== null;
+        return `
+          <div class="member-color-picker" role="group" aria-label="${esc(existingMember ? `Color de ${label}` : label)}">
+            ${MEMBER_COLORS.map(color => {
+              const id = existingMember
+                ? `member-color-${memberIndex}-${color.hex.slice(1)}`
+                : `new-member-color-${color.hex.slice(1)}`;
+              const actionLabel = existingMember
+                ? `Cambiar color de ${label} a ${color.name}`
+                : `Elegir color ${color.name}`;
+              return `
+                <button
+                  type="button"
+                  id="${id}"
+                  class="member-color-swatch"
+                  data-action="${action}"
+                  data-color="${color.hex}"
+                  ${existingMember ? `data-member-index="${memberIndex}"` : ''}
+                  style="--swatch-color:${color.hex};"
+                  aria-label="${esc(actionLabel)}"
+                  aria-pressed="${currentColor === color.hex ? 'true' : 'false'}"
+                  title="${esc(color.name)}"
+                ></button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+function renderFooter() {
+  return `
+    <div class="app-footer xs-text muted">
+      <span>Galenia · ${APP_VERSION} · ${ui.isOnline ? 'En línea' : 'Sin conexión'}</span>
+      <button type="button" class="policy-link xs-text" data-action="open-privacy-policy" aria-haspopup="dialog" aria-controls="privacyModal">
+        Política de privacidad
+      </button>
+    </div>
+  `;
+}
+
+function renderPrivacyPolicy() {
+  return `
+    <div class="privacy-policy stack-md">
+      <div class="row-between">
+        <h2 id="privacyTitle">Política de privacidad</h2>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="close-privacy" aria-label="Cerrar política de privacidad">Cerrar</button>
+      </div>
+
+      <p class="sm-text muted">Información de privacidad de Galenia ${APP_VERSION}. Los campos marcados como pendientes deben completarse con datos reales antes de distribuir la aplicación.</p>
+
+      <section>
+        <h3>Responsable y contacto</h3>
+        <p>Responsable indicado: <strong>Ismael Lozano (España).</strong></p>
+        <p>Contacto para privacidad y ejercicio de derechos: <a href="mailto:prueba@gmail.com">prueba@gmail.com</a>.</p>
+      </section>
+
+      <section>
+        <h3>Finalidad y base jurídica</h3>
+        <p>Galenia ayuda a organizar información familiar de salud, citas, medicación, vacunas y recordatorios. La base jurídica aplicable y las condiciones para tratar datos de salud deben ser determinadas por el responsable según quién use la app y con qué finalidad: <strong>pendiente de definir.</strong></p>
+      </section>
+
+      <section>
+        <h3>Datos que gestiona</h3>
+        <p>La app puede guardar nombres, códigos familiares, datos de salud (como tarjeta sanitaria, alergias y notas), citas, medicación, vacunas, preferencias y un registro de actividad.</p>
+      </section>
+
+      <section>
+        <h3>Almacenamiento en el dispositivo</h3>
+        <p>El uso local no requiere activar la sincronización. Los datos se guardan en el navegador de este dispositivo y se cifran con Web Crypto. Si no se puede cifrar y guardar el contenido cifrado, Galenia bloquea el guardado de cambios nuevos. El PIN de acceso es un bloqueo visual y no una clave adicional de cifrado. Una copia creada por una versión anterior sin cifrar puede seguir en el navegador hasta que se migre o se elimine. Si no activas la sincronización, no existe una copia remota de recuperación: perder el dispositivo o borrar los datos del navegador puede hacer que la información no se pueda recuperar. Exporta copias cifradas, guárdalas en un lugar seguro y comprueba que puedes restaurarlas; sin la frase secreta correcta tampoco se puede abrir una copia.</p>
+      </section>
+
+      <section>
+        <h3>Sincronización opcional</h3>
+        <p>Está desactivada por defecto y necesita una autorización independiente en Ajustes. Si la activas, Galenia cifra el contenido antes de enviarlo al proyecto Supabase HTTPS que se configure; también envía un identificador derivado del código familiar y la fecha de actualización. Este proyecto no define un proveedor ni una región: la identidad del proveedor, su región y sus condiciones deben verificarse y documentarse antes de autorizar. Las pestañas Galenia abiertas con el mismo código familiar también pueden sincronizarse entre sí en este navegador.</p>
+      </section>
+
+      <section>
+        <h3>Exportar o compartir</h3>
+        <p>Las copias de seguridad y los archivos de citas pueden contener datos personales o de salud. Al exportarlos o compartirlos, tú eliges dónde se guardan o a qué servicio se envían. Mantén la frase de las copias cifradas separada del archivo y comprueba la restauración antes de depender de ella.</p>
+      </section>
+
+      <section>
+        <h3>Conservación y borrado</h3>
+        <p>En el dispositivo, los datos permanecen hasta que los elimines desde Galenia o borres los datos del navegador. El plazo para copias remotas, registros y copias de seguridad está <strong>pendiente de definir</strong> según el proveedor que se configure. Galenia intenta eliminar la copia remota cuando usas la opción de borrado, pero no puede garantizar las políticas o copias del proveedor.</p>
+      </section>
+
+      <section>
+        <h3>Derechos y reclamaciones</h3>
+        <p>Para solicitar acceso, rectificación, supresión u otros derechos de protección de datos, contacta con el responsable en <a href="mailto:prueba@gmail.com">prueba@gmail.com</a>. Si el tratamiento está sujeto a la autoridad española, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (AEPD).</p>
+      </section>
+
+      <div class="privacy-policy-notice sm-text" role="note">
+        Esta información aún no es una política legal lista para publicación. Faltan confirmar la base jurídica aplicable, el proveedor y la región de nube, y los plazos remotos de conservación. No se han inventado esos datos.
+      </div>
+    </div>
+  `;
+}
+
+function renderDrawer() {
+  const sheet = document.getElementById('drawerSheet');
+  const fontLabel = state.fontScale === 'normal' ? 'Normal' : state.fontScale === 'lg' ? 'Grande' : 'Muy grande';
+  sheet.innerHTML = `
+    <button type="button" class="drawer-item" data-action="open-cip">
+      <span class="drawer-item-left">${ICONS.cardId} Tarjeta sanitaria</span>
+    </button>
+    <div style="height:1px;background:var(--border);margin:4px 8px;"></div>
+    <button type="button" class="drawer-item" data-action="cycle-font-drawer">
+      <span class="drawer-item-left"><strong style="width:18px;text-align:center;">Aa</strong> Tamaño de letra</span>
+      <span class="drawer-badge">${fontLabel}</span>
+    </button>
+    <button type="button" class="drawer-item" data-action="toggle-privacy-drawer">
+      <span class="drawer-item-left">${state.privacy ? ICONS.eyeOff : ICONS.eye} Privacidad</span>
+      <span class="drawer-badge">${state.privacy ? 'Oculto' : 'Visible'}</span>
+    </button>
+    <button type="button" class="drawer-item" data-action="toggle-dark-drawer">
+      <span class="drawer-item-left">${state.darkMode ? ICONS.sun : ICONS.moon} Tema</span>
+      <span class="drawer-badge">${state.darkMode ? 'Oscuro' : 'Claro'}</span>
+    </button>
+    <div style="height:1px;background:var(--border);margin:4px 8px;"></div>
+    <button type="button" class="drawer-item" style="color:var(--danger);" data-action="logout">
+      <span class="drawer-item-left">${ICONS.logout} Salir al inicio</span>
+    </button>
+    <div class="xs-text muted" style="text-align:center;padding:6px 8px;">
+      ${ui.isOnline ? ui.syncStatusText : 'Modo sin conexión'} · ${APP_VERSION}
+    </div>
+  `;
+}
+
+/* 1. Pantalla de Consentimiento Informado RGPD/LOPDGDD */
+function renderGdprConsent() {
+  return `
+    <div class="app-shell" style="display:flex;flex-direction:column;justify-content:space-between;padding-bottom:32px;">
+      <header class="topbar">
+        <div></div>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" data-action="cycle-font" title="Tamaño de letra" aria-label="Cambiar tamaño de letra">
+            <span>Aa</span>
+            <span class="icon-btn-label">Letra</span>
+          </button>
+          <button type="button" class="icon-btn" data-action="toggle-dark" title="Tema" aria-label="Cambiar tema claro u oscuro">
+            ${state.darkMode ? ICONS.sun : ICONS.moon}
+            <span class="icon-btn-label">Tema</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="appMain" tabindex="-1" class="stack-md view-animate" style="margin:auto 0;padding:16px 0;">
+        <div style="text-align:center;" class="stack-sm">
+          <div class="brand-squircle hero-logo">${ICONS.heartPulse}</div>
+          <h1 class="brand-name" style="font-size:1.55rem;">Bienvenido a Galenia</h1>
+          <p class="sm-text muted" style="margin:0;">Organiza la salud familiar con control sobre tus datos</p>
+        </div>
+
+        <div class="card stack-sm sm-text">
+          <div class="bold">Uso local de Galenia</div>
+          <div class="stack-xs muted" style="line-height:1.48;">
+            <div>• Los datos de salud se guardan cifrados en este dispositivo. Si el navegador no puede cifrar y guardar los cambios, la app bloquea el guardado.</div>
+            <div>• <strong>PIN de administrador opcional (6 dígitos):</strong> Protege acciones delicadas y puede bloquear la pantalla al abrir Galenia o tras inactividad. Incluye una clave de recuperación.</div>
+            <div>• Galenia es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
+            <div>• La sincronización no se activa al continuar. Puedes autorizarla por separado en Ajustes; es opcional y requiere una confirmación específica.</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" style="margin-top:8px;" data-action="accept-gdpr">
+            Aceptar uso local y continuar sin nube
+          </button>
+        </div>
+
+        ${renderFooter()}
+      </main>
+    </div>
+  `;
+}
+
+/* Pantalla de inicio / bienvenida (sin datos médicos expuestos y con entrada directa) */
+function renderLogin() {
+  const codeLen = (state.familyCode || '').length;
+  return `
+    <div class="app-shell" style="display:flex;flex-direction:column;justify-content:space-between;padding-bottom:32px;">
+      <header class="topbar">
+        <div></div>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" data-action="cycle-font" title="Tamaño de letra" aria-label="Cambiar tamaño de letra">
+            <span>Aa</span>
+            <span class="icon-btn-label">Letra</span>
+          </button>
+          <button type="button" class="icon-btn" data-action="toggle-dark" title="Tema" aria-label="Cambiar tema claro u oscuro">
+            ${state.darkMode ? ICONS.sun : ICONS.moon}
+            <span class="icon-btn-label">Tema</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="appMain" tabindex="-1" class="stack-lg view-animate" style="margin:auto 0;padding:16px 0;">
+        <div style="text-align:center;" class="stack-sm">
+          <div class="brand-squircle hero-logo">${ICONS.heartPulse}</div>
+          <h1 class="brand-name" style="font-size:1.65rem;">Galenia</h1>
+          <p class="muted" style="margin:0 auto;max-width:340px;">
+            La salud de tu familia, ordenada y tranquila en un solo lugar.
+          </p>
+        </div>
+
+        <form class="card stack-md" id="onboardingForm">
+          <div class="field">
+            <label class="field-label" for="loginCodeInput">
+              <span>Código de familia</span>
+              <span id="loginCodeCounter" class="xs-text">${codeLen}/${FAMILY_CODE_MAX} · Mín. ${FAMILY_CODE_MIN}</span>
+            </label>
+            <input id="loginCodeInput" class="input-box bold" type="text" minlength="${FAMILY_CODE_MIN}" maxlength="${FAMILY_CODE_MAX}" value="${esc(state.familyCode)}" style="letter-spacing:0.06em;text-transform:uppercase;" required />
+          </div>
+
+          <div class="xs-text muted" style="line-height:1.45;">
+            ${ICONS.shieldCheck} <strong>El código familiar identifica la familia; no es una contraseña.</strong> Para proteger la pantalla al volver a Galenia, activa el bloqueo opcional con PIN en Ajustes.
+          </div>
+
+          ${ui.loginError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.loginError)}</span></div>` : ''}
+
+          <button type="submit" class="btn btn-primary btn-block">
+            Entrar en mi familia
+          </button>
+        </form>
+
+        <div class="card row-between">
+          <div>
+            <div class="bold sm-text">Urgencias médicas</div>
+            <div class="xs-text muted">Acceso directo al teléfono europeo 112</div>
+          </div>
+          <a href="tel:112" class="btn btn-danger-soft btn-sm">
+            ${ICONS.phone} Llamar 112
+          </a>
+        </div>
+
+        ${renderFooter()}
+      </main>
+    </div>
+  `;
+}
+
+function renderAppLock() {
+  const hasAdminPin = !!(state.adminPinHash && state.adminPinSalt);
+  return `
+    <div class="app-shell lock-shell">
+      <main id="appMain" tabindex="-1" class="lock-main">
+        <div class="card stack-md lock-card">
+          <div class="brand-squircle hero-logo">${ICONS.lock}</div>
+          <div class="stack-xs" style="text-align:center;">
+            <h1 id="appLockTitle">Galenia está bloqueada</h1>
+            <p class="sm-text muted">Introduce tu PIN de administrador para volver a ver los datos familiares. Este bloqueo oculta la pantalla; no añade cifrado al almacén local.</p>
+          </div>
+
+          ${!ui.lockReady ? `
+            <div class="sm-text muted" role="status" aria-live="polite">Preparando el almacén cifrado…</div>
+          ` : ui.appLockError ? `
+            <div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.appLockError)}</span></div>
+          ` : ''}
+
+          ${ui.lockReady && hasAdminPin ? `
+            <form id="appUnlockForm" class="stack-sm">
+              <div class="field">
+                <label class="field-label" for="appUnlockPinInput">PIN de administrador (6 cifras)</label>
+                <input id="appUnlockPinInput" class="input-box bold" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" aria-describedby="appLockHelp" required />
+              </div>
+              <div id="appUnlockError" class="conflict-banner" role="alert" hidden></div>
+              <p id="appLockHelp" class="xs-text muted" style="margin:0;">Se bloqueará al abrir Galenia y tras 5 minutos sin actividad.</p>
+              <button type="submit" class="btn btn-primary btn-block">Desbloquear</button>
+            </form>
+          ` : ui.lockReady && !hasAdminPin ? `
+            <div class="conflict-banner" role="alert">${ICONS.alert} <span>El PIN no está disponible. Usa la clave de recuperación para definir uno nuevo o restaura una copia si el almacén está incompleto.</span></div>
+          ` : ''}
+
+          ${ui.lockReady ? `
+            <div class="stack-sm lock-recovery">
+              <button type="button" class="policy-link sm-text" data-action="toggle-recovery-box">¿Olvidaste el PIN? Recuperar acceso</button>
+              <div id="adminRecoveryBox" class="stack-sm" style="display:none;text-align:left;">
+                <div class="field">
+                  <label class="field-label xs-text" for="adminRecoveryInput">Clave de recuperación (REC-XXXX-XXXX)</label>
+                  <input id="adminRecoveryInput" class="input-box bold" type="text" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label class="field-label xs-text" for="adminRecoveryNewPinInput">Nuevo PIN de 6 cifras</label>
+                  <input id="adminRecoveryNewPinInput" class="input-box bold" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" />
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="verify-recovery-code">Restablecer PIN y desbloquear</button>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      </main>
+      ${renderFooter()}
+    </div>
+  `;
+}
+
+/* Cabecera compacta en móvil; conserva acciones directas en pantallas amplias. */
+function renderHeader() {
+  return `
+    <header class="topbar">
+      <div class="brand-inline">
+        <div class="brand-squircle">${ICONS.heartPulse}</div>
+        <div class="brand-text-col">
+          <span class="brand-name">Galenia</span>
+          <span class="sync-subtext">
+            <span class="sync-dot ${ui.isOnline ? '' : 'offline'}"></span>
+            ${state.simpleReadOnlyMode ? 'Modo sencillo' : esc(ui.isOnline ? ui.syncStatusText : 'Sin conexión')}
+          </span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="desktop-only">
+          <button type="button" class="icon-btn" data-action="open-cip" title="Tarjeta sanitaria" aria-label="Tarjeta sanitaria">
+            ${ICONS.cardId}
+            <span class="icon-btn-label">Tarjeta</span>
+          </button>
+          <button type="button" class="icon-btn emergency-btn" data-action="open-emergency" title="Emergencia 112" aria-label="Emergencia 112">
+            ${ICONS.crossShield}
+            <span class="icon-btn-label">112</span>
+          </button>
+          <button type="button" class="icon-btn" data-action="cycle-font" title="Tamaño de letra" aria-label="Tamaño de letra">
+            <span>Aa</span>
+            <span class="icon-btn-label">Letra</span>
+          </button>
+          <button type="button" class="icon-btn" data-action="toggle-privacy" title="Privacidad" aria-label="Privacidad">
+            ${state.privacy ? ICONS.eyeOff : ICONS.eye}
+            <span class="icon-btn-label">Ocultar</span>
+          </button>
+          <button type="button" class="icon-btn" data-action="toggle-dark" title="Tema" aria-label="Tema">
+            ${state.darkMode ? ICONS.sun : ICONS.moon}
+            <span class="icon-btn-label">Tema</span>
+          </button>
+          <button type="button" class="icon-btn" data-action="logout" title="Salir al inicio" aria-label="Salir al inicio">
+            ${ICONS.logout}
+            <span class="icon-btn-label">Salir</span>
+          </button>
+        </div>
+
+        <button type="button" class="icon-btn emergency-btn mobile-only" data-action="open-emergency" title="Emergencia 112" aria-label="Emergencia 112">
+          ${ICONS.crossShield}
+          <span class="icon-btn-label">112</span>
+        </button>
+
+        <button type="button" class="icon-btn mobile-only" data-action="open-drawer" aria-label="Menú" aria-haspopup="dialog" aria-controls="drawerBackdrop">
+          ${ICONS.menu}
+          <span class="icon-btn-label">Menú</span>
+        </button>
+      </div>
+    </header>
+  `;
+}
+
+/* Tarjeta semántica de cita */
+function renderApptCard(a) {
+  const p = getMember(a.personId);
+  const badge = getStatusBadge(a);
+  const [y, m, d] = a.date.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const dayStr = String(d).padStart(2, '0');
+  const monStr = MONTHS_ES[(m || 1) - 1];
+  const dowStr = DAYS_SHORT[dt.getDay()];
+  const compText = a.companionId === 'solo' ? 'Va solo/a' : `Con ${getMember(a.companionId).name}`;
+  const prep = getPrepInfo(a.prep);
+  const conflict = findConflict(a, state.appointments);
+
+  return `
+    <article class="appt-card" role="button" tabindex="0" data-action="select-appt" data-id="${a.id}" aria-label="Cita de ${esc(a.specialty)} para ${esc(p.name)} el ${formatShortDate(a.date)} a las ${esc(a.time)}">
+      <div class="appt-main-row">
+        <div class="date-tile">
+          <span class="date-tile-mon">${monStr}</span>
+          <span class="date-tile-day">${dayStr}</span>
+          <span class="date-tile-dow">${dowStr}</span>
+          <span class="date-tile-time">${esc(a.time)}</span>
+        </div>
+
+        <div class="appt-body">
+          <div class="appt-top-line">
+            <h3 class="appt-spec-title">${esc(a.specialty)}</h3>
+            <span class="status-pill ${badge.cls}">${esc(badge.label)}</span>
+          </div>
+
+          <div class="appt-person-line">
+            <span class="person-avatar xs" style="--person-color:${p.color}">${esc(p.name[0])}</span>
+            <span class="bold sm-text">${esc(p.name)}</span>
+            <span class="companion-chip">${ICONS.user} ${esc(compText)}</span>
+            ${prep.id !== 'none' ? `<span class="prep-chip">${ICONS.alert} ${esc(prep.short)}</span>` : ''}
+            ${a.needJustificante ? `<span class="companion-chip">${ICONS.file} ${a.justificanteDone ? 'Justificante ✓' : 'Pedir justificante'}</span>` : ''}
+          </div>
+
+          ${a.hospital ? `<div class="appt-hospital-line sensitive">${esc(a.hospital)}</div>` : ''}
+        </div>
+      </div>
+
+      ${conflict ? `<div class="conflict-banner">${ICONS.alert} <span>${esc(conflict)}</span></div>` : ''}
+    </article>
+  `;
+}
+
+/* Vista 1: Mis citas */
+function renderCitasView() {
+  if (!state.members.length) {
+    return `
+      <div class="card stack-md view-animate" style="text-align:center;padding:30px 18px;">
+        <div class="brand-squircle hero-logo">${ICONS.users}</div>
+        <div>
+          <h1 style="margin:0;font-size:1.3rem;">Empieza creando tu familia</h1>
+          <p class="sm-text muted" style="margin:6px auto 0;max-width:340px;">
+            Añade al primer miembro de tu familia con su grupo sanguíneo, tarjeta sanitaria y alergias para apuntar citas y medicación.
+          </p>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" data-action="switch-tab" data-tab="ajustes">
+          + Añadir primer familiar
+        </button>
+      </div>
+    `;
+  }
+
+  const upcomingAll = state.appointments
+    .filter(a => !a.done && !isPastAppt(a))
+    .sort((a, b) => parseApptDateTime(a) - parseApptDateTime(b));
+
+  const nextAppt = upcomingAll[0] || null;
+  const nextPerson = nextAppt ? getMember(nextAppt.personId) : null;
+  const nextPrep = nextAppt ? getPrepInfo(nextAppt.prep) : null;
+
+  const filteredByPerson = state.appointments.filter(a =>
+    ui.filterPerson === 'all' ? true : a.personId === ui.filterPerson
+  );
+
+  const countProx = filteredByPerson.filter(a => !a.done && !isPastAppt(a)).length;
+  const countRev = filteredByPerson.filter(a => isPastAppt(a)).length;
+  const countHechas = filteredByPerson.filter(a => a.done).length;
+
+  let list = filteredByPerson.filter(a => {
+    if (ui.statusTab === 'proximas') return !a.done && !isPastAppt(a);
+    if (ui.statusTab === 'revisar') return isPastAppt(a);
+    return a.done;
+  });
+
+  if (ui.searchQuery.trim()) {
+    const q = ui.searchQuery.toLowerCase();
+    list = list.filter(a => {
+      const p = getMember(a.personId);
+      return (
+        a.specialty.toLowerCase().includes(q) ||
+        (a.hospital || '').toLowerCase().includes(q) ||
+        (a.doctor || '').toLowerCase().includes(q) ||
+        p.name.toLowerCase().includes(q)
+      );
+    });
+  }
+
+  list.sort((a, b) =>
+    ui.statusTab === 'proximas'
+      ? parseApptDateTime(a) - parseApptDateTime(b)
+      : parseApptDateTime(b) - parseApptDateTime(a)
+  );
+
+  const selectedMember = ui.filterPerson !== 'all' ? getMember(ui.filterPerson) : null;
+
+  return `
+    <div class="stack-md view-animate">
+      ${nextAppt ? `
+        <div class="hero-card" role="button" tabindex="0" data-action="select-appt" data-id="${nextAppt.id}" aria-label="Próxima cita: ${esc(nextAppt.specialty)} para ${esc(nextPerson.name)}">
+          <div style="min-width:0;">
+            <div class="hero-badge"><span class="hero-dot"></span> Próxima cita · ${getStatusBadge(nextAppt).label}</div>
+            <div class="bold" style="font-size:1.06rem;">${esc(nextAppt.specialty)} · ${esc(nextPerson.name)}</div>
+            <div class="sm-text muted sensitive" style="margin-top:2px;">
+              ${formatShortDate(nextAppt.date)} a las ${esc(nextAppt.time)}${nextAppt.hospital ? ` · ${esc(nextAppt.hospital)}` : ''}${nextPrep && nextPrep.id !== 'none' ? ` · ${esc(nextPrep.short)}` : ''}
+            </div>
+          </div>
+          <span class="muted">${ICONS.chevronRight}</span>
+        </div>
+      ` : ''}
+
+      <div class="search-wrap">
+        <span class="search-icon">${ICONS.search}</span>
+        <input
+          id="searchApptInput"
+          class="input-box search-input"
+          type="text"
+          placeholder="Buscar especialidad, hospital, doctor..."
+          value="${esc(ui.searchQuery)}"
+          aria-label="Buscar citas"
+        />
+        ${ui.searchQuery ? `<button type="button" class="search-clear" data-action="clear-search" aria-label="Limpiar búsqueda">✕</button>` : ''}
+      </div>
+
+      <div class="family-grid">
+        <button type="button" class="fpill ${ui.filterPerson === 'all' ? 'on' : ''}" data-action="filter-person" data-person="all">
+          <span class="fpill-left">
+            <span class="spec-badge" style="width:28px;height:28px;border-radius:999px;">${ICONS.users}</span>
+            <span class="fpill-name">Todos</span>
+          </span>
+          <span class="fpill-count">${state.appointments.filter(a => !a.done).length}</span>
+        </button>
+        ${state.members.map(m => {
+          const cnt = state.appointments.filter(a => a.personId === m.id && !a.done).length;
+          return `
+            <button type="button" class="fpill ${ui.filterPerson === m.id ? 'on' : ''}" data-action="filter-person" data-person="${m.id}">
+              <span class="fpill-left">
+                <span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>
+                <span class="fpill-name">${esc(m.name)}</span>
+              </span>
+              <span class="fpill-count">${cnt}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      ${selectedMember ? `
+        <div class="card" style="padding:12px 15px;">
+          <button type="button" class="accordion-header" data-action="toggle-med-card" data-person="${selectedMember.id}" aria-expanded="${ui.expandedMedicalId === selectedMember.id}">
+            <div class="row-wrap">
+              <span class="person-avatar sm" style="--person-color:${selectedMember.color}">${esc(selectedMember.name[0])}</span>
+              <span class="bold sm-text">Ficha médica de ${esc(selectedMember.name)}</span>
+            </div>
+            <span class="xs-text muted bold">${ui.expandedMedicalId === selectedMember.id ? 'Ocultar' : 'Ver ficha'}</span>
+          </button>
+          ${ui.expandedMedicalId === selectedMember.id ? `
+            <div class="sm-text sensitive stack-xs" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+              <div class="row-between">
+                <span><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn-secondary btn-xs" data-action="open-cip-person" data-person="${selectedMember.id}">Mostrar grande</button>
+                  ${selectedMember.healthCard ? `<button type="button" class="btn btn-secondary btn-xs" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}">Copiar</button>` : ''}
+                </div>
+              </div>
+              <div><span class="muted">Grupo sanguíneo:</span> <strong>${esc(selectedMember.blood || '—')}</strong></div>
+              <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(selectedMember.allergies || 'Ninguna')}</strong></div>
+              <div><span class="muted">Notas médicas:</span> ${esc(selectedMember.conditions || 'Sin notas')}</div>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      <div class="seg-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="${ui.statusTab === 'proximas'}" class="seg-tab ${ui.statusTab === 'proximas' ? 'on' : ''}" data-action="status-tab" data-status="proximas">
+          Próximas <span>${countProx}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="${ui.statusTab === 'revisar'}" class="seg-tab ${ui.statusTab === 'revisar' ? 'on' : ''}" data-action="status-tab" data-status="revisar">
+          Por revisar <span>${countRev}</span>
+        </button>
+        <button type="button" role="tab" aria-selected="${ui.statusTab === 'hechas'}" class="seg-tab ${ui.statusTab === 'hechas' ? 'on' : ''}" data-action="status-tab" data-status="hechas">
+          Hechas <span>${countHechas}</span>
+        </button>
+      </div>
+
+      <div class="stack-sm">
+        ${list.length ? list.map(renderApptCard).join('') : `
+          <div class="card" style="text-align:center;padding:28px 16px;">
+            <div class="bold">No hay citas en esta vista</div>
+            <div class="sm-text muted" style="margin:4px 0 14px;">Pulsa Apuntar para registrar una nueva consulta médica.</div>
+            ${!state.simpleReadOnlyMode ? `
+              <button type="button" class="btn btn-primary btn-sm" data-action="switch-tab" data-tab="apuntar">+ Apuntar cita</button>
+            ` : ''}
+          </div>
+        `}
+      </div>
+    </div>
+  `;
+}
+
+/* Detalle de cita médica (respetando Modo Lectura Sencillo) */
+function renderApptDetail() {
+  const a = state.appointments.find(x => x.id === ui.selectedApptId);
+  if (!a) {
+    ui.selectedApptId = null;
+    return renderCitasView();
+  }
+  const p = getMember(a.personId);
+  const badge = getStatusBadge(a);
+  const prep = getPrepInfo(a.prep);
+  const readOnly = !!state.simpleReadOnlyMode;
+
+  return `
+    <div class="stack-md view-animate">
+      <div class="row-between">
+        <button type="button" class="btn btn-secondary btn-sm" data-action="back-citas">
+          ${ICONS.arrowLeft} Volver
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="edit-appt" data-id="${a.id}">
+          ${readOnly ? `${ICONS.lock} Editar cita` : 'Editar cita'}
+        </button>
+      </div>
+
+      <div class="card stack-md">
+        <div class="row-between">
+          <div class="row-wrap">
+            <span class="spec-badge">${esc((a.specialty || 'C')[0].toUpperCase())}</span>
+            <div>
+              <h2 style="margin:0;font-size:1.2rem;">${esc(a.specialty)}</h2>
+              <div class="row-wrap" style="margin-top:4px;">
+                <span class="person-avatar xs" style="--person-color:${p.color}">${esc(p.name[0])}</span>
+                <span class="bold sm-text">${esc(p.name)}</span>
+                ${p.healthCard ? `<button type="button" class="companion-chip" data-action="open-cip-person" data-person="${p.id}">Tarjeta: ${esc(p.healthCard)}</button>` : ''}
+              </div>
+            </div>
+          </div>
+          <span class="status-pill ${badge.cls}">${esc(badge.label)}</span>
+        </div>
+
+        ${prep.id !== 'none' ? `
+          <div class="conflict-banner">
+            ${ICONS.alert} <span>Preparación previa: <strong>${esc(prep.label)}</strong></span>
+          </div>
+        ` : ''}
+
+        <div class="stack-sm sm-text sensitive" style="padding-top:10px;border-top:1px solid var(--border);">
+          <div><strong>${formatShortDate(a.date)}</strong> · <strong>${esc(a.time)} h</strong></div>
+          ${a.hospital ? `<div>Centro: ${esc(a.hospital)} ${a.room ? `(${esc(a.room)})` : ''}</div>` : ''}
+          ${a.doctor ? `<div>Profesional: ${esc(a.doctor)}</div>` : ''}
+          ${a.phone ? `<div>Teléfono: <a href="tel:${esc(a.phone)}" style="color:var(--primary);font-weight:660;">${esc(a.phone)}</a></div>` : ''}
+          ${a.notes ? `<div class="muted" style="margin-top:4px;">${esc(a.notes)}</div>` : ''}
+        </div>
+
+        ${!readOnly ? `
+          <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+            <span class="field-label">¿Quién acompaña a la consulta?</span>
+            <div class="row-wrap">
+              <button type="button" class="fpill ${a.companionId === 'solo' ? 'on' : ''}" style="padding:6px 11px;" data-action="set-companion" data-id="${a.id}" data-comp="solo">
+                <span class="fpill-name">Va solo/a</span>
+              </button>
+              ${state.members.filter(m => m.id !== a.personId).map(m => `
+                <button type="button" class="fpill ${a.companionId === m.id ? 'on' : ''}" style="padding:6px 11px;" data-action="set-companion" data-id="${a.id}" data-comp="${m.id}">
+                  <span class="person-avatar xs" style="--person-color:${m.color}">${esc(m.name[0])}</span>
+                  <span class="fpill-name">${esc(m.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="datetime-row" style="padding-top:6px;">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="share-wa" data-id="${a.id}">
+            ${ICONS.share} Avisar WhatsApp
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="download-ics" data-id="${a.id}">
+            ${ICONS.calendar} Calendario (.ics)
+          </button>
+        </div>
+      </div>
+
+      <div class="card stack-md">
+        <div class="stack-sm">
+          <div class="bold sm-text">${ICONS.file} Para llevar y trámites</div>
+          <div class="check-row">
+            <button type="button" class="check-left" data-action="toggle-detail-justificante" data-id="${a.id}" aria-pressed="${!!a.justificanteDone}">
+              <span class="check-box ${a.justificanteDone ? 'checked' : ''}">${a.justificanteDone ? ICONS.check : ''}</span>
+              <div>
+                <div class="sm-text bold" style="${a.justificanteDone ? 'text-decoration:line-through;opacity:0.65;' : ''}">Pedir justificante médico (trabajo / colegio)</div>
+                <div class="xs-text muted">${a.needJustificante ? 'Marcado como necesario para esta cita' : 'Opcional · Toca si lo vas a pedir'}</div>
+              </div>
+            </button>
+          </div>
+          ${a.docs.map((doc, i) => `
+            <div class="check-row">
+              <button type="button" class="check-left" data-action="toggle-detail-doc" data-id="${a.id}" data-idx="${i}" aria-pressed="${!!doc.checked}">
+                <span class="check-box ${doc.checked ? 'checked' : ''}">${doc.checked ? ICONS.check : ''}</span>
+                <span style="${doc.checked ? 'text-decoration:line-through;opacity:0.6;' : ''}">${esc(doc.text)}</span>
+              </button>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="stack-sm">
+          <div class="bold sm-text">Preguntas para mi médico</div>
+          ${a.questions.length ? a.questions.map((q, i) => `
+            <div class="check-row">
+              <button type="button" class="check-left" data-action="toggle-detail-q" data-id="${a.id}" data-idx="${i}" aria-pressed="${!!q.checked}">
+                <span class="check-box ${q.checked ? 'checked' : ''}">${q.checked ? ICONS.check : ''}</span>
+                <span style="${q.checked ? 'text-decoration:line-through;opacity:0.6;' : ''}">${esc(q.text)}</span>
+              </button>
+            </div>
+          `).join('') : '<div class="xs-text muted">Sin preguntas apuntadas.</div>'}
+        </div>
+      </div>
+
+      <div class="card stack-md">
+        <div class="field">
+          <label class="field-label" for="postNotesTextarea">
+            <span>Notas tras la consulta</span>
+            <span id="liveSaveIndicator" class="xs-text" style="color:var(--primary);">${esc(ui.saveStatusText)}</span>
+          </label>
+          <textarea id="postNotesTextarea" class="textarea-box" data-postnotes-id="${a.id}" ${readOnly ? 'readonly' : ''} placeholder="Indicaciones del médico, tratamiento...">${esc(a.postNotes || '')}</textarea>
+        </div>
+
+        ${!readOnly ? `
+          <div class="stack-sm">
+            <span class="field-label">Programar siguiente revisión</span>
+            <div class="row-wrap">
+              ${[1, 3, 6, 12].map(m => `
+                <button type="button" class="btn btn-secondary btn-sm" data-action="followup" data-id="${a.id}" data-months="${m}">+${m === 12 ? '1 año' : m + ' mes' + (m > 1 ? 'es' : '')}</button>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="${readOnly ? '' : 'datetime-row'}">
+          <button type="button" class="btn ${a.done ? 'btn-secondary' : 'btn-primary'} btn-sm btn-block" data-action="toggle-done" data-id="${a.id}">
+            ${a.done ? 'Reabrir cita' : 'Marcar como hecha ✓'}
+          </button>
+          ${!readOnly ? `
+            <button type="button" class="btn btn-danger-soft btn-sm" data-action="delete-appt" data-id="${a.id}">
+              Eliminar cita
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* Vista 2: Asistente Apuntar en 3 pasos */
+function renderWizardView() {
+  if (!state.members.length) {
+    return `
+      <div class="card stack-md view-animate" style="text-align:center;padding:28px 18px;">
+        <h2 style="margin:0;font-size:1.2rem;">Primero añade un familiar</h2>
+        <p class="sm-text muted" style="margin:0;">Para apuntar una cita médica necesitas registrar antes a la persona en tu familia.</p>
+        <button type="button" class="btn btn-primary btn-block" data-action="switch-tab" data-tab="ajustes">Ir a Ajustes y añadir familiar</button>
+      </div>
+    `;
+  }
+
+  if (ui.confirmApptId) {
+    const a = state.appointments.find(x => x.id === ui.confirmApptId);
+    const p = a ? getMember(a.personId) : state.members[0];
+    return `
+      <div class="card stack-md view-animate" style="text-align:center;padding:26px 18px;" aria-live="polite">
+        <div class="spec-badge" style="margin:0 auto;width:52px;height:52px;border-radius:18px;background:var(--primary-soft);color:var(--primary);border-color:transparent;">
+          ${ICONS.check}
+        </div>
+        <div>
+          <h2 style="margin:0;font-size:1.25rem;">Cita guardada</h2>
+          <p class="sm-text muted" style="margin:6px 0 0;">
+            <strong>${esc(a.specialty)}</strong> para <strong>${esc(p.name)}</strong> el ${formatShortDate(a.date)} a las ${esc(a.time)} h.
+          </p>
+        </div>
+
+        <div class="stack-sm">
+          <div class="row-between xs-text muted">
+            <span>Volviendo a Mis citas automáticamente</span>
+            <strong id="confirmSecLabel">${ui.confirmSeconds}s</strong>
+          </div>
+          <div class="progress-track">
+            <div id="confirmBarFill" class="progress-fill" style="width:${(ui.confirmSeconds / 15) * 100}%"></div>
+          </div>
+        </div>
+
+        <div class="datetime-row">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="share-wa" data-id="${a.id}">${ICONS.share} Avisar grupo</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="download-ics" data-id="${a.id}">${ICONS.calendar} Calendario</button>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-block" data-action="finish-confirm">
+          Listo, ver Mis citas
+        </button>
+      </div>
+    `;
+  }
+
+  const d = ui.wizardData;
+  const quickSpecs = [...CORE_SPECIALTIES, ...state.customSpecialties];
+  const dropdownSpecs = [...new Set([...EXTRA_SPECIALTIES, ...state.customSpecialties])].sort();
+
+  return `
+    <div class="stack-md view-animate">
+      <div>
+        <div class="row-between">
+          <h1 style="margin:0;font-size:1.3rem;">${ui.wizardEditId ? 'Editar cita' : 'Apuntar cita'}</h1>
+          <span class="xs-text bold muted">Paso ${ui.wizardStep} de 3</span>
+        </div>
+        <div class="step-bars">
+          <div class="step-bar ${ui.wizardStep >= 1 ? 'on' : ''}"></div>
+          <div class="step-bar ${ui.wizardStep >= 2 ? 'on' : ''}"></div>
+          <div class="step-bar ${ui.wizardStep >= 3 ? 'on' : ''}"></div>
+        </div>
+      </div>
+
+      ${ui.wizardStep === 1 ? `
+        <div class="card stack-md">
+          <div class="field">
+            <span class="field-label">¿Para quién es la cita?</span>
+            <div class="family-grid">
+              ${state.members.map(m => `
+                <button type="button" class="fpill ${d.personId === m.id ? 'on' : ''}" data-action="wiz-person" data-person="${m.id}">
+                  <span class="fpill-left">
+                    <span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>
+                    <span class="fpill-name">${esc(m.name)}</span>
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">¿Quién acompaña a la consulta?</span>
+            <div class="row-wrap">
+              <button type="button" class="fpill ${d.companionId === 'solo' ? 'on' : ''}" data-action="wiz-companion" data-comp="solo">
+                <span class="fpill-name">Va solo/a</span>
+              </button>
+              ${state.members.filter(m => m.id !== d.personId).map(m => `
+                <button type="button" class="fpill ${d.companionId === m.id ? 'on' : ''}" data-action="wiz-companion" data-comp="${m.id}">
+                  <span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>
+                  <span class="fpill-name">${esc(m.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Especialidad</span>
+            <div class="spec-grid">
+              ${quickSpecs.map(sp => `
+                <button type="button" class="spec-opt ${!ui.otherSpecMode && d.specialty === sp ? 'on' : ''}" data-action="wiz-core-spec" data-spec="${esc(sp)}">
+                  <span class="spec-badge">${esc(sp[0].toUpperCase())}</span>
+                  <span class="spec-opt-label">${esc(sp)}</span>
+                </button>
+              `).join('')}
+              <button type="button" class="spec-opt ${ui.otherSpecMode ? 'on' : ''}" data-action="wiz-other-spec">
+                <span class="spec-badge">···</span>
+                <span class="spec-opt-label">Otras...</span>
+              </button>
+            </div>
+
+            ${ui.otherSpecMode ? `
+              <div class="stack-sm" style="margin-top:8px;">
+                <select id="wizOtherSelect" class="select-box" aria-label="Seleccionar especialidad">
+                  ${dropdownSpecs.map(sp => `<option value="${esc(sp)}" ${d.specialty === sp && !ui.otherCustomText ? 'selected' : ''}>${esc(sp)}</option>`).join('')}
+                  <option value="__custom__" ${ui.otherCustomText || !dropdownSpecs.includes(d.specialty) ? 'selected' : ''}>Escribir otra especialidad...</option>
+                </select>
+                ${ui.otherCustomText || !dropdownSpecs.includes(d.specialty) ? `
+                  <input id="wizCustomSpecInput" class="input-box" type="text" placeholder="Escribe el nombre de la consulta" value="${esc(ui.otherCustomText || d.specialty)}" />
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+
+          <button type="button" class="btn btn-primary btn-block" data-action="wiz-step" data-step="2">Siguiente →</button>
+        </div>
+      ` : ''}
+
+      ${ui.wizardStep === 2 ? `
+        <div class="card stack-md">
+          <div class="datetime-row">
+            <div class="field">
+              <label class="field-label" for="wizDateInput">Fecha</label>
+              <div class="date-picker-box">
+                <span class="date-display-text">${formatShortDate(d.date)}</span>
+                <span class="muted">${ICONS.calendar}</span>
+                <input id="wizDateInput" type="date" class="date-native-overlay" value="${esc(d.date)}" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="wizTimeSelect">Hora</label>
+              <select id="wizTimeSelect" class="select-box">
+                ${TIME_SLOTS.map(t => `<option value="${t}" ${d.time === t ? 'selected' : ''}>${t} h</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Preparación previa</span>
+            <div class="spec-grid">
+              ${PREP_OPTIONS.map(opt => `
+                <button type="button" class="spec-opt ${(d.prep || 'none') === opt.id ? 'on' : ''}" data-action="wiz-prep" data-prep="${opt.id}">
+                  <span class="spec-opt-label">${esc(opt.label)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="wizHospitalInput">Hospital o Centro médico</label>
+            <input id="wizHospitalInput" class="input-box" type="text" placeholder="Hospital Universitario, Centro de salud..." value="${esc(d.hospital)}" />
+          </div>
+
+          <div class="datetime-row">
+            <div class="field">
+              <label class="field-label" for="wizPhoneInput">Teléfono del centro</label>
+              <input id="wizPhoneInput" class="input-box" type="tel" placeholder="Ej. 900 10 20 30" value="${esc(d.phone)}" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="wizRoomInput">Planta o consulta</label>
+              <input id="wizRoomInput" class="input-box" type="text" placeholder="Ej. Planta 2 · Consulta 14" value="${esc(d.room)}" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="wizDoctorInput">Doctor/a</label>
+            <input id="wizDoctorInput" class="input-box" type="text" placeholder="Nombre del médico o especialista" value="${esc(d.doctor)}" />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="wizNotesInput">Notas previas</label>
+            <textarea id="wizNotesInput" class="textarea-box" placeholder="Ej. Acudir en ayunas...">${esc(d.notes)}</textarea>
+          </div>
+
+          <div class="datetime-row">
+            <button type="button" class="btn btn-secondary" data-action="wiz-step" data-step="1">← Atrás</button>
+            <button type="button" class="btn btn-primary" data-action="wiz-step" data-step="3">Siguiente →</button>
+          </div>
+        </div>
+      ` : ''}
+
+      ${ui.wizardStep === 3 ? `
+        <div class="card stack-md">
+          <div class="stack-sm">
+            <span class="field-label">${ICONS.file} Para llevar y trámites</span>
+            <div class="check-row">
+              <button type="button" class="check-left" data-action="wiz-toggle-justificante" aria-pressed="${!!d.needJustificante}">
+                <span class="check-box ${d.needJustificante ? 'checked' : ''}">${d.needJustificante ? ICONS.check : ''}</span>
+                <div>
+                  <div class="sm-text bold">Recordar pedir justificante médico</div>
+                  <div class="xs-text muted">Para trabajo o colegio al terminar la consulta</div>
+                </div>
+              </button>
+            </div>
+            ${d.docs.map((doc, idx) => `
+              <div class="check-row">
+                <button type="button" class="check-left" data-action="wiz-toggle-doc" data-idx="${idx}" aria-pressed="${!!doc.checked}">
+                  <span class="check-box ${doc.checked ? 'checked' : ''}">${doc.checked ? ICONS.check : ''}</span>
+                  <span>${esc(doc.text)}</span>
+                </button>
+                <button type="button" class="btn btn-xs muted" data-action="wiz-del-doc" data-idx="${idx}">Quitar</button>
+              </div>
+            `).join('')}
+            <div class="row-between">
+              <input id="wizNewDocInput" class="input-box" type="text" placeholder="Añadir documento (ej. Volante)" value="${esc(ui.newDocText)}" aria-label="Nuevo documento" />
+              <button type="button" class="btn btn-secondary btn-sm" data-action="wiz-add-doc">+ Añadir</button>
+            </div>
+          </div>
+
+          <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+            <span class="field-label">Preguntas para mi médico</span>
+            ${d.questions.map((q, idx) => `
+              <div class="check-row">
+                <button type="button" class="check-left" data-action="wiz-toggle-q" data-idx="${idx}" aria-pressed="${!!q.checked}">
+                  <span class="check-box ${q.checked ? 'checked' : ''}">${q.checked ? ICONS.check : ''}</span>
+                  <span>${esc(q.text)}</span>
+                </button>
+                <button type="button" class="btn btn-xs muted" data-action="wiz-del-q" data-idx="${idx}">Quitar</button>
+              </div>
+            `).join('')}
+            <div class="row-between">
+              <input id="wizNewQInput" class="input-box" type="text" placeholder="Escribe una pregunta..." value="${esc(ui.newQuestionText)}" aria-label="Nueva pregunta" />
+              <button type="button" class="btn btn-secondary btn-sm" data-action="wiz-add-q">+ Añadir</button>
+            </div>
+          </div>
+
+          ${findConflict(d, state.appointments) ? `
+            <div class="conflict-banner">${ICONS.alert} <span>${esc(findConflict(d, state.appointments))}</span></div>
+          ` : ''}
+
+          <div class="datetime-row">
+            <button type="button" class="btn btn-secondary" data-action="wiz-step" data-step="2">← Atrás</button>
+            <button type="button" class="btn btn-primary" data-action="wiz-save">Guardar cita</button>
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+/* Vista 3: Medicación y Vacunas */
+function renderMedicacionView() {
+  if (!state.members.length) {
+    return `
+      <div class="card stack-md view-animate" style="text-align:center;padding:28px 18px;">
+        <h2 style="margin:0;font-size:1.2rem;">Medicación y Vacunas</h2>
+        <p class="sm-text muted" style="margin:0;">Añade primero a un familiar en Ajustes para llevar el control de sus tratamientos y vacunas.</p>
+        <button type="button" class="btn btn-primary btn-block" data-action="switch-tab" data-tab="ajustes">Ir a Ajustes</button>
+      </div>
+    `;
+  }
+
+  const readOnly = !!state.simpleReadOnlyMode;
+
+  return `
+    <div class="stack-md view-animate">
+      <h1 style="margin:0;font-size:1.3rem;">Medicación y Vacunas</h1>
+
+      ${!readOnly ? `
+        <form class="card stack-sm" id="addMedForm">
+          <div class="bold sm-text">${ICONS.pill} Añadir medicación</div>
+          <div class="datetime-row">
+            <select name="medPerson" class="select-box" aria-label="Familiar">
+              ${state.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
+            </select>
+            <input name="medBoxes" class="input-box" type="number" min="0" value="2" placeholder="Cajas" aria-label="Número de cajas" />
+          </div>
+          <input name="medName" class="input-box" type="text" placeholder="Medicamento y dosis (ej. Ibuprofeno 600)" required aria-label="Nombre del medicamento" />
+          <div class="row-between">
+            <input name="medSched" class="input-box" type="text" placeholder="Pauta (ej. 1 cada 8h)" aria-label="Pauta horaria" />
+            <button type="submit" class="btn btn-primary btn-sm">+ Guardar</button>
+          </div>
+        </form>
+      ` : ''}
+
+      ${state.members.map(m => {
+        const list = state.meds.filter(x => x.personId === m.id);
+        return `
+          <div class="card stack-sm">
+            <div class="row-wrap">
+              <span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>
+              <strong class="sm-text">${esc(m.name)}</strong>
+            </div>
+            ${list.length ? list.map(med => `
+              <div class="row-between" style="padding-top:8px;border-top:1px solid var(--border);">
+                <div class="sensitive">
+                  <div class="bold sm-text">${esc(med.name)}</div>
+                  <div class="xs-text muted">${esc(med.schedule)}</div>
+                  ${med.boxes <= 1 ? `<span class="status-pill week" style="margin-top:4px;">${ICONS.alert} Renovar receta (${med.boxes} caja)</span>` : `<span class="xs-text muted">${med.boxes} cajas disponibles</span>`}
+                </div>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="med-box" data-id="${med.id}" data-delta="-1" aria-label="Restar una caja">-1</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="med-box" data-id="${med.id}" data-delta="1" aria-label="Sumar una caja">+1</button>
+                  ${!readOnly ? `<button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-med" data-id="${med.id}">Quitar</button>` : ''}
+                </div>
+              </div>
+            `).join('') : '<div class="xs-text muted">Sin medicación registrada.</div>'}
+          </div>
+        `;
+      }).join('')}
+
+      <div class="card stack-md">
+        <div>
+          <h2 style="margin:0;font-size:1.1rem;">Registro de vacunas</h2>
+          <div class="xs-text muted">Control de dosis puestas y próximas revisiones</div>
+        </div>
+
+        ${!readOnly ? `
+          <form class="stack-sm" id="addVacForm">
+            <div class="datetime-row">
+              <select name="vacPerson" class="select-box" aria-label="Familiar">
+                ${state.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
+              </select>
+              <input name="vacName" class="input-box" type="text" placeholder="Vacuna (ej. Gripe)" required aria-label="Nombre de la vacuna" />
+            </div>
+
+            <div class="datetime-row">
+              <div class="field">
+                <label class="field-label" for="vacDoneInput">Puesta</label>
+                <div class="date-picker-box">
+                  <span id="vacDoneLabel" class="date-display-text">${formatShortDate(futureDateStr(0))}</span>
+                  <span class="muted">${ICONS.calendar}</span>
+                  <input id="vacDoneInput" name="vacDone" type="date" class="date-native-overlay" value="${futureDateStr(0)}" />
+                </div>
+              </div>
+              <div class="field">
+                <label class="field-label" for="vacNextInput">Próxima</label>
+                <div class="date-picker-box">
+                  <span id="vacNextLabel" class="date-display-text placeholder">Opcional</span>
+                  <span class="muted">${ICONS.calendar}</span>
+                  <input id="vacNextInput" name="vacNext" type="date" class="date-native-overlay" />
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-secondary btn-block">+ Añadir vacuna</button>
+          </form>
+        ` : ''}
+
+        <div class="stack-sm">
+          ${state.vaccines.length ? state.vaccines.map(v => {
+            const p = getMember(v.personId);
+            return `
+              <div class="row-between" style="padding-top:8px;border-top:1px solid var(--border);">
+                <div class="row-wrap">
+                  <span class="person-avatar sm" style="--person-color:${p.color}">${esc(p.name[0])}</span>
+                  <div>
+                    <div class="bold sm-text">${esc(v.name)} · ${esc(p.name)}</div>
+                    <div class="xs-text muted">Puesta: ${formatShortDate(v.dateDone)}${v.nextDate ? ` · Próxima: ${formatShortDate(v.nextDate)}` : ''}</div>
+                  </div>
+                </div>
+                ${!readOnly ? `<button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-vac" data-id="${v.id}">Quitar</button>` : ''}
+              </div>
+            `;
+          }).join('') : '<div class="xs-text muted">Sin vacunas registradas.</div>'}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* Vista 4: Ajustes con PIN de administrador solo para acciones delicadas + Código de recuperación + Modo sencillo + Salir */
+function renderAjustesView() {
+  if (!ui.newMemberColorChosen) {
+    ui.newMemberColor = MEMBER_COLORS.find(option => !state.members.some(member => member.color === option.hex))?.hex
+      || MEMBER_COLORS[0].hex;
+  }
+  const allCatalog = [...new Set([...CORE_SPECIALTIES, ...EXTRA_SPECIALTIES, ...state.customSpecialties])];
+  const q = ui.specSearchInput.trim().toLowerCase();
+  const suggestions = q ? allCatalog.filter(s => s.toLowerCase().includes(q)).slice(0, 6) : [];
+  const savedCount = state.customSpecialties.length;
+  const codeLen = (state.familyCode || '').length;
+  const hasAdminPin = !!(state.adminPinHash && state.adminPinSalt);
+
+  return `
+    <div class="stack-md view-animate">
+      <div class="row-between">
+        <h1 style="margin:0;font-size:1.3rem;">Ajustes de familia</h1>
+        <span id="liveSaveIndicator" class="xs-text bold" style="color:var(--primary);">${esc(ui.saveStatusText)}</span>
+      </div>
+
+      <!-- 1. Familiares y fichas médicas -->
+      <div class="card stack-md">
+        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accMembersOpen" aria-expanded="${ui.accMembersOpen}">
+          <div class="row-wrap">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.users}</span>
+            <div>
+              <div class="bold sm-text">Familiares y fichas médicas</div>
+              <div class="xs-text muted">${state.members.length} ${state.members.length === 1 ? 'miembro registrado' : 'miembros registrados'}</div>
+            </div>
+          </div>
+          <span class="accordion-chevron ${ui.accMembersOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+        </button>
+
+        ${ui.accMembersOpen ? `
+          <div class="stack-md" style="padding-top:10px;border-top:1px solid var(--border);">
+            ${state.members.map((m, idx) => `
+              <div class="member-edit-card">
+                <div class="member-edit-card-header">
+                  <button type="button" class="member-card-toggle" id="memberDetailsToggle_${idx}" data-action="toggle-member-details" data-member-id="${esc(m.id)}" aria-expanded="${ui.expandedMemberId === m.id}" aria-controls="memberDetails_${idx}">
+                    <span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>
+                    <span class="member-card-name">${esc(m.name)}</span>
+                    <span class="accordion-chevron ${ui.expandedMemberId === m.id ? 'open' : ''}">${ICONS.chevronDown}</span>
+                  </button>
+                  <button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-member" data-idx="${idx}">Quitar</button>
+                </div>
+
+                <div id="memberDetails_${idx}" class="member-edit-details stack-sm" ${ui.expandedMemberId === m.id ? '' : 'hidden'}>
+                  <div class="member-color-row">
+                    <span class="field-label xs-text">Color identificativo</span>
+                    ${renderMemberColorPicker(m.color, 'change-member-color', m.name, idx)}
+                  </div>
+
+                  <div class="datetime-row">
+                    <div class="field">
+                      <label class="field-label xs-text" for="memberBlood_${idx}">Grupo sanguíneo</label>
+                      <select id="memberBlood_${idx}" class="select-box" data-member-blood="${idx}">
+                        ${BLOOD_GROUPS.map(bg => `<option value="${bg}" ${m.blood === bg ? 'selected' : ''}>${bg}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div class="field">
+                      <label class="field-label xs-text" for="memberCard_${idx}">Tarjeta sanitaria del país/región</label>
+                      <input id="memberCard_${idx}" class="input-box sensitive" data-member-card="${idx}" value="${esc(m.healthCard || '')}" placeholder="País/región y número" />
+                    </div>
+                  </div>
+
+                  <div class="datetime-row">
+                    <div class="field">
+                      <label class="field-label xs-text" for="memberAllergies_${idx}">Alergias</label>
+                      <input id="memberAllergies_${idx}" class="input-box sensitive" data-member-allergies="${idx}" value="${esc(m.allergies || '')}" placeholder="Ej. Penicilina, Ninguna" />
+                    </div>
+                    <div class="field">
+                      <label class="field-label xs-text" for="memberConditions_${idx}">Notas médicas</label>
+                      <input id="memberConditions_${idx}" class="input-box sensitive" data-member-conditions="${idx}" value="${esc(m.conditions || '')}" placeholder="Ej. Asma, Hipertensión" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+
+            <div class="stack-sm" style="padding-top:12px;border-top:1px solid var(--border);">
+              <span class="field-label">Añadir nuevo familiar</span>
+              <div class="datetime-row">
+                <input id="newMemberNameInput" class="input-box" type="text" placeholder="Nombre (ej. Sofía)" value="${esc(ui.newMemberName)}" aria-label="Nombre del familiar" />
+                <select id="newMemberBloodSelect" class="select-box" aria-label="Grupo sanguíneo">
+                  ${BLOOD_GROUPS.map(bg => `<option value="${bg}" ${ui.newMemberBlood === bg ? 'selected' : ''}>Grupo ${bg}</option>`).join('')}
+                </select>
+              </div>
+              <div class="datetime-row">
+                <input id="newMemberCardInput" class="input-box" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
+                <input id="newMemberAllergiesInput" class="input-box" type="text" placeholder="Alergias (ej. Ninguna)" value="${esc(ui.newMemberAllergies)}" aria-label="Alergias" />
+              </div>
+              <div class="member-add-actions">
+                <div class="stack-xs">
+                  <span class="field-label xs-text">Color del nuevo familiar</span>
+                  ${renderMemberColorPicker(ui.newMemberColor, 'pick-member-color', 'Color del nuevo familiar')}
+                </div>
+                <button type="button" class="btn btn-primary btn-sm btn-block" data-action="add-member">+ Añadir familiar</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- 2. Seguridad, administrador y RGPD -->
+      <div class="card stack-md" id="securitySettingsCard">
+        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accSecurityOpen" aria-expanded="${ui.accSecurityOpen}">
+          <div class="row-wrap">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.shieldCheck}</span>
+            <div>
+              <div class="bold sm-text">Seguridad, administrador y RGPD</div>
+              <div class="xs-text muted">${hasAdminPin ? 'PIN de administrador activo ✓ · Cifrado AES-256' : 'Apertura directa · Configura PIN de administrador'}</div>
+            </div>
+          </div>
+          <span class="accordion-chevron ${ui.accSecurityOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+        </button>
+
+        ${ui.accSecurityOpen ? `
+          <div class="stack-md" style="padding-top:10px;border-top:1px solid var(--border);">
+            <div class="xs-text muted" style="line-height:1.45;">
+              El <strong>PIN de administrador de 6 dígitos</strong> protege acciones delicadas. Si activas el bloqueo de la app, usa ese mismo PIN al abrir Galenia, volver desde segundo plano o tras 5 minutos sin actividad. El bloqueo oculta la pantalla, pero no añade cifrado al almacén local.
+            </div>
+
+            <div class="row-between">
+              <div>
+                <div class="bold sm-text">PIN de administrador (6 dígitos)</div>
+                <div class="xs-text muted">${hasAdminPin ? 'Activo ✓ · Protege exportación, borrado y ajustes' : 'Opcional · Recomendado si lo usan personas mayores'}</div>
+              </div>
+              <div class="row-wrap">
+                ${hasAdminPin ? `
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="change-admin-pin">Cambiar</button>
+                  <button type="button" class="btn btn-danger-soft btn-sm" data-action="remove-pin">Quitar</button>
+                ` : `
+                  <button type="button" class="btn btn-primary btn-sm" data-action="toggle-pin-setup">${ui.showPinSetup ? 'Cancelar' : 'Configurar'}</button>
+                `}
+              </div>
+            </div>
+
+            <div class="row-between">
+              <div>
+                <div class="bold sm-text">Bloqueo de acceso a la app</div>
+                <div class="xs-text muted">${state.appLockEnabled ? 'Activo · Al abrir, volver a la app y tras 5 min de inactividad' : 'Opcional · Usa el PIN de administrador existente'}</div>
+              </div>
+              ${hasAdminPin ? `
+                <button type="button" class="btn ${state.appLockEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-app-lock">
+                  ${state.appLockEnabled ? 'Desactivar' : 'Activar'}
+                </button>
+              ` : `
+                <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-pin-setup">Configurar PIN</button>
+              `}
+            </div>
+
+            ${ui.showPinSetup ? `
+              <div class="stack-sm">
+                <div class="row-between">
+                  <input id="newPinInput" class="input-box bold" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="Nuevo PIN (6 cifras)" value="${esc(ui.newPinInput)}" aria-label="Nuevo PIN de administrador de 6 dígitos" style="letter-spacing:0.25em;" />
+                  <button type="button" class="btn btn-primary btn-sm" data-action="save-new-pin">Guardar</button>
+                </div>
+                ${ui.pinSetupError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.pinSetupError)}</span></div>` : ''}
+              </div>
+            ` : ''}
+
+            ${ui.generatedRecoveryCode ? `
+              <div class="card stack-sm" style="background:var(--surface-elevated);border-color:var(--primary);">
+                <div class="bold sm-text" style="color:var(--primary);">${ICONS.key} Clave de recuperación de un solo uso</div>
+                <div class="xs-text muted">Guarda esta clave en tu propio móvil. Permite restablecer el PIN de 6 dígitos si tus padres lo olvidan:</div>
+                <div class="cip-big-code" style="font-size:1.2rem;background:var(--surface);">${esc(ui.generatedRecoveryCode)}</div>
+                <button type="button" class="btn btn-primary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.generatedRecoveryCode)}">
+                  Copiar clave
+                </button>
+              </div>
+            ` : ''}
+
+            ${hasAdminPin ? `
+              <div style="padding-top:8px;border-top:1px solid var(--border);">
+                <button type="button" class="accordion-header" data-action="toggle-recovery-panel" aria-expanded="${ui.showRecoveryPanel}">
+                  <span class="sm-text bold" style="color:var(--primary);">${ICONS.key} ¿Olvidaste el PIN? Recuperar acceso con clave</span>
+                  <span class="accordion-chevron ${ui.showRecoveryPanel ? 'open' : ''}">${ICONS.chevronDown}</span>
+                </button>
+                ${ui.showRecoveryPanel ? `
+                  <div class="stack-sm" style="margin-top:10px;padding:12px;border-radius:14px;background:var(--surface-elevated);border:1px solid var(--border);">
+                    <div class="xs-text muted">Introduce la clave de recuperación (<strong>REC-XXXX-XXXX</strong>) que guardaste al crear el PIN y define un nuevo PIN de 6 dígitos:</div>
+                    <div class="field">
+                      <label class="field-label xs-text" for="settingsRecoveryCodeInput">Clave de recuperación</label>
+                      <input id="settingsRecoveryCodeInput" class="input-box bold" type="text" placeholder="REC-XXXX-XXXX" value="${esc(ui.settingsRecoveryCodeInput)}" style="background:var(--surface);text-transform:uppercase;letter-spacing:0.06em;" />
+                    </div>
+                    <div class="field">
+                      <label class="field-label xs-text" for="settingsRecoveryNewPinInput">Nuevo PIN de 6 dígitos</label>
+                      <input id="settingsRecoveryNewPinInput" class="input-box bold" type="password" inputmode="numeric" maxlength="6" placeholder="••••••" value="${esc(ui.settingsRecoveryNewPinInput)}" style="background:var(--surface);letter-spacing:0.25em;text-align:center;" />
+                    </div>
+                    ${ui.settingsRecoveryError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.settingsRecoveryError)}</span></div>` : ''}
+                    <button type="button" class="btn btn-primary btn-sm btn-block" data-action="recover-pin-from-settings">
+                      Restablecer PIN ahora
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            <div class="row-between" style="padding-top:8px;border-top:1px solid var(--border);">
+              <div>
+                <div class="bold sm-text">Modo lectura sencillo</div>
+                <div class="xs-text muted">Permite ver y confirmar citas sin editar ni borrar por error</div>
+              </div>
+              <button type="button" class="btn ${state.simpleReadOnlyMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-action="toggle-simple-mode">
+                ${state.simpleReadOnlyMode ? 'Activo ✓' : 'Activar'}
+              </button>
+            </div>
+
+            <div class="row-between" style="padding-top:8px;border-top:1px solid var(--border);">
+              <div>
+                <div class="bold sm-text">Modo privacidad visual</div>
+                <div class="xs-text muted">Difumina centros médicos, tarjetas, notas y medicación</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-privacy">
+                ${state.privacy ? 'Desactivar' : 'Activar'}
+              </button>
+            </div>
+
+            <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+              <div>
+                <div class="bold sm-text">Copias de seguridad cifradas</div>
+                <div class="xs-text muted">Elige una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guarda en Galenia; si la olvidas, no se puede recuperar. El PIN de administrador y su clave de recuperación no se incluyen.</div>
+              </div>
+              <div class="backup-phrase-fields">
+                <div class="field">
+                  <label class="field-label xs-text" for="backupPassphraseInput">Frase secreta</label>
+                  <input id="backupPassphraseInput" class="input-box" type="password" minlength="${BACKUP_PASS_MIN}" autocomplete="new-password" value="${esc(ui.backupPassphrase || '')}" />
+                </div>
+                <div class="field">
+                  <label class="field-label xs-text" for="backupConfirmPassphraseInput">Repite la frase para exportar</label>
+                  <input id="backupConfirmPassphraseInput" class="input-box" type="password" minlength="${BACKUP_PASS_MIN}" autocomplete="new-password" value="${esc(ui.backupConfirmPassphrase || '')}" />
+                </div>
+              </div>
+              <div class="backup-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-action="export-encrypted-backup">
+                  Exportar copia cifrada
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="select-backup">
+                  Restaurar copia (.galenia o JSON antiguo)
+                </button>
+                <input id="importBackupInput" type="file" accept=".galenia,.json,application/json" aria-label="Seleccionar copia de seguridad" hidden />
+              </div>
+            </div>
+
+            ${state.auditLog && state.auditLog.length ? `
+              <div class="stack-xs" style="padding-top:8px;border-top:1px solid var(--border);">
+                <span class="field-label">Registro reciente de actividad</span>
+                ${state.auditLog.slice(0, 4).map(item => `
+                  <div class="row-between xs-text muted">
+                    <span>${esc(item.text)}</span>
+                    <span>${esc(item.at)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <div style="padding-top:8px;border-top:1px solid var(--border);">
+              <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="erase-all-data">
+                Borrar todos los datos (dispositivo y copia remota)
+              </button>
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- 3. Clave familiar y sincronización opcional -->
+      <div class="card stack-md">
+        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accKeyOpen" aria-expanded="${ui.accKeyOpen}">
+          <div class="row-wrap">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.key}</span>
+            <div>
+              <div class="bold sm-text">Clave familiar y sincronización opcional</div>
+              <div class="xs-text muted">Código: <strong>${esc(state.familyCode)}</strong> · ${state.cloudSyncEnabled ? 'Sincronización activa' : 'Solo en este dispositivo'}</div>
+            </div>
+          </div>
+          <span class="accordion-chevron ${ui.accKeyOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+        </button>
+
+        ${ui.accKeyOpen ? `
+          <div class="stack-md" style="padding-top:10px;border-top:1px solid var(--border);">
+            <div class="field">
+              <label class="field-label" for="familyCodeEditInput">
+                <span>Código familiar (${FAMILY_CODE_MIN}–${FAMILY_CODE_MAX} caracteres)</span>
+                <span id="settingsCodeCounter" class="xs-text">${codeLen}/${FAMILY_CODE_MAX} · Mín. ${FAMILY_CODE_MIN}</span>
+              </label>
+              <div class="row-between">
+                <input id="familyCodeEditInput" class="input-box bold" type="text" minlength="${FAMILY_CODE_MIN}" maxlength="${FAMILY_CODE_MAX}" value="${esc(state.familyCode)}" style="letter-spacing:0.05em;text-transform:uppercase;" />
+                <button type="button" class="btn btn-primary btn-sm" data-action="save-family-code">Guardar</button>
+              </div>
+            </div>
+
+            <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+              <div class="xs-text muted">
+                Por defecto, tus datos solo se guardan en este dispositivo. Al activar la sincronización, se cifra el contenido y se envía al servidor Supabase que configures. La app también puede sincronizar pestañas abiertas con el mismo código familiar.
+              </div>
+              <div class="field">
+                <label class="field-label xs-text" for="cloudPassphraseInput">Frase de cifrado (mín. ${CLOUD_PASS_MIN} caracteres)</label>
+                <input id="cloudPassphraseInput" class="input-box" type="password" minlength="${CLOUD_PASS_MIN}" placeholder="Elige una frase larga y única" value="${esc(ui.cloudPassphrase)}" autocomplete="new-password" ${state.cloudSyncEnabled ? 'disabled' : ''} />
+              </div>
+              <div class="field">
+                <label class="field-label xs-text" for="cloudEndpointInput">URL HTTPS del proyecto Supabase</label>
+                <input id="cloudEndpointInput" class="input-box" type="url" placeholder="https://tu-proyecto.supabase.co" value="${esc(state.cloudEndpoint || '')}" autocomplete="url" ${state.cloudSyncEnabled ? 'disabled' : ''} />
+              </div>
+              <div class="field">
+                <label class="field-label xs-text" for="cloudAnonKeyInput">Clave pública cliente (Anon Key)</label>
+                <input id="cloudAnonKeyInput" class="input-box" type="password" placeholder="eyJhbGciOi..." value="${esc(state.cloudAnonKey || '')}" ${state.cloudSyncEnabled ? 'disabled' : ''} />
+              </div>
+              ${state.cloudSyncEnabled ? `
+                <div class="cloud-sync-active xs-text" role="status">
+                  Sincronización autorizada para este servidor. Para cambiar el proveedor o la región, desactívala y retira el consentimiento primero.
+                </div>
+              ` : `
+                <div class="cloud-consent-box">
+                  <label class="cloud-consent-check" for="cloudSyncConsentInput">
+                    <input id="cloudSyncConsentInput" type="checkbox" />
+                    <span>Autorizo voluntariamente la sincronización cifrada de los datos familiares con el servidor indicado arriba. Entiendo que el proveedor y la región los elijo yo.</span>
+                  </label>
+                  <div id="cloudSyncConsentDescription" class="xs-text muted">
+                    Es opcional y distinto del uso local. Puedes retirarlo desactivando la sincronización. Consulta la <button type="button" class="policy-link xs-text" data-action="open-privacy-policy">información de privacidad</button>.
+                  </div>
+                </div>
+              `}
+              <div class="datetime-row">
+                ${state.cloudSyncEnabled ? '' : '<button type="button" class="btn btn-primary btn-sm" data-action="save-cloud-config">Autorizar y activar sincronización</button>'}
+                <button type="button" class="btn btn-secondary btn-sm" data-action="sync-now">Sincronizar</button>
+              </div>
+              ${state.cloudSyncEnabled ? `
+                <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="toggle-cloud-sync">Desactivar y retirar consentimiento</button>
+              ` : ''}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- 4. Especialidades propias -->
+      <div class="card stack-md">
+        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accSpecsOpen" aria-expanded="${ui.accSpecsOpen}">
+          <div>
+            <div class="bold sm-text">Especialidades propias</div>
+            <div class="xs-text muted">${savedCount} ${savedCount === 1 ? 'guardada' : 'guardadas'} en tu lista rápida</div>
+          </div>
+          <span class="accordion-chevron ${ui.accSpecsOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+        </button>
+
+        ${ui.accSpecsOpen ? `
+          <div class="stack-md" style="padding-top:10px;border-top:1px solid var(--border);">
+            <div class="row-wrap">
+              ${savedCount ? state.customSpecialties.map(sp => `
+                <span class="fpill" style="padding:6px 10px;">
+                  <span class="spec-badge" style="width:24px;height:24px;border-radius:8px;font-size:0.78rem;">${esc(sp[0].toUpperCase())}</span>
+                  <span class="sm-text bold">${esc(sp)}</span>
+                  <button type="button" class="btn btn-xs" style="color:var(--danger);margin-left:2px;min-height:28px;padding:0 6px;" data-action="del-custom-spec" data-spec="${esc(sp)}" aria-label="Eliminar ${esc(sp)}">✕</button>
+                </span>
+              `).join('') : '<span class="xs-text muted">Aún no has guardado especialidades extra.</span>'}
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="specSearchInput">Añadir especialidad</label>
+              <div class="row-between">
+                <input id="specSearchInput" class="input-box" type="text" placeholder="Escribe para buscar o crear..." value="${esc(ui.specSearchInput)}" />
+                <button type="button" class="btn btn-primary btn-sm" data-action="add-custom-spec">+ Añadir</button>
+              </div>
+              ${suggestions.length ? `
+                <div class="stack-sm" style="margin-top:6px;">
+                  ${suggestions.map(s => {
+                    const exists = CORE_SPECIALTIES.includes(s) || state.customSpecialties.includes(s);
+                    return `
+                      <div class="check-row" style="padding:8px 12px;">
+                        <span class="sm-text">${esc(s)}</span>
+                        ${exists
+                          ? `<span class="xs-text muted bold">Ya disponible</span>`
+                          : `<button type="button" class="btn btn-secondary btn-xs" data-action="add-suggested-spec" data-spec="${esc(s)}">+ Añadir</button>`
+                        }
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- 5. Instalar Galenia en tu móvil (Android & Safari) -->
+      <div class="card stack-sm">
+        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accPwaOpen" aria-expanded="${ui.accPwaOpen}">
+          <div class="row-wrap">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.smartphone}</span>
+            <div>
+              <div class="bold sm-text">Instalar Galenia en tu móvil</div>
+              <div class="xs-text muted">${ui.isStandalone ? 'Instalada en pantalla de inicio' : 'Acceso directo en Android y Safari'}</div>
+            </div>
+          </div>
+          <span class="accordion-chevron ${ui.accPwaOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+        </button>
+
+        ${ui.accPwaOpen ? `
+          <div class="stack-xs xs-text muted" style="padding-top:10px;border-top:1px solid var(--border);line-height:1.48;">
+            ${ui.deferredInstallPrompt ? `
+              <button type="button" class="btn btn-primary btn-sm btn-block" style="margin-bottom:6px;" data-action="install-pwa-now">
+                Instalar Galenia ahora
+              </button>
+            ` : ''}
+            <div>• <strong>En Safari:</strong> Pulsa el botón <strong>Compartir</strong> (cuadrado con flecha hacia arriba) y elige <strong>Añadir a pantalla de inicio</strong>.</div>
+            <div>• <strong>En Android:</strong> Pulsa los <strong>tres puntos (⋮)</strong> arriba a la derecha y selecciona <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.</div>
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- Salir al inicio -->
+      <div class="card stack-sm" style="padding:14px 16px;">
+        <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="logout">
+          ${ICONS.logout} Salir a la pantalla de inicio
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+/* Dock flotante inferior de 4 pestañas */
+function renderDock() {
+  const badgeCount = state.appointments.filter(a => !a.done).length;
+  return `
+    <div class="bottom-dock-wrap no-print">
+      <nav class="bottom-dock" aria-label="Navegación principal">
+        <button type="button" class="dock-btn ${ui.tab === 'citas' ? 'on' : ''}" data-action="switch-tab" data-tab="citas" ${ui.tab === 'citas' ? 'aria-current="page"' : ''}>
+          <span class="dock-icon-wrap">
+            ${ICONS.calendar}
+            ${badgeCount > 0 ? `<span class="dock-badge">${badgeCount}</span>` : ''}
+          </span>
+          <span>Mis citas</span>
+        </button>
+        <button type="button" class="dock-btn ${ui.tab === 'apuntar' ? 'on' : ''}" data-action="switch-tab" data-tab="apuntar" ${ui.tab === 'apuntar' ? 'aria-current="page"' : ''}>
+          <span class="dock-icon-wrap">${ICONS.plusCircle}</span>
+          <span>Apuntar</span>
+        </button>
+        <button type="button" class="dock-btn ${ui.tab === 'medicacion' ? 'on' : ''}" data-action="switch-tab" data-tab="medicacion" ${ui.tab === 'medicacion' ? 'aria-current="page"' : ''}>
+          <span class="dock-icon-wrap">${ICONS.pill}</span>
+          <span>Medicación</span>
+        </button>
+        <button type="button" class="dock-btn ${ui.tab === 'ajustes' ? 'on' : ''}" data-action="switch-tab" data-tab="ajustes" ${ui.tab === 'ajustes' ? 'aria-current="page"' : ''}>
+          <span class="dock-icon-wrap">${ICONS.settings}</span>
+          <span>Ajustes</span>
+        </button>
+      </nav>
+    </div>
+  `;
+}
+
+/* Banner comparativo lado a lado si ocurre conflicto de sincronización */
+function renderConflictBanner() {
+  if (!ui.conflictRemoteState) return '';
+  const rem = ui.conflictRemoteState;
+  const localTime = new Date(state.updatedAt || Date.now()).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  const remTime = new Date(rem.updatedAt || Date.now()).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+  return `
+    <div class="card stack-sm" style="margin-bottom:14px;border-color:var(--warn);" role="alert">
+      <div class="bold sm-text" style="color:var(--warn);">${ICONS.alert} Conflicto de sincronización detectado</div>
+      <div class="xs-text muted">Se han detectado cambios simultáneos en otro dispositivo. Compara ambas versiones antes de elegir:</div>
+      <div class="diff-grid">
+        <div class="diff-col">
+          <div class="bold">Este dispositivo (${localTime})</div>
+          <div class="muted" style="margin-top:4px;">• ${state.members.length} familiares</div>
+          <div class="muted">• ${state.appointments.length} citas</div>
+          <div class="muted">• ${state.meds.length} medicamentos</div>
+        </div>
+        <div class="diff-col">
+          <div class="bold">Versión remota (${remTime})</div>
+          <div class="muted" style="margin-top:4px;">• ${(rem.members || []).length} familiares</div>
+          <div class="muted">• ${(rem.appointments || []).length} citas</div>
+          <div class="muted">• ${(rem.meds || []).length} medicamentos</div>
+        </div>
+      </div>
+      <div class="datetime-row">
+        <button type="button" class="btn btn-secondary btn-sm" data-action="resolve-conflict-local">Mantener local</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="resolve-conflict-remote">Usar remota</button>
+      </div>
+    </div>
+  `;
+}
+      return {
+      renderFooter,
+      renderPrivacyPolicy,
+      renderDrawer,
+      renderGdprConsent,
+      renderLogin,
+      renderAppLock,
+      renderHeader,
+      renderApptCard,
+      renderCitasView,
+      renderApptDetail,
+      renderWizardView,
+      renderMedicacionView,
+      renderAjustesView,
+      renderDock,
+      renderConflictBanner
+      };
+    }
+  });
+})(window.GaleniaModules || (window.GaleniaModules = {}));

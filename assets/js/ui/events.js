@@ -1,0 +1,1381 @@
+(function (modules) {
+  modules.events = Object.freeze({
+    register(context) {
+      const { ui } = context;
+      const {
+        STORAGE_KEY, CIPHER_KEY, META_KEY, FAMILY_CODE_MIN, FAMILY_CODE_MAX,
+        CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES
+      } = context.config;
+      const {
+        addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
+        closePrivacyPolicy,
+        defaultState, downloadICS, flushPendingSave, formatShortDate, generateRecoveryCode,
+        decryptPayload, encryptPayload, hashSecretWithSalt, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
+        pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
+        renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
+        revokeCloudSyncConsent, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+        stageCloudSyncConsent, resetAppLockTimer,
+        showSyncToast, startWizard, toggleDrawer
+      } = context.actions;
+      const state = new Proxy(Object.create(null), {
+        get: (_, property) => context.getState()[property],
+        set: (_, property, value) => { context.getState()[property] = value; return true; },
+        ownKeys: () => Reflect.ownKeys(context.getState()),
+        getOwnPropertyDescriptor: (_, property) => {
+          const descriptor = Object.getOwnPropertyDescriptor(context.getState(), property);
+          return descriptor ? { ...descriptor, configurable: true } : undefined;
+        }
+      });
+
+      function restoreBackup(backupState, legacyPlaintext) {
+        requireAdminAuth(
+          'Restaurar copia de seguridad',
+          'Autoriza con el PIN de administrador para reemplazar los datos actuales',
+          async () => {
+            await flushPendingSave();
+            const keepPinHash = state.adminPinHash;
+            const keepPinSalt = state.adminPinSalt;
+            const keepRecHash = state.adminRecoveryHash;
+            const keepRecSalt = state.adminRecoverySalt;
+            const keepAppLockEnabled = state.appLockEnabled;
+            context.setState(Object.assign(defaultState(), backupState));
+            state.adminPinHash = keepPinHash;
+            state.adminPinSalt = keepPinSalt;
+            state.adminRecoveryHash = keepRecHash;
+            state.adminRecoverySalt = keepRecSalt;
+            state.appLockEnabled = keepAppLockEnabled;
+            state.loggedIn = true;
+            state.onboarded = true;
+            state.gdprAccepted = true;
+            addAudit(legacyPlaintext ? 'Copia JSON antigua restaurada' : 'Copia cifrada restaurada');
+            await saveState();
+            clearBackupPassphrases();
+            showSyncToast(legacyPlaintext ? 'Copia antigua restaurada · conviértela en cifrada' : 'Copia cifrada restaurada ✓');
+            render();
+          }
+        );
+      }
+
+      function confirmBackupRestore(backupState, legacyPlaintext) {
+        openDialog({
+          title: legacyPlaintext ? 'Restaurar copia JSON sin cifrar' : 'Restaurar copia cifrada',
+          body: legacyPlaintext
+            ? 'Este archivo antiguo no está cifrado. Importarlo reemplazará los datos actuales; después, protégelo y crea una nueva copia cifrada.'
+            : 'Esta acción reemplazará los datos actuales con el contenido de la copia cifrada.',
+          confirmLabel: 'Continuar',
+          danger: true,
+          onConfirm: () => restoreBackup(backupState, legacyPlaintext)
+        });
+      }
+
+      function clearBackupPassphrases() {
+        ui.backupPassphrase = '';
+        ui.backupConfirmPassphrase = '';
+        const passphraseInput = document.getElementById('backupPassphraseInput');
+        const confirmationInput = document.getElementById('backupConfirmPassphraseInput');
+        if (passphraseInput) passphraseInput.value = '';
+        if (confirmationInput) confirmationInput.value = '';
+      }
+
+      function isValidBackupState(value) {
+        return !!value
+          && typeof value === 'object'
+          && !Array.isArray(value)
+          && Array.isArray(value.members)
+          && Array.isArray(value.appointments);
+      }
+/* Keyboard support for role="button" */
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute('role') === 'button') {
+    e.preventDefault();
+    e.target.click();
+  }
+});
+
+/* Event Delegation */
+document.addEventListener('click', async (e) => {
+  const target = e.target.closest('[data-action]');
+  if (!target) return;
+  const action = target.dataset.action;
+
+  if (action === 'open-privacy-policy') { openPrivacyPolicy(); return; }
+  if (action === 'close-privacy-bg' && e.target === target) { closePrivacyPolicy(); return; }
+  if (action === 'close-privacy') { closePrivacyPolicy(); return; }
+
+  if (action === 'close-drawer-bg' && e.target === target) { toggleDrawer(false); return; }
+  if (action === 'close-emergency-bg' && e.target === target) { closeEmergencyModal(); return; }
+  if (action === 'close-emergency') { closeEmergencyModal(); return; }
+  if (action === 'print-emergency') { window.print(); return; }
+  if (action === 'open-emergency') { openEmergencyModal(); return; }
+  if (action === 'open-drawer') { toggleDrawer(true); return; }
+
+  if (action === 'close-dialog-bg' && e.target === target) { closeDialog(); return; }
+  if (action === 'close-dialog') { closeDialog(); return; }
+  if (action === 'confirm-dialog') {
+    const fn = context.pendingDialogConfirmFn;
+    closeDialog();
+    if (typeof fn === 'function') await fn();
+    return;
+  }
+
+  if (action === 'close-pin-prompt-bg' && e.target === target) { closePinPrompt(); return; }
+  if (action === 'close-pin-prompt') { closePinPrompt(); return; }
+
+  if (action === 'toggle-recovery-box') {
+    const box = document.getElementById('adminRecoveryBox');
+    if (box) {
+      box.style.display = box.style.display === 'none' ? 'flex' : 'none';
+      const rInp = document.getElementById('adminRecoveryInput');
+      if (rInp && box.style.display === 'flex') rInp.focus();
+    }
+    return;
+  }
+
+  if (action === 'verify-recovery-code') {
+    const rInp = document.getElementById('adminRecoveryInput');
+    const newPinInp = document.getElementById('adminRecoveryNewPinInput');
+    const errEl = document.getElementById('adminVerifyError');
+    const code = rInp ? rInp.value.trim().toUpperCase() : '';
+    const newPin = newPinInp ? newPinInp.value.trim() : '';
+    if (!code) {
+      if (errEl) { errEl.textContent = 'Introduce tu clave de recuperación (REC-XXXX-XXXX).'; errEl.style.display = 'flex'; }
+      return;
+    }
+    if (!/^\d{6}$/.test(newPin)) {
+      if (errEl) { errEl.textContent = 'El nuevo PIN debe tener exactamente 6 cifras numéricas.'; errEl.style.display = 'flex'; }
+      return;
+    }
+    const hashed = await hashSecretWithSalt(code, state.adminRecoverySalt || '');
+    if (hashed === state.adminRecoveryHash) {
+      const fn = context.pendingAdminActionFn;
+      closePinPrompt();
+      const pinSalt = randomSaltHex();
+      const nextRecCode = generateRecoveryCode();
+      const nextRecSalt = randomSaltHex();
+      state.adminPinSalt = pinSalt;
+      state.adminPinHash = await hashSecretWithSalt(newPin, pinSalt);
+      state.adminRecoverySalt = nextRecSalt;
+      state.adminRecoveryHash = await hashSecretWithSalt(nextRecCode, nextRecSalt);
+      ui.generatedRecoveryCode = nextRecCode;
+      ui.accSecurityOpen = true;
+      addAudit('PIN restablecido con clave de recuperación');
+      await saveState();
+      if (ui.isLocked) {
+        ui.isLocked = false;
+        ui.appLockError = '';
+        ui.appLockAttempts = 0;
+      }
+      showSyncToast('Nuevo PIN guardado · Guarda la nueva clave');
+      resetAppLockTimer();
+      if (typeof fn === 'function') await fn();
+      render();
+    } else if (errEl) {
+      errEl.textContent = 'Clave de recuperación incorrecta.';
+      errEl.style.display = 'flex';
+    }
+    return;
+  }
+
+  if (action === 'toggle-recovery-panel') {
+    ui.showRecoveryPanel = !ui.showRecoveryPanel;
+    ui.settingsRecoveryError = '';
+    render();
+    return;
+  }
+
+  if (action === 'recover-pin-from-settings') {
+    const codeInp = document.getElementById('settingsRecoveryCodeInput');
+    const pinInp = document.getElementById('settingsRecoveryNewPinInput');
+    const code = (codeInp ? codeInp.value : ui.settingsRecoveryCodeInput).trim().toUpperCase();
+    const newPin = (pinInp ? pinInp.value : ui.settingsRecoveryNewPinInput).trim();
+    if (!code) {
+      ui.settingsRecoveryError = 'Introduce tu clave de recuperación (REC-XXXX-XXXX).';
+      render();
+      return;
+    }
+    if (!/^\d{6}$/.test(newPin)) {
+      ui.settingsRecoveryError = 'Introduce un nuevo PIN de exactamente 6 cifras numéricas.';
+      render();
+      return;
+    }
+    const hashed = await hashSecretWithSalt(code, state.adminRecoverySalt || '');
+    if (hashed !== state.adminRecoveryHash) {
+      ui.settingsRecoveryError = 'La clave de recuperación no coincide. Comprueba los caracteres.';
+      render();
+      return;
+    }
+    const pinSalt = randomSaltHex();
+    const nextRecCode = generateRecoveryCode();
+    const nextRecSalt = randomSaltHex();
+    state.adminPinSalt = pinSalt;
+    state.adminPinHash = await hashSecretWithSalt(newPin, pinSalt);
+    state.adminRecoverySalt = nextRecSalt;
+    state.adminRecoveryHash = await hashSecretWithSalt(nextRecCode, nextRecSalt);
+    ui.generatedRecoveryCode = nextRecCode;
+    ui.settingsRecoveryCodeInput = '';
+    ui.settingsRecoveryNewPinInput = '';
+    ui.settingsRecoveryError = '';
+    ui.showRecoveryPanel = false;
+    addAudit('PIN de administrador restablecido mediante clave de recuperación');
+    await saveState();
+    if (ui.isLocked) {
+      ui.isLocked = false;
+      ui.appLockError = '';
+      ui.appLockAttempts = 0;
+    }
+    showSyncToast('Nuevo PIN guardado ✓ · Copia tu nueva clave');
+    resetAppLockTimer();
+    render();
+    return;
+  }
+
+  if (action === 'close-cip-bg' && e.target === target) { closeCipModal(); return; }
+  if (action === 'close-cip') { closeCipModal(); return; }
+  if (action === 'open-cip') { openCipModal(); return; }
+  if (action === 'open-cip-person') { openCipModal(target.dataset.person); return; }
+  if (action === 'select-cip-member') {
+    ui.cipMemberId = target.dataset.person;
+    renderCipModalContent();
+    return;
+  }
+  if (action === 'go-add-member-from-modal') {
+    closeCipModal();
+    ui.selectedApptId = null;
+    ui.tab = 'ajustes';
+    ui.accMembersOpen = true;
+    render();
+    return;
+  }
+
+  if (action === 'resolve-conflict-local') {
+    ui.conflictRemoteState = null;
+    await flushPendingSave();
+    await saveState();
+    showSyncToast('Tus cambios locales se han conservado');
+    render();
+    return;
+  }
+  if (action === 'resolve-conflict-remote') {
+    if (context.saveDebounceTimer) { clearTimeout(context.saveDebounceTimer); context.saveDebounceTimer = null; }
+    context.hasUnsyncedLocalChanges = false;
+    if (ui.conflictRemoteState) {
+      await applyRemoteState(ui.conflictRemoteState, 'Versión remota aplicada');
+    }
+    return;
+  }
+
+  if (action === 'copy-text') {
+    const txt = target.dataset.text || '';
+    if (txt) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (err) {}
+    }
+    const prev = target.textContent;
+    target.textContent = 'Copiado ✓';
+    setTimeout(() => { target.textContent = prev; }, 1400);
+    return;
+  }
+
+  if (action === 'accept-gdpr') {
+    state.gdprAccepted = true;
+    state.gdprAcceptedAt = new Date().toISOString();
+    addAudit('Uso local de Galenia aceptado');
+    await saveState();
+    render();
+    return;
+  }
+
+  if (action === 'toggle-dark') { state.darkMode = !state.darkMode; await saveState(); render(); return; }
+  if (action === 'toggle-dark-drawer') { state.darkMode = !state.darkMode; await saveState(); renderDrawer(); render(); return; }
+
+  if (action === 'cycle-font') {
+    const order = ['normal', 'lg', 'xl'];
+    state.fontScale = order[(order.indexOf(state.fontScale) + 1) % order.length];
+    await saveState();
+    render();
+    return;
+  }
+  if (action === 'cycle-font-drawer') {
+    const order = ['normal', 'lg', 'xl'];
+    state.fontScale = order[(order.indexOf(state.fontScale) + 1) % order.length];
+    await saveState();
+    renderDrawer();
+    render();
+    return;
+  }
+
+  if (action === 'toggle-privacy') { state.privacy = !state.privacy; await saveState(); render(); return; }
+  if (action === 'toggle-privacy-drawer') { state.privacy = !state.privacy; await saveState(); renderDrawer(); render(); return; }
+
+  if (action === 'logout') {
+    await flushPendingSave();
+    toggleDrawer(false);
+    ui.isLocked = false;
+    if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
+    ui.selectedApptId = null;
+    ui.confirmApptId = null;
+    ui.loginError = '';
+    state.loggedIn = false;
+    await saveState();
+    resetAppLockTimer();
+    render();
+    return;
+  }
+
+  if (action === 'toggle-app-lock') {
+    if (!state.adminPinHash || !state.adminPinSalt) {
+      openDialog({
+        title: 'Configura primero el PIN de administrador',
+        body: 'El bloqueo de la app utiliza el mismo PIN de administrador. Configúralo en esta pantalla antes de activar el bloqueo.'
+      });
+      return;
+    }
+    requireAdminAuth(
+      state.appLockEnabled ? 'Desactivar bloqueo de la app' : 'Activar bloqueo de la app',
+      'Autoriza con el PIN de administrador para cambiar esta protección',
+      async () => {
+        state.appLockEnabled = !state.appLockEnabled;
+        if (!state.appLockEnabled) ui.isLocked = false;
+        addAudit(`Bloqueo de app ${state.appLockEnabled ? 'activado' : 'desactivado'}`);
+        await saveState();
+        resetAppLockTimer();
+        render();
+      }
+    );
+    return;
+  }
+
+  if (action === 'switch-tab') {
+    await flushPendingSave();
+    if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
+    const tab = target.dataset.tab;
+    if (tab === 'apuntar' && state.simpleReadOnlyMode) {
+      requireAdminAuth('Modo lectura sencillo activo', 'Introduce el PIN de administrador para apuntar una nueva cita', () => {
+        ui.selectedApptId = null;
+        ui.confirmApptId = null;
+        startWizard(null);
+      });
+      return;
+    }
+    ui.selectedApptId = null;
+    ui.confirmApptId = null;
+    ui.tab = tab;
+    if (tab === 'ajustes' && state.members.length === 0) {
+      ui.accMembersOpen = true;
+    }
+    if (tab === 'apuntar') startWizard(null);
+    else render();
+    return;
+  }
+
+  if (action === 'filter-person') { ui.filterPerson = target.dataset.person; render(); return; }
+  if (action === 'clear-search') { ui.searchQuery = ''; render(); return; }
+  if (action === 'toggle-med-card') {
+    const pid = target.dataset.person;
+    ui.expandedMedicalId = ui.expandedMedicalId === pid ? null : pid;
+    render();
+    return;
+  }
+  if (action === 'status-tab') { ui.statusTab = target.dataset.status; render(); return; }
+  if (action === 'select-appt') { ui.selectedApptId = target.dataset.id; render(); return; }
+  if (action === 'back-citas') { await flushPendingSave(); ui.selectedApptId = null; render(); return; }
+
+  if (action === 'edit-appt') {
+    await flushPendingSave();
+    const a = state.appointments.find(x => x.id === target.dataset.id);
+    if (!a) return;
+    if (state.simpleReadOnlyMode) {
+      requireAdminAuth('Editar cita médica', 'Autoriza con el PIN de administrador para modificar esta cita', () => startWizard(a));
+      return;
+    }
+    startWizard(a);
+    return;
+  }
+
+  if (action === 'set-companion') {
+    const a = state.appointments.find(x => x.id === target.dataset.id);
+    if (a) { a.companionId = target.dataset.comp; await saveState(); render(); }
+    return;
+  }
+
+  if (action === 'share-wa') { shareWhatsAppAppt(target.dataset.id); return; }
+  if (action === 'download-ics') { downloadICS(target.dataset.id); return; }
+
+  if (action === 'toggle-detail-justificante') {
+    const a = state.appointments.find(x => x.id === target.dataset.id);
+    if (a) {
+      a.justificanteDone = !a.justificanteDone;
+      if (a.justificanteDone) a.needJustificante = true;
+      await saveState();
+      render();
+    }
+    return;
+  }
+
+  if (action === 'toggle-detail-doc') {
+    const a = state.appointments.find(x => x.id === target.dataset.id);
+    const idx = Number(target.dataset.idx);
+    if (a && a.docs[idx]) { a.docs[idx].checked = !a.docs[idx].checked; await saveState(); render(); }
+    return;
+  }
+  if (action === 'toggle-detail-q') {
+    const a = state.appointments.find(x => x.id === target.dataset.id);
+    const idx = Number(target.dataset.idx);
+    if (a && a.questions[idx]) { a.questions[idx].checked = !a.questions[idx].checked; await saveState(); render(); }
+    return;
+  }
+
+  if (action === 'followup') { await scheduleFollowUp(target.dataset.id, Number(target.dataset.months)); return; }
+
+  if (action === 'toggle-done') {
+    await flushPendingSave();
+    const a = state.appointments.find(x => x.id === target.dataset.id);
+    if (a) {
+      if (!a.done && a.needJustificante && !a.justificanteDone) {
+        openDialog({
+          title: 'Justificante médico pendiente',
+          body: 'Habías marcado que necesitabas pedir justificante médico para esta consulta. ¿Ya lo has pedido?',
+          confirmLabel: 'Sí, ya lo pedí',
+          cancelLabel: 'Aún no',
+          onConfirm: async () => {
+            a.justificanteDone = true;
+            a.done = true;
+            addAudit(`Cita completada con justificante: ${a.specialty}`);
+            await saveState();
+            render();
+          }
+        });
+        return;
+      }
+      a.done = !a.done;
+      addAudit(`Cita ${a.done ? 'completada' : 'reabierta'}: ${a.specialty}`);
+      await saveState();
+      render();
+    }
+    return;
+  }
+
+  if (action === 'delete-appt') {
+    const apptId = target.dataset.id;
+    openDialog({
+      title: 'Eliminar cita',
+      body: '¿Seguro que deseas eliminar esta cita médica de la agenda familiar?',
+      confirmLabel: 'Eliminar',
+      danger: true,
+      onConfirm: async () => {
+        state.appointments = state.appointments.filter(x => x.id !== apptId);
+        ui.selectedApptId = null;
+        addAudit('Cita eliminada');
+        await saveState();
+        render();
+      }
+    });
+    return;
+  }
+
+  if (action === 'finish-confirm') {
+    if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
+    ui.confirmApptId = null;
+    ui.tab = 'citas';
+    render();
+    return;
+  }
+
+  /* Wizard Actions */
+  if (action === 'wiz-person') {
+    ui.wizardData.personId = target.dataset.person;
+    if (ui.wizardData.companionId === ui.wizardData.personId) ui.wizardData.companionId = 'solo';
+    render();
+    return;
+  }
+  if (action === 'wiz-companion') { ui.wizardData.companionId = target.dataset.comp; render(); return; }
+  if (action === 'wiz-prep') { ui.wizardData.prep = target.dataset.prep; render(); return; }
+  if (action === 'wiz-toggle-justificante') { ui.wizardData.needJustificante = !ui.wizardData.needJustificante; render(); return; }
+  if (action === 'wiz-core-spec') { ui.otherSpecMode = false; ui.wizardData.specialty = target.dataset.spec; render(); return; }
+  if (action === 'wiz-other-spec') {
+    ui.otherSpecMode = true;
+    if ([...CORE_SPECIALTIES, ...state.customSpecialties].includes(ui.wizardData.specialty)) {
+      ui.wizardData.specialty = EXTRA_SPECIALTIES[0];
+    }
+    render();
+    return;
+  }
+  if (action === 'wiz-step') { ui.wizardStep = Number(target.dataset.step); render(); return; }
+  if (action === 'wiz-toggle-doc') { const i = Number(target.dataset.idx); ui.wizardData.docs[i].checked = !ui.wizardData.docs[i].checked; render(); return; }
+  if (action === 'wiz-del-doc') { ui.wizardData.docs.splice(Number(target.dataset.idx), 1); render(); return; }
+  if (action === 'wiz-add-doc') {
+    if (ui.newDocText.trim()) {
+      ui.wizardData.docs.push({ id: 'd' + Date.now(), text: ui.newDocText.trim(), checked: false });
+      ui.newDocText = '';
+      render();
+    }
+    return;
+  }
+  if (action === 'wiz-toggle-q') { const i = Number(target.dataset.idx); ui.wizardData.questions[i].checked = !ui.wizardData.questions[i].checked; render(); return; }
+  if (action === 'wiz-del-q') { ui.wizardData.questions.splice(Number(target.dataset.idx), 1); render(); return; }
+  if (action === 'wiz-add-q') {
+    if (ui.newQuestionText.trim()) {
+      ui.wizardData.questions.push({ id: 'q' + Date.now(), text: ui.newQuestionText.trim(), checked: false });
+      ui.newQuestionText = '';
+      render();
+    }
+    return;
+  }
+  if (action === 'wiz-save') { await saveWizardAppt(); return; }
+
+  /* Medications & Vaccines */
+  if (action === 'med-box') {
+    const m = state.meds.find(x => x.id === target.dataset.id);
+    if (m) { m.boxes = Math.max(0, m.boxes + Number(target.dataset.delta)); await saveState(); render(); }
+    return;
+  }
+  if (action === 'del-med') {
+    state.meds = state.meds.filter(x => x.id !== target.dataset.id);
+    await saveState();
+    render();
+    return;
+  }
+  if (action === 'del-vac') {
+    state.vaccines = state.vaccines.filter(x => x.id !== target.dataset.id);
+    await saveState();
+    render();
+    return;
+  }
+
+  /* Settings Accordions */
+  if (action === 'toggle-acc') {
+    const key = target.dataset.acc;
+    if (key && key in ui) {
+      ui[key] = !ui[key];
+      render();
+    }
+    return;
+  }
+
+  if (action === 'toggle-member-details') {
+    const memberId = target.dataset.memberId;
+    if (!memberId || !state.members.some(member => member.id === memberId)) {
+      openDialog({
+        title: 'No se pudo abrir la ficha',
+        body: 'Vuelve a abrir Ajustes e inténtalo de nuevo.'
+      });
+      return;
+    }
+    ui.expandedMemberId = ui.expandedMemberId === memberId ? null : memberId;
+    renderPreservingFocus();
+    return;
+  }
+
+  if (action === 'install-pwa-now' && ui.deferredInstallPrompt) {
+    ui.deferredInstallPrompt.prompt();
+    await ui.deferredInstallPrompt.userChoice;
+    ui.deferredInstallPrompt = null;
+    render();
+    return;
+  }
+
+  if (action === 'toggle-cloud-sync') {
+    requireAdminAuth('Desactivar sincronización', 'Autoriza con el PIN de administrador', async () => {
+      state.cloudSyncEnabled = false;
+      const consentRevoked = revokeCloudSyncConsent();
+      addAudit('Consentimiento de sincronización retirado');
+      await saveState();
+      render();
+      if (!consentRevoked) {
+        openDialog({
+          title: 'Sincronización desactivada',
+          body: 'No se pudo confirmar el borrado del consentimiento en el almacenamiento del navegador. La sincronización está pausada en esta sesión; comprueba el almacenamiento del dispositivo antes de volver a activarla.'
+        });
+      }
+    });
+    return;
+  }
+
+  if (action === 'save-cloud-config') {
+    const passInp = document.getElementById('cloudPassphraseInput');
+    const ep = document.getElementById('cloudEndpointInput');
+    const ak = document.getElementById('cloudAnonKeyInput');
+    const consent = document.getElementById('cloudSyncConsentInput');
+    const passVal = (passInp ? passInp.value : ui.cloudPassphrase).trim();
+    const epVal = ep ? ep.value.trim().replace(/\/+$/, '') : '';
+    const akVal = ak ? ak.value.trim() : '';
+    if (passVal.length < CLOUD_PASS_MIN) {
+      openDialog({
+        title: 'Frase de cifrado demasiado corta',
+        body: `Para proteger los datos en un servidor en la nube necesitas una frase de paso de al menos ${CLOUD_PASS_MIN} caracteres.`
+      });
+      return;
+    }
+    let endpointUrl;
+    try {
+      endpointUrl = new URL(epVal);
+    } catch (error) {
+      endpointUrl = null;
+    }
+    if (!endpointUrl || endpointUrl.protocol !== 'https:' || !akVal) {
+      openDialog({
+        title: 'Revisa la conexión',
+        body: 'Introduce la URL HTTPS del servidor que has elegido y su clave pública de cliente. Verifica también en qué región y con qué proveedor se alojan los datos.'
+      });
+      return;
+    }
+    if (!consent || !consent.checked) {
+      openDialog({
+        title: 'Hace falta tu autorización',
+        body: 'La sincronización es opcional e independiente del uso local. Lee la información, marca la casilla de autorización y vuelve a activar la conexión si quieres enviar datos cifrados al servidor configurado.'
+      });
+      return;
+    }
+    requireAdminAuth('Autorizar sincronización opcional', 'Autoriza con el PIN de administrador para guardar la conexión', async () => {
+      ui.cloudPassphrase = passVal;
+      state.cloudEndpoint = epVal;
+      state.cloudAnonKey = akVal;
+      state.cloudSyncEnabled = true;
+      stageCloudSyncConsent(epVal);
+      addAudit('Consentimiento de sincronización opcional aceptado');
+      addAudit('Conexión de sincronización configurada');
+      await saveState();
+      showSyncToast('Sincronización activada · datos cifrados');
+      render();
+    });
+    return;
+  }
+
+  if (action === 'sync-now') {
+    await flushPendingSave();
+    await pushCloudE2EE();
+    await pullCloudE2EE(true);
+    return;
+  }
+
+  if (action === 'save-family-code') {
+    const inp = document.getElementById('familyCodeEditInput');
+    const cleanCode = inp ? inp.value.trim().toUpperCase() : '';
+    if (cleanCode.length < FAMILY_CODE_MIN || cleanCode.length > FAMILY_CODE_MAX) {
+      openDialog({
+        title: 'Longitud de clave no válida',
+        body: `La clave de familia debe tener entre ${FAMILY_CODE_MIN} y ${FAMILY_CODE_MAX} caracteres.`
+      });
+      return;
+    }
+    requireAdminAuth('Cambiar clave familiar', 'Autoriza con el PIN de administrador', async () => {
+      state.familyCode = cleanCode;
+      await refreshFamilyHash();
+      addAudit(`Clave familiar actualizada: ${state.familyCode}`);
+      await saveState();
+      showSyncToast('Clave de familia actualizada ✓');
+      render();
+    });
+    return;
+  }
+
+  if (action === 'del-custom-spec') {
+    const sp = target.dataset.spec;
+    state.customSpecialties = state.customSpecialties.filter(x => x !== sp);
+    await saveState();
+    render();
+    return;
+  }
+
+  if (action === 'add-custom-spec') {
+    const val = ui.specSearchInput.trim();
+    if (val && !CORE_SPECIALTIES.includes(val) && !state.customSpecialties.includes(val)) {
+      state.customSpecialties.push(val);
+      ui.specSearchInput = '';
+      await saveState();
+      render();
+    }
+    return;
+  }
+
+  if (action === 'add-suggested-spec') {
+    const s = target.dataset.spec;
+    if (s && !CORE_SPECIALTIES.includes(s) && !state.customSpecialties.includes(s)) {
+      state.customSpecialties.push(s);
+      ui.specSearchInput = '';
+      await saveState();
+      render();
+    }
+    return;
+  }
+
+  if (action === 'pick-member-color') {
+    const color = target.dataset.color;
+    if (!MEMBER_COLORS.some(option => option.hex === color)) {
+      openDialog({ title: 'Color no disponible', body: 'Elige uno de los colores mostrados para el familiar.' });
+      return;
+    }
+    ui.newMemberColor = color;
+    ui.newMemberColorChosen = true;
+    renderPreservingFocus();
+    return;
+  }
+
+  if (action === 'change-member-color') {
+    const memberIndex = Number(target.dataset.memberIndex);
+    const color = target.dataset.color;
+    const member = Number.isInteger(memberIndex) ? state.members[memberIndex] : null;
+    if (!member || !MEMBER_COLORS.some(option => option.hex === color)) {
+      openDialog({
+        title: 'No se pudo actualizar el color',
+        body: 'Vuelve a abrir Ajustes e inténtalo de nuevo.'
+      });
+      return;
+    }
+    if (member.color === color) return;
+    member.color = color;
+    addAudit('Color identificativo de familiar actualizado');
+    await saveState();
+    showSyncToast('Color del familiar actualizado ✓');
+    return;
+  }
+
+  if (action === 'add-member') {
+    const nameInp = document.getElementById('newMemberNameInput');
+    const name = (nameInp ? nameInp.value : ui.newMemberName).trim();
+    if (!name) {
+      openDialog({
+        title: 'Falta el nombre',
+        body: 'Escribe el nombre del familiar antes de añadirlo.'
+      });
+      return;
+    }
+    const cardInp = document.getElementById('newMemberCardInput');
+    const allgInp = document.getElementById('newMemberAllergiesInput');
+    const cardVal = (cardInp ? cardInp.value : ui.newMemberHealthCard).trim();
+    const allgVal = (allgInp ? allgInp.value : ui.newMemberAllergies).trim() || 'Ninguna conocida';
+
+    const doAdd = async () => {
+      const memberId = 'm-' + Date.now();
+      state.members.push({
+        id: memberId,
+        name,
+        color: ui.newMemberColor,
+        blood: ui.newMemberBlood || 'Desconocido',
+        healthCard: cardVal,
+        allergies: allgVal,
+        conditions: 'Sin notas'
+      });
+      ui.newMemberName = '';
+      ui.newMemberHealthCard = '';
+      ui.newMemberAllergies = '';
+      ui.newMemberColorChosen = false;
+      ui.expandedMemberId = memberId;
+      addAudit(`Familiar añadido: ${name}`);
+      await saveState();
+      showSyncToast(`${name} añadido a la familia ✓`);
+      render();
+    };
+
+    if (state.simpleReadOnlyMode) {
+      requireAdminAuth('Añadir familiar', 'Modo lectura sencillo activo: autoriza con el PIN de administrador', doAdd);
+    } else {
+      await doAdd();
+    }
+    return;
+  }
+
+  if (action === 'del-member') {
+    const idx = Number(target.dataset.idx);
+    const member = state.members[idx];
+    if (!member) return;
+    requireAdminAuth(`Quitar a ${member.name}`, 'Esta acción eliminará su ficha médica de la familia', () => {
+      openDialog({
+        title: `Confirmar eliminación de ${member.name}`,
+        body: `¿Seguro que quieres quitar a ${member.name} de la lista familiar?`,
+        confirmLabel: 'Quitar familiar',
+        danger: true,
+        onConfirm: async () => {
+          state.members.splice(idx, 1);
+          if (ui.expandedMemberId === member.id) ui.expandedMemberId = null;
+          if (ui.filterPerson !== 'all' && !state.members.some(m => m.id === ui.filterPerson)) {
+            ui.filterPerson = 'all';
+          }
+          addAudit(`Familiar eliminado: ${member.name}`);
+          await saveState();
+          render();
+        }
+      });
+    });
+    return;
+  }
+
+  if (action === 'toggle-pin-setup') {
+    ui.showPinSetup = !ui.showPinSetup;
+    ui.pinSetupError = '';
+    render();
+    if (ui.showPinSetup) {
+      const pinEl = document.getElementById('newPinInput');
+      if (pinEl) pinEl.focus();
+    }
+    return;
+  }
+
+  if (action === 'change-admin-pin') {
+    requireAdminAuth('Cambiar PIN de administrador', 'Introduce tu PIN actual o clave de recuperación para definir uno nuevo', () => {
+      ui.showPinSetup = true;
+      ui.pinSetupError = '';
+      render();
+      const pinEl = document.getElementById('newPinInput');
+      if (pinEl) pinEl.focus();
+    });
+    return;
+  }
+
+  if (action === 'save-new-pin') {
+    const pinEl = document.getElementById('newPinInput');
+    const rawPin = (pinEl ? pinEl.value : ui.newPinInput).trim();
+    if (!/^\d{6}$/.test(rawPin)) {
+      ui.pinSetupError = 'Introduce exactamente 6 cifras numéricas (por ejemplo: 482910).';
+      render();
+      const retryEl = document.getElementById('newPinInput');
+      if (retryEl) retryEl.focus();
+      return;
+    }
+    const pinSalt = randomSaltHex();
+    const recCode = generateRecoveryCode();
+    const recSalt = randomSaltHex();
+    state.adminPinSalt = pinSalt;
+    state.adminPinHash = await hashSecretWithSalt(rawPin, pinSalt);
+    state.adminRecoverySalt = recSalt;
+    state.adminRecoveryHash = await hashSecretWithSalt(recCode, recSalt);
+    ui.generatedRecoveryCode = recCode;
+    ui.newPinInput = '';
+    ui.pinSetupError = '';
+    ui.showPinSetup = false;
+    addAudit('PIN de administrador (6 dígitos) y clave de recuperación activados');
+    await saveState();
+    showSyncToast('PIN de administrador activado ✓');
+    render();
+    return;
+  }
+
+  if (action === 'remove-pin') {
+    requireAdminAuth('Quitar PIN de administrador', 'Las acciones delicadas dejarán de pedir PIN de 6 dígitos', () => {
+      openDialog({
+        title: 'Confirmar desactivación de PIN',
+        body: '¿Seguro que deseas quitar el PIN de administrador de 6 dígitos?',
+        confirmLabel: 'Quitar PIN',
+        danger: true,
+        onConfirm: async () => {
+          state.adminPinHash = '';
+          state.adminPinSalt = '';
+          state.adminRecoveryHash = '';
+          state.adminRecoverySalt = '';
+          state.appLockEnabled = false;
+          ui.isLocked = false;
+          ui.generatedRecoveryCode = '';
+          ui.showRecoveryPanel = false;
+          addAudit('PIN de administrador desactivado');
+          await saveState();
+          resetAppLockTimer();
+          showSyncToast('PIN desactivado');
+          render();
+        }
+      });
+    });
+    return;
+  }
+
+  if (action === 'toggle-simple-mode') {
+    requireAdminAuth(
+      state.simpleReadOnlyMode ? 'Desactivar modo lectura sencillo' : 'Activar modo lectura sencillo',
+      'Protege los cambios accidentales cuando el móvil lo usan personas mayores',
+      async () => {
+        state.simpleReadOnlyMode = !state.simpleReadOnlyMode;
+        addAudit(`Modo lectura sencillo ${state.simpleReadOnlyMode ? 'activado' : 'desactivado'}`);
+        await saveState();
+        showSyncToast(state.simpleReadOnlyMode ? 'Modo lectura sencillo activo ✓' : 'Modo edición completo activo');
+        render();
+      }
+    );
+    return;
+  }
+
+  if (action === 'select-backup') {
+    const input = document.getElementById('importBackupInput');
+    if (input) input.click();
+    return;
+  }
+
+  if (action === 'export-encrypted-backup') {
+    const passphrase = (document.getElementById('backupPassphraseInput')?.value || ui.backupPassphrase).trim();
+    const confirmation = (document.getElementById('backupConfirmPassphraseInput')?.value || ui.backupConfirmPassphrase).trim();
+    if (!window.crypto || !window.crypto.subtle) {
+      openDialog({
+        title: 'Cifrado no disponible',
+        body: 'Este navegador no permite cifrar la copia de seguridad. No se descargó ningún archivo sin cifrar.'
+      });
+      return;
+    }
+    if (passphrase.length < BACKUP_PASS_MIN) {
+      openDialog({
+        title: 'Frase de copia demasiado corta',
+        body: `Usa una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guardará en Galenia y no se podrá recuperar si la olvidas.`
+      });
+      return;
+    }
+    if (passphrase !== confirmation) {
+      openDialog({
+        title: 'Las frases no coinciden',
+        body: 'Escribe la misma frase secreta en ambos campos antes de crear la copia.'
+      });
+      return;
+    }
+    ui.backupPassphrase = '';
+    ui.backupConfirmPassphrase = '';
+    const passphraseInput = document.getElementById('backupPassphraseInput');
+    const confirmationInput = document.getElementById('backupConfirmPassphraseInput');
+    if (passphraseInput) passphraseInput.value = '';
+    if (confirmationInput) confirmationInput.value = '';
+    requireAdminAuth('Exportar copia cifrada', 'Autoriza con el PIN de administrador para proteger y descargar la copia', async () => {
+      await flushPendingSave();
+      const exportObj = JSON.parse(JSON.stringify(state));
+      delete exportObj.adminPinHash;
+      delete exportObj.adminPinSalt;
+      delete exportObj.adminRecoveryHash;
+      delete exportObj.adminRecoverySalt;
+      delete exportObj.appLockEnabled;
+      let payload;
+      try {
+        payload = await encryptPayload(JSON.stringify(exportObj), passphrase);
+      } catch (error) {
+        console.error('Galenia no pudo cifrar la copia de seguridad.', error);
+        openDialog({
+          title: 'No se pudo cifrar la copia',
+          body: 'No se descargó ningún archivo. Comprueba que Web Crypto esté disponible e inténtalo de nuevo.'
+        });
+        return;
+      }
+      const backupFile = {
+        format: BACKUP_FORMAT,
+        version: 1,
+        createdAt: new Date().toISOString(),
+        payload
+      };
+      const blob = new Blob([JSON.stringify(backupFile, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      const objectUrl = URL.createObjectURL(blob);
+      a.href = objectUrl;
+      a.download = `Galenia_${state.familyCode}_cifrada.galenia`;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      addAudit('Copia cifrada exportada');
+      await saveState();
+      showSyncToast('Copia cifrada descargada ✓');
+    });
+    return;
+  }
+
+  if (action === 'erase-all-data') {
+    requireAdminAuth('Borrar todos los datos', 'Esta acción eliminará los perfiles, citas y copias en el dispositivo y la copia remota configurada', () => {
+      openDialog({
+        title: 'Confirmar borrado definitivo',
+        body: 'Se eliminarán todos los datos médicos de este dispositivo, su clave criptográfica y cualquier copia en la nube UE. No se puede deshacer.',
+        confirmLabel: 'Borrar todo definitivamente',
+        danger: true,
+        onConfirm: async () => {
+          if (context.saveDebounceTimer) { clearTimeout(context.saveDebounceTimer); context.saveDebounceTimer = null; }
+          let cloudStatus = '';
+          if (state.cloudEndpoint && state.cloudAnonKey) {
+            try {
+              const fullHash = await refreshFamilyHash();
+              const delUrl = `${state.cloudEndpoint.replace(/\/$/, '')}/rest/v1/galenia_families?family_hash=eq.${fullHash}`;
+              const res = await fetch(delUrl, {
+                method: 'DELETE',
+                headers: {
+                  'apikey': state.cloudAnonKey,
+                  'Authorization': `Bearer ${state.cloudAnonKey}`
+                }
+              });
+              cloudStatus = res.ok
+                ? ' Copia remota eliminada correctamente.'
+                : ' No se pudo confirmar el borrado en la nube.';
+            } catch (err) {
+              cloudStatus = ' Sin conexión para confirmar borrado en nube.';
+            }
+          }
+          safeRemoveStorage(STORAGE_KEY);
+          safeRemoveStorage(CIPHER_KEY);
+          safeRemoveStorage(META_KEY);
+          await resetDeviceKey();
+          ui.cloudPassphrase = '';
+          ui.generatedRecoveryCode = '';
+          context.setState(defaultState());
+          context.hasUnsyncedLocalChanges = false;
+          render();
+          openDialog({
+            title: 'Datos eliminados',
+            body: 'Se han borrado todos los datos locales de este dispositivo.' + cloudStatus
+          });
+        }
+      });
+    });
+    return;
+  }
+});
+
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.id === 'backupPassphraseInput') { ui.backupPassphrase = el.value; return; }
+  if (el.id === 'backupConfirmPassphraseInput') { ui.backupConfirmPassphrase = el.value; return; }
+  if (el.id === 'searchApptInput') { ui.searchQuery = el.value; renderPreservingFocus(); return; }
+  if (el.id === 'loginCodeInput') {
+    state.familyCode = el.value.toUpperCase();
+    const c = document.getElementById('loginCodeCounter');
+    if (c) c.textContent = `${state.familyCode.length}/${FAMILY_CODE_MAX} · Mín. ${FAMILY_CODE_MIN}`;
+    return;
+  }
+  if (el.id === 'familyCodeEditInput') {
+    const val = el.value.toUpperCase();
+    const c = document.getElementById('settingsCodeCounter');
+    if (c) c.textContent = `${val.length}/${FAMILY_CODE_MAX} · Mín. ${FAMILY_CODE_MIN}`;
+    return;
+  }
+  if (el.id === 'adminPinCheckInput') {
+    el.value = el.value.replace(/\D/g, '').slice(0, 6);
+    return;
+  }
+  if (el.id === 'appUnlockPinInput') {
+    el.value = el.value.replace(/\D/g, '').slice(0, 6);
+    return;
+  }
+  if (el.id === 'adminRecoveryNewPinInput') {
+    el.value = el.value.replace(/\D/g, '').slice(0, 6);
+    return;
+  }
+  if (el.id === 'settingsRecoveryCodeInput') {
+    ui.settingsRecoveryCodeInput = el.value.toUpperCase();
+    return;
+  }
+  if (el.id === 'settingsRecoveryNewPinInput') {
+    ui.settingsRecoveryNewPinInput = el.value.replace(/\D/g, '').slice(0, 6);
+    el.value = ui.settingsRecoveryNewPinInput;
+    return;
+  }
+  if (el.id === 'newPinInput') {
+    ui.newPinInput = el.value.replace(/\D/g, '').slice(0, 6);
+    el.value = ui.newPinInput;
+    return;
+  }
+  if (el.id === 'cloudPassphraseInput') { ui.cloudPassphrase = el.value; return; }
+  if (el.id === 'wizCustomSpecInput') { ui.otherCustomText = el.value; ui.wizardData.specialty = el.value; return; }
+  if (el.id === 'wizHospitalInput') { ui.wizardData.hospital = el.value; return; }
+  if (el.id === 'wizPhoneInput') { ui.wizardData.phone = el.value; return; }
+  if (el.id === 'wizRoomInput') { ui.wizardData.room = el.value; return; }
+  if (el.id === 'wizDoctorInput') { ui.wizardData.doctor = el.value; return; }
+  if (el.id === 'wizNotesInput') { ui.wizardData.notes = el.value; return; }
+  if (el.id === 'wizNewDocInput') { ui.newDocText = el.value; return; }
+  if (el.id === 'wizNewQInput') { ui.newQuestionText = el.value; return; }
+  if (el.id === 'specSearchInput') { ui.specSearchInput = el.value; renderPreservingFocus(); return; }
+  if (el.id === 'newMemberNameInput') { ui.newMemberName = el.value; return; }
+  if (el.id === 'newMemberCardInput') { ui.newMemberHealthCard = el.value; return; }
+  if (el.id === 'newMemberAllergiesInput') { ui.newMemberAllergies = el.value; return; }
+
+  if (el.dataset.postnotesId) {
+    const a = state.appointments.find(x => x.id === el.dataset.postnotesId);
+    if (a) { a.postNotes = el.value; scheduleDebouncedSave(); }
+    return;
+  }
+  if (el.dataset.memberCard !== undefined) {
+    state.members[Number(el.dataset.memberCard)].healthCard = el.value;
+    scheduleDebouncedSave();
+    return;
+  }
+  if (el.dataset.memberAllergies !== undefined) {
+    state.members[Number(el.dataset.memberAllergies)].allergies = el.value;
+    scheduleDebouncedSave();
+    return;
+  }
+  if (el.dataset.memberConditions !== undefined) {
+    state.members[Number(el.dataset.memberConditions)].conditions = el.value;
+    scheduleDebouncedSave();
+    return;
+  }
+});
+
+document.addEventListener('focusout', (e) => {
+  const el = e.target;
+  if (el && (el.dataset.postnotesId || el.dataset.memberCard !== undefined || el.dataset.memberAllergies !== undefined || el.dataset.memberConditions !== undefined)) {
+    flushPendingSave();
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.id === 'wizOtherSelect') {
+    if (el.value === '__custom__') {
+      ui.wizardData.specialty = ui.otherCustomText.trim() || '';
+    } else {
+      ui.otherCustomText = '';
+      ui.wizardData.specialty = el.value;
+    }
+    render();
+    return;
+  }
+  if (el.id === 'wizDateInput') { ui.wizardData.date = el.value; render(); return; }
+  if (el.id === 'wizTimeSelect') { ui.wizardData.time = el.value; return; }
+  if (el.id === 'vacDoneInput') {
+    const l = document.getElementById('vacDoneLabel');
+    if (l) l.textContent = el.value ? formatShortDate(el.value) : '—';
+    return;
+  }
+  if (el.id === 'vacNextInput') {
+    const l = document.getElementById('vacNextLabel');
+    if (l) {
+      l.textContent = el.value ? formatShortDate(el.value) : 'Opcional';
+      l.classList.toggle('placeholder', !el.value);
+    }
+    return;
+  }
+  if (el.id === 'newMemberBloodSelect') { ui.newMemberBlood = el.value; return; }
+  if (el.dataset.memberBlood !== undefined) {
+    state.members[Number(el.dataset.memberBlood)].blood = el.value;
+    saveState();
+    return;
+  }
+  if (el.id === 'importBackupInput' && el.files && el.files[0]) {
+    const file = el.files[0];
+    el.value = '';
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      if (typeof ev.target.result !== 'string') {
+        clearBackupPassphrases();
+        openDialog({
+          title: 'Error de lectura',
+          body: 'El archivo seleccionado no se pudo leer como texto.'
+        });
+        return;
+      }
+      let imported;
+      try {
+        imported = JSON.parse(ev.target.result);
+      } catch (error) {
+        clearBackupPassphrases();
+        openDialog({
+          title: 'Archivo no válido',
+          body: 'El archivo seleccionado no contiene un JSON válido.'
+        });
+        return;
+      }
+
+      if (imported && imported.format === BACKUP_FORMAT) {
+        if (imported.version !== 1 || typeof imported.payload !== 'string') {
+          clearBackupPassphrases();
+          openDialog({
+            title: 'Formato de copia no compatible',
+            body: 'La versión de esta copia cifrada no es compatible con esta versión de Galenia.'
+          });
+          return;
+        }
+        const passphrase = ui.backupPassphrase.trim();
+        if (!passphrase) {
+          openDialog({
+            title: 'Falta la frase secreta',
+            body: 'Escribe la frase secreta de la copia en Ajustes y vuelve a seleccionar el archivo.'
+          });
+          return;
+        }
+        let backupState;
+        try {
+          backupState = JSON.parse(await decryptPayload(imported.payload, passphrase));
+        } catch (error) {
+          console.warn('Galenia no pudo descifrar la copia seleccionada.', error);
+          clearBackupPassphrases();
+          openDialog({
+            title: 'No se pudo descifrar la copia',
+            body: 'La frase puede ser incorrecta o el archivo puede estar dañado. Comprueba la frase e inténtalo de nuevo.'
+          });
+          return;
+        }
+        clearBackupPassphrases();
+        if (!isValidBackupState(backupState)) {
+          openDialog({
+            title: 'Datos de copia no válidos',
+            body: 'El contenido descifrado no tiene una estructura válida de Galenia.'
+          });
+          return;
+        }
+        confirmBackupRestore(backupState, false);
+        return;
+      }
+
+      if (imported && imported.format) {
+        clearBackupPassphrases();
+        openDialog({
+          title: 'Formato de copia no compatible',
+          body: 'El archivo usa un formato de copia que esta versión de Galenia no reconoce.'
+        });
+        return;
+      }
+      if (!isValidBackupState(imported)) {
+        clearBackupPassphrases();
+        openDialog({
+          title: 'Archivo no válido',
+          body: 'El archivo seleccionado no contiene una estructura válida de Galenia.'
+        });
+        return;
+      }
+      clearBackupPassphrases();
+      confirmBackupRestore(imported, true);
+    };
+    reader.onerror = () => {
+      clearBackupPassphrases();
+      openDialog({
+        title: 'Error de lectura',
+        body: 'No se pudo leer el archivo seleccionado. Vuelve a intentarlo.'
+      });
+    };
+    reader.readAsText(file);
+  }
+});
+
+document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'appUnlockForm') {
+    e.preventDefault();
+    const pinInput = document.getElementById('appUnlockPinInput');
+    const errorEl = document.getElementById('appUnlockError');
+    const pin = pinInput ? pinInput.value.trim() : '';
+    if (!/^\d{6}$/.test(pin)) {
+      if (errorEl) {
+        errorEl.textContent = 'Introduce el PIN de administrador de 6 cifras.';
+        errorEl.hidden = false;
+      }
+      if (pinInput) pinInput.focus();
+      return;
+    }
+    if (Date.now() < ui.appLockRetryAt) {
+      const seconds = Math.ceil((ui.appLockRetryAt - Date.now()) / 1000);
+      if (errorEl) {
+        errorEl.textContent = `Demasiados intentos. Espera ${seconds} segundos antes de probar otra vez.`;
+        errorEl.hidden = false;
+      }
+      return;
+    }
+    const hashed = await hashSecretWithSalt(pin, state.adminPinSalt || '');
+    if (hashed === state.adminPinHash) {
+      ui.isLocked = false;
+      ui.appLockError = '';
+      ui.appLockAttempts = 0;
+      ui.appLockRetryAt = 0;
+      render();
+      const main = document.getElementById('appMain');
+      if (main) main.focus();
+      resetAppLockTimer();
+      return;
+    }
+    ui.appLockAttempts += 1;
+    if (pinInput) {
+      pinInput.value = '';
+      pinInput.focus();
+    }
+    if (errorEl) {
+      errorEl.textContent = ui.appLockAttempts >= 5
+        ? 'PIN incorrecto. Se bloquearán nuevos intentos durante 30 segundos.'
+        : 'PIN incorrecto. Comprueba los 6 dígitos e inténtalo de nuevo.';
+      errorEl.hidden = false;
+    }
+    if (ui.appLockAttempts >= 5) {
+      ui.appLockAttempts = 0;
+      ui.appLockRetryAt = Date.now() + 30_000;
+    }
+    return;
+  }
+
+  if (e.target.id === 'adminVerifyForm') {
+    e.preventDefault();
+    const pinInp = document.getElementById('adminPinCheckInput');
+    const errEl = document.getElementById('adminVerifyError');
+    const pinVal = pinInp ? pinInp.value.trim() : '';
+    if (!/^\d{6}$/.test(pinVal)) {
+      if (errEl) { errEl.textContent = 'Introduce el PIN de administrador de 6 dígitos.'; errEl.style.display = 'flex'; }
+      return;
+    }
+    const hashed = await hashSecretWithSalt(pinVal, state.adminPinSalt || '');
+    if (hashed === state.adminPinHash) {
+      const fn = context.pendingAdminActionFn;
+      closePinPrompt();
+      if (typeof fn === 'function') await fn();
+    } else if (errEl) {
+      errEl.textContent = 'PIN incorrecto. Puedes usar tu clave de recuperación si lo olvidaste.';
+      errEl.style.display = 'flex';
+    }
+    return;
+  }
+
+  if (e.target.id === 'onboardingForm') {
+    e.preventDefault();
+    const codeInp = document.getElementById('loginCodeInput');
+    const codeVal = codeInp && codeInp.value.trim() ? codeInp.value.trim().toUpperCase() : state.familyCode;
+
+    if (codeVal.length < FAMILY_CODE_MIN || codeVal.length > FAMILY_CODE_MAX) {
+      ui.loginError = `El código de familia debe tener entre ${FAMILY_CODE_MIN} y ${FAMILY_CODE_MAX} caracteres.`;
+      render();
+      return;
+    }
+
+    state.familyCode = codeVal;
+    ui.loginError = '';
+    state.loggedIn = true;
+    state.onboarded = true;
+    ui.isLocked = !!state.appLockEnabled;
+    ui.lockReady = true;
+    ui.appLockError = '';
+    ui.accMembersOpen = state.members.length === 0;
+    await refreshFamilyHash();
+    addAudit('Acceso al espacio familiar');
+    await saveState();
+    resetAppLockTimer();
+    render();
+    return;
+  }
+
+  if (e.target.id === 'addMedForm') {
+    e.preventDefault();
+    const f = e.target;
+    const n = f.medName.value.trim();
+    if (!n) return;
+    state.meds.push({
+      id: 'm' + Date.now(),
+      personId: f.medPerson.value,
+      name: n,
+      schedule: f.medSched.value.trim() || 'Según pauta',
+      boxes: Number(f.medBoxes.value) || 1
+    });
+    addAudit(`Medicación añadida: ${n}`);
+    await saveState();
+    render();
+    return;
+  }
+
+  if (e.target.id === 'addVacForm') {
+    e.preventDefault();
+    const f = e.target;
+    const v = f.vacName.value.trim();
+    if (!v) return;
+    state.vaccines.push({
+      id: 'v' + Date.now(),
+      personId: f.vacPerson.value,
+      name: v,
+      dateDone: f.vacDone.value,
+      nextDate: f.vacNext.value
+    });
+    addAudit(`Vacuna registrada: ${v}`);
+    await saveState();
+    render();
+  }
+});
+    }
+  });
+})(window.GaleniaModules || (window.GaleniaModules = {}));
