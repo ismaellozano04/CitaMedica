@@ -1,5 +1,6 @@
 (function (modules) {
   const { MONTHS_FULL } = modules.config;
+const MEMBER_COLOR_DISTANCE_THRESHOLD = 20;
 function futureDateStr(daysAhead) {
   const d = new Date();
   d.setDate(d.getDate() + daysAhead);
@@ -50,5 +51,39 @@ function getStatusBadge(appt) {
   if (diff > 1 && diff <= 7) return { label: 'Esta semana', cls: 'week' };
   return { label: `En ${diff} días`, cls: '' };
 }
-  modules.utils = Object.freeze({ futureDateStr, esc, formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge });
+
+function normalizeHexColor(color) {
+  return typeof color === 'string' && /^#[\da-f]{6}$/i.test(color)
+    ? color.toUpperCase()
+    : null;
+}
+
+function colorToLab(hex) {
+  const normalized = normalizeHexColor(hex);
+  if (!normalized) return null;
+
+  const [red, green, blue] = normalized.slice(1).match(/.{2}/g)
+    .map(channel => parseInt(channel, 16) / 255)
+    .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+  const [x, y, z] = [
+    (red * 0.4124564 + green * 0.3575761 + blue * 0.1804375) / 0.95047,
+    red * 0.2126729 + green * 0.7151522 + blue * 0.072175,
+    (red * 0.0193339 + green * 0.119192 + blue * 0.9503041) / 1.08883
+  ].map(value => value > 216 / 24389 ? Math.cbrt(value) : ((24389 / 27) * value + 16) / 116);
+
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+function areColorsSimilar(firstColor, secondColor) {
+  const first = colorToLab(firstColor);
+  const second = colorToLab(secondColor);
+  if (!first || !second) return false;
+  const distance = Math.sqrt(first.reduce((sum, component, index) => sum + (component - second[index]) ** 2, 0));
+  return distance <= MEMBER_COLOR_DISTANCE_THRESHOLD;
+}
+
+  modules.utils = Object.freeze({
+    futureDateStr, esc, formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
+    normalizeHexColor, areColorsSimilar
+  });
 })(window.GaleniaModules || (window.GaleniaModules = {}));

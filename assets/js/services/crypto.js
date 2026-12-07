@@ -112,17 +112,24 @@ async function getOrCreateDeviceKey() {
 
 async function resetDeviceKey() {
   deviceCryptoKey = null;
+  const db = await openKeystoreDB();
   try {
-    const db = await openKeystoreDB();
-    await withTimeout(new Promise((resolve) => {
+    await withTimeout(new Promise((resolve, reject) => {
+      let tx;
       try {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        const req = tx.objectStore(IDB_STORE).delete(IDB_KEY_ID);
-        req.onsuccess = () => resolve();
-        req.onerror = () => resolve();
-      } catch (e) { resolve(); }
+        tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(IDB_KEY_ID);
+      } catch (error) {
+        reject(error);
+        return;
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('No se pudo borrar la clave del dispositivo.'));
+      tx.onabort = () => reject(tx.error || new Error('Se canceló el borrado de la clave del dispositivo.'));
     }), 400);
-  } catch (e) {}
+  } finally {
+    db.close();
+  }
 }
 
 function bytesToB64(bytes) {

@@ -13,7 +13,12 @@ function safeSetStorage(key, val) {
   }
 }
 function safeRemoveStorage(key) {
-  try { localStorage.removeItem(key); } catch (e) {}
+  try {
+    localStorage.removeItem(key);
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 

@@ -405,6 +405,61 @@
       box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
     }
 
+    .member-color-custom {
+      position: relative;
+      display: inline-flex;
+      min-height: 42px;
+      align-items: center;
+      gap: 6px;
+      padding-right: 4px;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+
+    .member-color-custom-swatch {
+      width: 42px;
+      height: 42px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--surface);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1.15rem;
+      font-weight: 700;
+      box-shadow: 0 0 0 1px var(--text-muted);
+    }
+
+    .member-color-custom-swatch.selected {
+      background: var(--swatch-color);
+      color: #FFFFFF;
+      box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+    }
+
+    .member-color-custom-input {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 42px;
+      height: 42px;
+      padding: 0;
+      border: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .member-color-custom:focus-within .member-color-custom-swatch {
+      outline: 3px solid var(--text);
+      outline-offset: 3px;
+    }
+
+    .member-color-warning {
+      color: var(--danger);
+      font-size: 0.76rem;
+    }
+
     .member-add-actions {
       display: flex;
       flex-direction: column;

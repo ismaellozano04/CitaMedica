@@ -4,7 +4,7 @@
       const {
         getState, ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_PASS_MIN, BACKUP_PASS_MIN, esc, futureDateStr,
+        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, esc, futureDateStr, normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
       } = context;
@@ -12,6 +12,14 @@
 
       function renderMemberColorPicker(currentColor, action, label, memberIndex = null) {
         const existingMember = memberIndex !== null;
+        const selectedColor = normalizeHexColor(currentColor) || MEMBER_COLORS[0].hex;
+        const isPresetColor = MEMBER_COLORS.some(color => color.hex === selectedColor);
+        const similarMember = state.members.find((member, index) =>
+          index !== memberIndex && areColorsSimilar(selectedColor, member.color)
+        );
+        const customColorLabel = existingMember
+          ? `Elegir color personalizado para ${label}`
+          : 'Elegir color personalizado para el nuevo familiar';
         return `
           <div class="member-color-picker" role="group" aria-label="${esc(existingMember ? `Color de ${label}` : label)}">
             ${MEMBER_COLORS.map(color => {
@@ -30,13 +38,26 @@
                   data-color="${color.hex}"
                   ${existingMember ? `data-member-index="${memberIndex}"` : ''}
                   style="--swatch-color:${color.hex};"
-                  aria-label="${esc(actionLabel)}"
-                  aria-pressed="${currentColor === color.hex ? 'true' : 'false'}"
-                  title="${esc(color.name)}"
+                  aria-label="${esc(actionLabel)}${areColorsSimilar(color.hex, similarMember?.color) ? `; color parecido al de ${esc(similarMember.name)}` : ''}"
+                  aria-pressed="${selectedColor === color.hex ? 'true' : 'false'}"
+                  title="${esc(color.name)}${areColorsSimilar(color.hex, similarMember?.color) ? `; parecido al de ${esc(similarMember.name)}` : ''}"
                 ></button>
               `;
             }).join('')}
+            <label class="member-color-custom" title="${esc(customColorLabel)}">
+              <span class="member-color-custom-swatch ${isPresetColor ? '' : 'selected'}" style="--swatch-color:${selectedColor};" aria-hidden="true">${isPresetColor ? '+' : '✓'}</span>
+              <span class="member-color-custom-label">${isPresetColor ? 'Personalizar' : 'Personalizado'}</span>
+              <input
+                type="color"
+                class="member-color-custom-input"
+                data-action="pick-member-custom-color"
+                ${existingMember ? `data-member-index="${memberIndex}"` : ''}
+                value="${selectedColor}"
+                aria-label="${esc(customColorLabel)}"
+              />
+            </label>
           </div>
+          ${similarMember ? `<span class="member-color-warning" role="status">Este color es demasiado parecido al de ${esc(similarMember.name)}. Cambia uno para distinguirlos.</span>` : ''}
         `;
       }
 
@@ -64,7 +85,7 @@ function renderPrivacyPolicy() {
       <section>
         <h3>Responsable y contacto</h3>
         <p>Responsable indicado: <strong>Ismael Lozano (España).</strong></p>
-        <p>Contacto para privacidad y ejercicio de derechos: <a href="mailto:prueba@gmail.com">prueba@gmail.com</a>.</p>
+        <p>Contacto para privacidad y ejercicio de derechos: <strong>pendiente de proporcionar antes de publicar.</strong></p>
       </section>
 
       <section>
@@ -79,12 +100,12 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Almacenamiento en el dispositivo</h3>
-        <p>El uso local no requiere activar la sincronización. Los datos se guardan en el navegador de este dispositivo y se cifran con Web Crypto. Si no se puede cifrar y guardar el contenido cifrado, Galenia bloquea el guardado de cambios nuevos. El PIN de acceso es un bloqueo visual y no una clave adicional de cifrado. Una copia creada por una versión anterior sin cifrar puede seguir en el navegador hasta que se migre o se elimine. Si no activas la sincronización, no existe una copia remota de recuperación: perder el dispositivo o borrar los datos del navegador puede hacer que la información no se pueda recuperar. Exporta copias cifradas, guárdalas en un lugar seguro y comprueba que puedes restaurarlas; sin la frase secreta correcta tampoco se puede abrir una copia.</p>
+        <p>En esta versión, los datos se guardan cifrados en el almacenamiento local de este dispositivo y la sincronización remota está desactivada. Si no se puede cifrar y guardar el contenido cifrado, Galenia bloquea el guardado de cambios nuevos. El PIN de acceso es un bloqueo visual y no una clave adicional de cifrado. Una copia creada por una versión anterior sin cifrar puede seguir en el navegador hasta que se migre o se elimine. Sin copia remota de recuperación, perder el dispositivo o borrar los datos del navegador puede hacer que la información no se pueda recuperar. Exporta copias cifradas, guárdalas en un lugar seguro y comprueba que puedes restaurarlas; sin la frase secreta correcta tampoco se puede abrir una copia.</p>
       </section>
 
       <section>
-        <h3>Sincronización opcional</h3>
-        <p>Está desactivada por defecto y necesita una autorización independiente en Ajustes. Si la activas, Galenia cifra el contenido antes de enviarlo al proyecto Supabase HTTPS que se configure; también envía un identificador derivado del código familiar y la fecha de actualización. Este proyecto no define un proveedor ni una región: la identidad del proveedor, su región y sus condiciones deben verificarse y documentarse antes de autorizar. Las pestañas Galenia abiertas con el mismo código familiar también pueden sincronizarse entre sí en este navegador.</p>
+        <h3>Servicios remotos y copias anteriores</h3>
+        <p>Esta versión no permite activar la sincronización ni envía automáticamente los datos familiares a un servidor. Si activaste la sincronización en una versión anterior, podría existir una copia cifrada en el servidor que configuraste entonces. Al borrar todos los datos, Galenia enviará a ese servidor el identificador derivado del código familiar para solicitar la eliminación de la copia cifrada. Mostrará si no puede confirmar el borrado; las condiciones de conservación del proveedor anterior siguen siendo aplicables.</p>
       </section>
 
       <section>
@@ -94,16 +115,16 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Conservación y borrado</h3>
-        <p>En el dispositivo, los datos permanecen hasta que los elimines desde Galenia o borres los datos del navegador. El plazo para copias remotas, registros y copias de seguridad está <strong>pendiente de definir</strong> según el proveedor que se configure. Galenia intenta eliminar la copia remota cuando usas la opción de borrado, pero no puede garantizar las políticas o copias del proveedor.</p>
+        <p>En el dispositivo, los datos permanecen hasta que los elimines desde Galenia o borres los datos del navegador. Las copias exportadas quedan bajo tu control. Para una copia remota creada en una versión anterior, el plazo de conservación depende del proveedor que configuraste y Galenia no puede garantizar sus políticas o copias de seguridad.</p>
       </section>
 
       <section>
         <h3>Derechos y reclamaciones</h3>
-        <p>Para solicitar acceso, rectificación, supresión u otros derechos de protección de datos, contacta con el responsable en <a href="mailto:prueba@gmail.com">prueba@gmail.com</a>. Si el tratamiento está sujeto a la autoridad española, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (AEPD).</p>
+        <p>Para solicitar acceso, rectificación, supresión u otros derechos de protección de datos, contacta con el responsable en el correo que se publicará aquí antes de distribuir la aplicación. Si el tratamiento está sujeto a la autoridad española, puedes presentar una reclamación ante la Agencia Española de Protección de Datos (AEPD).</p>
       </section>
 
       <div class="privacy-policy-notice sm-text" role="note">
-        Esta información aún no es una política legal lista para publicación. Faltan confirmar la base jurídica aplicable, el proveedor y la región de nube, y los plazos remotos de conservación. No se han inventado esos datos.
+        Esta información aún no es una política legal lista para publicación. Falta proporcionar un contacto real y confirmar la base jurídica aplicable. No se han inventado esos datos.
       </div>
     </div>
   `;
@@ -170,7 +191,7 @@ function renderGdprConsent() {
             <div>• Los datos de salud se guardan cifrados en este dispositivo. Si el navegador no puede cifrar y guardar los cambios, la app bloquea el guardado.</div>
             <div>• <strong>PIN de administrador opcional (6 dígitos):</strong> Protege acciones delicadas y puede bloquear la pantalla al abrir Galenia o tras inactividad. Incluye una clave de recuperación.</div>
             <div>• Galenia es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
-            <div>• La sincronización no se activa al continuar. Puedes autorizarla por separado en Ajustes; es opcional y requiere una confirmación específica.</div>
+            <div>• La sincronización remota está temporalmente desactivada en esta versión; los datos se guardan en este dispositivo.</div>
           </div>
           <button type="button" class="btn btn-primary btn-block" style="margin-top:8px;" data-action="accept-gdpr">
             Aceptar uso local y continuar sin nube
@@ -1096,7 +1117,9 @@ function renderMedicacionView() {
 /* Vista 4: Ajustes con PIN de administrador solo para acciones delicadas + Código de recuperación + Modo sencillo + Salir */
 function renderAjustesView() {
   if (!ui.newMemberColorChosen) {
-    ui.newMemberColor = MEMBER_COLORS.find(option => !state.members.some(member => member.color === option.hex))?.hex
+    ui.newMemberColor = MEMBER_COLORS.find(option =>
+!state.members.some(member => areColorsSimilar(option.hex, member.color))
+    )?.hex
       || MEMBER_COLORS[0].hex;
   }
   const allCatalog = [...new Set([...CORE_SPECIALTIES, ...EXTRA_SPECIALTIES, ...state.customSpecialties])];
@@ -1140,6 +1163,14 @@ function renderAjustesView() {
                 </div>
 
                 <div id="memberDetails_${idx}" class="member-edit-details stack-sm" ${ui.expandedMemberId === m.id ? '' : 'hidden'}>
+                  <div class="field">
+                    <label class="field-label xs-text" for="memberName_${idx}">Nombre del familiar</label>
+                    <div class="datetime-row" style="grid-template-columns:minmax(0,1fr) auto;">
+                      <input id="memberName_${idx}" class="input-box" type="text" maxlength="80" value="${esc(m.name)}" aria-label="Nombre del familiar" />
+                      <button type="button" class="btn btn-secondary btn-sm" data-action="save-member-name" data-member-index="${idx}">Guardar nombre</button>
+                    </div>
+                  </div>
+
                   <div class="member-color-row">
                     <span class="field-label xs-text">Color identificativo</span>
                     ${renderMemberColorPicker(m.color, 'change-member-color', m.name, idx)}
@@ -1351,21 +1382,21 @@ function renderAjustesView() {
 
             <div style="padding-top:8px;border-top:1px solid var(--border);">
               <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="erase-all-data">
-                Borrar todos los datos (dispositivo y copia remota)
+                Borrar todos los datos
               </button>
             </div>
           </div>
         ` : ''}
       </div>
 
-      <!-- 3. Clave familiar y sincronización opcional -->
+      <!-- 3. Clave familiar y almacenamiento local -->
       <div class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accKeyOpen" aria-expanded="${ui.accKeyOpen}">
           <div class="row-wrap">
             <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.key}</span>
             <div>
-              <div class="bold sm-text">Clave familiar y sincronización opcional</div>
-              <div class="xs-text muted">Código: <strong>${esc(state.familyCode)}</strong> · ${state.cloudSyncEnabled ? 'Sincronización activa' : 'Solo en este dispositivo'}</div>
+              <div class="bold sm-text">Clave familiar y almacenamiento local</div>
+              <div class="xs-text muted">Código: <strong>${esc(state.familyCode)}</strong> · Solo en este dispositivo</div>
             </div>
           </div>
           <span class="accordion-chevron ${ui.accKeyOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
@@ -1384,44 +1415,8 @@ function renderAjustesView() {
               </div>
             </div>
 
-            <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-              <div class="xs-text muted">
-                Por defecto, tus datos solo se guardan en este dispositivo. Al activar la sincronización, se cifra el contenido y se envía al servidor Supabase que configures. La app también puede sincronizar pestañas abiertas con el mismo código familiar.
-              </div>
-              <div class="field">
-                <label class="field-label xs-text" for="cloudPassphraseInput">Frase de cifrado (mín. ${CLOUD_PASS_MIN} caracteres)</label>
-                <input id="cloudPassphraseInput" class="input-box" type="password" minlength="${CLOUD_PASS_MIN}" placeholder="Elige una frase larga y única" value="${esc(ui.cloudPassphrase)}" autocomplete="new-password" ${state.cloudSyncEnabled ? 'disabled' : ''} />
-              </div>
-              <div class="field">
-                <label class="field-label xs-text" for="cloudEndpointInput">URL HTTPS del proyecto Supabase</label>
-                <input id="cloudEndpointInput" class="input-box" type="url" placeholder="https://tu-proyecto.supabase.co" value="${esc(state.cloudEndpoint || '')}" autocomplete="url" ${state.cloudSyncEnabled ? 'disabled' : ''} />
-              </div>
-              <div class="field">
-                <label class="field-label xs-text" for="cloudAnonKeyInput">Clave pública cliente (Anon Key)</label>
-                <input id="cloudAnonKeyInput" class="input-box" type="password" placeholder="eyJhbGciOi..." value="${esc(state.cloudAnonKey || '')}" ${state.cloudSyncEnabled ? 'disabled' : ''} />
-              </div>
-              ${state.cloudSyncEnabled ? `
-                <div class="cloud-sync-active xs-text" role="status">
-                  Sincronización autorizada para este servidor. Para cambiar el proveedor o la región, desactívala y retira el consentimiento primero.
-                </div>
-              ` : `
-                <div class="cloud-consent-box">
-                  <label class="cloud-consent-check" for="cloudSyncConsentInput">
-                    <input id="cloudSyncConsentInput" type="checkbox" />
-                    <span>Autorizo voluntariamente la sincronización cifrada de los datos familiares con el servidor indicado arriba. Entiendo que el proveedor y la región los elijo yo.</span>
-                  </label>
-                  <div id="cloudSyncConsentDescription" class="xs-text muted">
-                    Es opcional y distinto del uso local. Puedes retirarlo desactivando la sincronización. Consulta la <button type="button" class="policy-link xs-text" data-action="open-privacy-policy">información de privacidad</button>.
-                  </div>
-                </div>
-              `}
-              <div class="datetime-row">
-                ${state.cloudSyncEnabled ? '' : '<button type="button" class="btn btn-primary btn-sm" data-action="save-cloud-config">Autorizar y activar sincronización</button>'}
-                <button type="button" class="btn btn-secondary btn-sm" data-action="sync-now">Sincronizar</button>
-              </div>
-              ${state.cloudSyncEnabled ? `
-                <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="toggle-cloud-sync">Desactivar y retirar consentimiento</button>
-              ` : ''}
+            <div class="cloud-consent-box xs-text">
+              La sincronización remota está temporalmente desactivada en esta versión. Los cambios se guardan únicamente en este dispositivo. Las copias cifradas que exportes pueden contener datos personales o de salud; conserva el archivo y su frase secreta por separado.
             </div>
           </div>
         ` : ''}

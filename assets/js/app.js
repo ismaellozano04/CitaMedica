@@ -1,17 +1,21 @@
 (function () {
-  const { config, storage, crypto: security, utils } = window.GaleniaModules;
+  const { config, storage, crypto: security, utils, platform } = window.GaleniaModules;
   const {
     APP_VERSION, STORAGE_KEY, CIPHER_KEY, META_KEY,
-    CHANNEL_NAME, FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_PASS_MIN, BACKUP_PASS_MIN, DEBOUNCE_SAVE_MS,
+    CHANNEL_NAME, FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, DEBOUNCE_SAVE_MS,
     MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS, CORE_SPECIALTIES, EXTRA_SPECIALTIES,
     TIME_SLOTS, MONTHS_ES, DAYS_SHORT, ICONS
   } = config;
   const { safeGetStorage, safeSetStorage, safeRemoveStorage, loadMeta, saveMeta } = storage;
+  const { saveBlob, shareText } = platform;
   const {
     generateRandomFamilyCode, generateRecoveryCode, resetDeviceKey, encryptWithDeviceKey,
     decryptWithDeviceKey, sha256Hex, randomSaltHex, hashSecretWithSalt, encryptPayload, decryptPayload
   } = security;
-  const { futureDateStr, esc, formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge } = utils;
+  const {
+    futureDateStr, esc, formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
+    normalizeHexColor, areColorsSimilar
+  } = utils;
   const LOCAL_SAVE_BLOCKED_CODE = 'GALENIA_LOCAL_SAVE_BLOCKED';
       let memoryFallback = null;
       let saveDebounceTimer = null;
@@ -235,7 +239,7 @@
               if (meta.gdprAccepted) merged.gdprAccepted = true;
               merged.appLockEnabled = !!meta.appLockEnabled;
               if (typeof parsed.loggedIn === 'boolean') merged.loggedIn = parsed.loggedIn;
-              if (!storedCloudSyncConsentMatches(merged.cloudEndpoint)) merged.cloudSyncEnabled = false;
+              if (!CLOUD_SYNC_AVAILABLE || !storedCloudSyncConsentMatches(merged.cloudEndpoint)) merged.cloudSyncEnabled = false;
               return merged;
             }
           }
@@ -316,7 +320,7 @@
               if (parsed && Array.isArray(parsed.members)) {
                 state = Object.assign(defaultState(), parsed);
                 state.appLockEnabled = !!loadMeta().appLockEnabled;
-                if (!storedCloudSyncConsentMatches(state.cloudEndpoint)) state.cloudSyncEnabled = false;
+                if (!CLOUD_SYNC_AVAILABLE || !storedCloudSyncConsentMatches(state.cloudEndpoint)) state.cloudSyncEnabled = false;
                 state.gdprAccepted = true;
                 if (typeof parsed.loggedIn === 'boolean') {
                   state.loggedIn = parsed.loggedIn;
@@ -392,7 +396,7 @@
       });
 
       function handleIncomingRemoteState(remote, toastMsg) {
-        if (!state.cloudSyncEnabled || !storedCloudSyncConsentMatches(state.cloudEndpoint)) return;
+        if (!CLOUD_SYNC_AVAILABLE || !state.cloudSyncEnabled || !storedCloudSyncConsentMatches(state.cloudEndpoint)) return;
         if (hasUnsyncedLocalChanges || saveDebounceTimer) {
           ui.conflictRemoteState = remote;
           renderPreservingFocus();
@@ -409,7 +413,7 @@
         const keepFont = state.fontScale;
         state = Object.assign(defaultState(), remote);
         state.appLockEnabled = keepAppLockEnabled;
-        if (!storedCloudSyncConsentMatches(state.cloudEndpoint)) state.cloudSyncEnabled = false;
+        if (!CLOUD_SYNC_AVAILABLE || !storedCloudSyncConsentMatches(state.cloudEndpoint)) state.cloudSyncEnabled = false;
         state.onboarded = keepOnboarded;
         state.gdprAccepted = keepGdpr;
         state.darkMode = keepDark;
@@ -443,6 +447,10 @@
       }
 
       async function pushCloudE2EE() {
+        if (!CLOUD_SYNC_AVAILABLE || !state.cloudSyncEnabled) {
+          ui.syncStatusText = ui.deviceEncrypted ? 'Cifrado en dispositivo' : 'Local';
+          return;
+        }
         const fullHash = await refreshFamilyHash();
         const cloudPass = getCloudPassphrase();
         if (!state.cloudSyncEnabled || !ui.isOnline || !storedCloudSyncConsentMatches(state.cloudEndpoint)) {
@@ -497,6 +505,15 @@
       }
 
       async function pullCloudE2EE(manual) {
+        if (!CLOUD_SYNC_AVAILABLE) {
+          if (manual) {
+            openDialog({
+              title: 'Sincronización desactivada',
+              body: 'La sincronización remota está temporalmente desactivada en esta versión. Tus datos permanecen en este dispositivo.'
+            });
+          }
+          return;
+        }
         const fullHash = await refreshFamilyHash();
         const cloudPass = getCloudPassphrase();
         if (!state.cloudSyncEnabled || !storedCloudSyncConsentMatches(state.cloudEndpoint) || !ui.isOnline || cloudPass.length < CLOUD_PASS_MIN) {
@@ -574,7 +591,7 @@
       }
 
       setInterval(() => {
-        if (state.loggedIn && state.cloudSyncEnabled && storedCloudSyncConsentMatches(state.cloudEndpoint) && state.cloudEndpoint && getCloudPassphrase().length >= CLOUD_PASS_MIN && ui.isOnline) {
+        if (CLOUD_SYNC_AVAILABLE && state.loggedIn && state.cloudSyncEnabled && storedCloudSyncConsentMatches(state.cloudEndpoint) && state.cloudEndpoint && getCloudPassphrase().length >= CLOUD_PASS_MIN && ui.isOnline) {
           pullCloudE2EE(false);
         }
       }, 20000);
@@ -674,6 +691,7 @@
       }
 
       async function saveState() {
+        if (!CLOUD_SYNC_AVAILABLE) state.cloudSyncEnabled = false;
         if (state.cloudSyncEnabled && !hasCloudSyncConsentFor(state.cloudEndpoint)) {
           state.cloudSyncEnabled = false;
         }
@@ -700,7 +718,9 @@
         if (!safeSetStorage(CIPHER_KEY, cipher)) {
           blockUnencryptedLocalSave(new Error('El almacenamiento local rechazó los datos cifrados.'));
         }
-        safeRemoveStorage(STORAGE_KEY);
+        if (!safeRemoveStorage(STORAGE_KEY)) {
+          blockUnencryptedLocalSave(new Error('No se pudo eliminar la copia anterior sin cifrar.'));
+        }
         if (pendingCloudSyncConsent) {
           const meta = loadMeta();
           const accepted = pendingCloudSyncConsent;
@@ -1056,7 +1076,7 @@
         render();
       }
 
-      function shareWhatsAppAppt(apptId) {
+      async function shareWhatsAppAppt(apptId) {
         const a = state.appointments.find(x => x.id === apptId);
         if (!a) return;
         const p = getMember(a.personId);
@@ -1072,10 +1092,18 @@
           a.needJustificante ? `Recordatorio: Pedir justificante médico` : '',
           comp
         ].filter(Boolean);
-        window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank');
+        try {
+          await shareText(lines.join('\n'), 'Recordatorio de cita médica');
+        } catch (error) {
+          console.error('Galenia no pudo compartir el recordatorio.', error);
+          openDialog({
+            title: 'No se pudo compartir el recordatorio',
+            body: `Comprueba que haya una aplicación disponible para compartir e inténtalo de nuevo. ${error.message}`
+          });
+        }
       }
 
-      function downloadICS(apptId) {
+      async function downloadICS(apptId) {
         const a = state.appointments.find(x => x.id === apptId);
         if (!a) return;
         const p = getMember(a.personId);
@@ -1113,10 +1141,16 @@
           'END:VCALENDAR'
         ].join('\r\n');
         const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `Cita_${p.name}_${a.specialty.replace(/\s+/g, '_')}.ics`;
-        link.click();
+        const filename = `Cita_${p.name}_${a.specialty.replace(/\s+/g, '_')}.ics`;
+        try {
+          await saveBlob(blob, filename, 'Cita médica de Galenia');
+        } catch (error) {
+          console.error('Galenia no pudo exportar la cita.', error);
+          openDialog({
+            title: 'No se pudo exportar la cita',
+            body: `Comprueba el almacenamiento del dispositivo e inténtalo de nuevo. ${error.message}`
+          });
+        }
       }
 
       async function scheduleFollowUp(apptId, months) {
@@ -1147,7 +1181,8 @@
         getState: () => state,
         ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_PASS_MIN, BACKUP_PASS_MIN, esc, futureDateStr,
+        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, esc, futureDateStr,
+        normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
       });
@@ -1211,10 +1246,10 @@
         actions: {
           addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
-          hashSecretWithSalt, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
+          areColorsSimilar, normalizeHexColor, hashSecretWithSalt, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
           pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
           renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-          revokeCloudSyncConsent, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+          revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
           stageCloudSyncConsent, resetAppLockTimer,
           showSyncToast, startWizard, toggleDrawer
         },

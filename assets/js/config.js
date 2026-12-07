@@ -9,6 +9,7 @@ const IDB_KEY_ID = 'device_aes_gcm_key';
 const CHANNEL_NAME = 'galenia_v59_live_sync';
 const FAMILY_CODE_MIN = 6;
 const FAMILY_CODE_MAX = 16;
+const CLOUD_SYNC_AVAILABLE = false;
 const CLOUD_PASS_MIN = 12;
 const BACKUP_PASS_MIN = 12;
 const BACKUP_FORMAT = 'galenia-encrypted-backup';
@@ -20,14 +21,7 @@ const MEMBER_COLORS = [
   { name: 'Verde', hex: '#059669' },
   { name: 'Violeta', hex: '#7C3AED' },
   { name: 'Naranja', hex: '#EA580C' },
-  { name: 'Rosa', hex: '#DB2777' },
-  { name: 'Cian', hex: '#0284C7' },
-  { name: 'Rojo', hex: '#B91C1C' },
-  { name: 'Turquesa', hex: '#0F766E' },
-  { name: 'Índigo', hex: '#4338CA' },
-  { name: 'Lima', hex: '#4D7C0F' },
-  { name: 'Ámbar', hex: '#A16207' },
-  { name: 'Granate', hex: '#9F1239' }
+  { name: 'Rosa', hex: '#DB2777' }
 ];
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Desconocido'];
@@ -123,6 +117,7 @@ const ICONS = {
     CHANNEL_NAME,
     FAMILY_CODE_MIN,
     FAMILY_CODE_MAX,
+    CLOUD_SYNC_AVAILABLE,
     CLOUD_PASS_MIN,
     BACKUP_PASS_MIN,
     BACKUP_FORMAT,

@@ -4,16 +4,17 @@
       const { ui } = context;
       const {
         STORAGE_KEY, CIPHER_KEY, META_KEY, FAMILY_CODE_MIN, FAMILY_CODE_MAX,
-        CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES
+        CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES
       } = context.config;
       const {
         addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
         closePrivacyPolicy,
         defaultState, downloadICS, flushPendingSave, formatShortDate, generateRecoveryCode,
-        decryptPayload, encryptPayload, hashSecretWithSalt, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
+        areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt,
+        openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
         pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-        revokeCloudSyncConsent, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+        revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         stageCloudSyncConsent, resetAppLockTimer,
         showSyncToast, startWizard, toggleDrawer
       } = context.actions;
@@ -26,6 +27,22 @@
           return descriptor ? { ...descriptor, configurable: true } : undefined;
         }
       });
+
+      function findSimilarMemberColor(color, excludedIndex = -1) {
+        return state.members.find((member, index) =>
+          index !== excludedIndex && areColorsSimilar(color, member.color)
+        );
+      }
+
+      function reportSimilarMemberColor(color, excludedIndex = -1) {
+        const member = findSimilarMemberColor(color, excludedIndex);
+        if (!member) return false;
+        openDialog({
+          title: 'Color demasiado parecido',
+          body: `Ese color se parece demasiado al que usa ${member.name}. Elige un tono distinto; no se ha guardado ningún cambio.`
+        });
+        return true;
+      }
 
       function restoreBackup(backupState, legacyPlaintext) {
         requireAdminAuth(
@@ -406,8 +423,8 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  if (action === 'share-wa') { shareWhatsAppAppt(target.dataset.id); return; }
-  if (action === 'download-ics') { downloadICS(target.dataset.id); return; }
+  if (action === 'share-wa') { await shareWhatsAppAppt(target.dataset.id); return; }
+  if (action === 'download-ics') { await downloadICS(target.dataset.id); return; }
 
   if (action === 'toggle-detail-justificante') {
     const a = state.appointments.find(x => x.id === target.dataset.id);
@@ -600,6 +617,13 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'save-cloud-config') {
+    if (!CLOUD_SYNC_AVAILABLE) {
+      openDialog({
+        title: 'Sincronización desactivada',
+        body: 'La sincronización remota está temporalmente desactivada en esta versión.'
+      });
+      return;
+    }
     const passInp = document.getElementById('cloudPassphraseInput');
     const ep = document.getElementById('cloudEndpointInput');
     const ak = document.getElementById('cloudAnonKeyInput');
@@ -708,29 +732,59 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'pick-member-color') {
-    const color = target.dataset.color;
-    if (!MEMBER_COLORS.some(option => option.hex === color)) {
+    const color = normalizeHexColor(target.dataset.color);
+    if (!color || !MEMBER_COLORS.some(option => option.hex === color)) {
       openDialog({ title: 'Color no disponible', body: 'Elige uno de los colores mostrados para el familiar.' });
       return;
     }
+    if (reportSimilarMemberColor(color)) return;
     ui.newMemberColor = color;
     ui.newMemberColorChosen = true;
     renderPreservingFocus();
     return;
   }
 
+  if (action === 'save-member-name') {
+    const memberIndex = Number(target.dataset.memberIndex);
+    const member = Number.isInteger(memberIndex) ? state.members[memberIndex] : null;
+    const nameInput = document.getElementById(`memberName_${memberIndex}`);
+    const name = nameInput ? nameInput.value.trim() : '';
+    if (!member) {
+      openDialog({
+        title: 'No se pudo actualizar el nombre',
+        body: 'Vuelve a abrir Ajustes e inténtalo de nuevo.'
+      });
+      return;
+    }
+    if (!name) {
+      openDialog({
+        title: 'Falta el nombre',
+        body: 'Escribe un nombre antes de guardar los cambios.'
+      });
+      return;
+    }
+    if (member.name === name) return;
+    member.name = name;
+    addAudit(`Nombre de familiar actualizado: ${name}`);
+    await saveState();
+    showSyncToast('Nombre del familiar actualizado ✓');
+    render();
+    return;
+  }
+
   if (action === 'change-member-color') {
     const memberIndex = Number(target.dataset.memberIndex);
-    const color = target.dataset.color;
+    const color = normalizeHexColor(target.dataset.color);
     const member = Number.isInteger(memberIndex) ? state.members[memberIndex] : null;
-    if (!member || !MEMBER_COLORS.some(option => option.hex === color)) {
+    if (!member || !color || !MEMBER_COLORS.some(option => option.hex === color)) {
       openDialog({
         title: 'No se pudo actualizar el color',
         body: 'Vuelve a abrir Ajustes e inténtalo de nuevo.'
       });
       return;
     }
-    if (member.color === color) return;
+    if (normalizeHexColor(member.color) === color) return;
+    if (reportSimilarMemberColor(color, memberIndex)) return;
     member.color = color;
     addAudit('Color identificativo de familiar actualizado');
     await saveState();
@@ -754,11 +808,17 @@ document.addEventListener('click', async (e) => {
     const allgVal = (allgInp ? allgInp.value : ui.newMemberAllergies).trim() || 'Ninguna conocida';
 
     const doAdd = async () => {
+      const color = normalizeHexColor(ui.newMemberColor);
+      if (!color) {
+        openDialog({ title: 'Color no válido', body: 'Elige un color válido para el familiar.' });
+        return;
+      }
+      if (reportSimilarMemberColor(color)) return;
       const memberId = 'm-' + Date.now();
       state.members.push({
         id: memberId,
         name,
-        color: ui.newMemberColor,
+        color,
         blood: ui.newMemberBlood || 'Desconocido',
         healthCard: cardVal,
         allergies: allgVal,
@@ -936,7 +996,7 @@ document.addEventListener('click', async (e) => {
     const confirmationInput = document.getElementById('backupConfirmPassphraseInput');
     if (passphraseInput) passphraseInput.value = '';
     if (confirmationInput) confirmationInput.value = '';
-    requireAdminAuth('Exportar copia cifrada', 'Autoriza con el PIN de administrador para proteger y descargar la copia', async () => {
+    requireAdminAuth('Exportar copia cifrada', 'Autoriza con el PIN de administrador para proteger y guardar o compartir la copia', async () => {
       await flushPendingSave();
       const exportObj = JSON.parse(JSON.stringify(state));
       delete exportObj.adminPinHash;
@@ -951,7 +1011,7 @@ document.addEventListener('click', async (e) => {
         console.error('Galenia no pudo cifrar la copia de seguridad.', error);
         openDialog({
           title: 'No se pudo cifrar la copia',
-          body: 'No se descargó ningún archivo. Comprueba que Web Crypto esté disponible e inténtalo de nuevo.'
+          body: 'No se creó ningún archivo. Comprueba que Web Crypto esté disponible e inténtalo de nuevo.'
         });
         return;
       }
@@ -962,18 +1022,24 @@ document.addEventListener('click', async (e) => {
         payload
       };
       const blob = new Blob([JSON.stringify(backupFile, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      const objectUrl = URL.createObjectURL(blob);
-      a.href = objectUrl;
-      a.download = `Galenia_${state.familyCode}_cifrada.galenia`;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      addAudit('Copia cifrada exportada');
+      let deliveryMode;
+      try {
+        deliveryMode = await saveBlob(
+          blob,
+          `Galenia_${state.familyCode}_cifrada.galenia`,
+          'Copia cifrada de Galenia'
+        );
+      } catch (error) {
+        console.error('Galenia no pudo guardar o compartir la copia cifrada.', error);
+        openDialog({
+          title: 'No se pudo exportar la copia',
+          body: `No se creó ningún archivo exportado. Comprueba el almacenamiento del dispositivo e inténtalo de nuevo. ${error.message}`
+        });
+        return;
+      }
+      addAudit('Copia cifrada preparada para exportar');
       await saveState();
-      showSyncToast('Copia cifrada descargada ✓');
+      showSyncToast(deliveryMode === 'shared' ? 'Copia cifrada lista para compartir ✓' : 'Copia cifrada descargada ✓');
     });
     return;
   }
@@ -982,7 +1048,7 @@ document.addEventListener('click', async (e) => {
     requireAdminAuth('Borrar todos los datos', 'Esta acción eliminará los perfiles, citas y copias en el dispositivo y la copia remota configurada', () => {
       openDialog({
         title: 'Confirmar borrado definitivo',
-        body: 'Se eliminarán todos los datos médicos de este dispositivo, su clave criptográfica y cualquier copia en la nube UE. No se puede deshacer.',
+        body: 'Se eliminarán los datos médicos de este dispositivo. Si existe una copia remota de una configuración anterior, se intentará borrar y se te avisará si no se puede confirmar. El borrado local no se puede deshacer.',
         confirmLabel: 'Borrar todo definitivamente',
         danger: true,
         onConfirm: async () => {
@@ -1006,15 +1072,31 @@ document.addEventListener('click', async (e) => {
               cloudStatus = ' Sin conexión para confirmar borrado en nube.';
             }
           }
-          safeRemoveStorage(STORAGE_KEY);
-          safeRemoveStorage(CIPHER_KEY);
-          safeRemoveStorage(META_KEY);
-          await resetDeviceKey();
+          const localStorageCleared = [
+            safeRemoveStorage(STORAGE_KEY),
+            safeRemoveStorage(CIPHER_KEY),
+            safeRemoveStorage(META_KEY)
+          ].every(Boolean);
+          let keyStoreCleared = true;
+          let keyStoreError = '';
+          try {
+            await resetDeviceKey();
+          } catch (error) {
+            keyStoreCleared = false;
+            keyStoreError = ` No se pudo confirmar el borrado de la clave del dispositivo: ${error.message}`;
+          }
           ui.cloudPassphrase = '';
           ui.generatedRecoveryCode = '';
           context.setState(defaultState());
           context.hasUnsyncedLocalChanges = false;
           render();
+          if (!localStorageCleared || !keyStoreCleared) {
+            openDialog({
+              title: 'Borrado local incompleto',
+              body: 'Galenia no pudo confirmar que se eliminaran todos los datos de este dispositivo. Comprueba el almacenamiento del navegador y vuelve a intentarlo.' + keyStoreError + cloudStatus
+            });
+            return;
+          }
           openDialog({
             title: 'Datos eliminados',
             body: 'Se han borrado todos los datos locales de este dispositivo.' + cloudStatus
@@ -1112,8 +1194,40 @@ document.addEventListener('focusout', (e) => {
   }
 });
 
-document.addEventListener('change', (e) => {
+document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.dataset.action === 'pick-member-custom-color') {
+    const color = normalizeHexColor(el.value);
+    const hasMemberIndex = el.dataset.memberIndex !== undefined;
+    const memberIndex = Number(el.dataset.memberIndex);
+    const member = hasMemberIndex && Number.isInteger(memberIndex) ? state.members[memberIndex] : null;
+    if (!color || (hasMemberIndex && !member)) {
+      openDialog({
+        title: 'No se pudo actualizar el color',
+        body: 'Elige un color válido y vuelve a intentarlo.'
+      });
+      renderPreservingFocus();
+      return;
+    }
+    if (reportSimilarMemberColor(color, hasMemberIndex ? memberIndex : -1)) {
+      renderPreservingFocus();
+      return;
+    }
+
+    if (hasMemberIndex) {
+      if (normalizeHexColor(member.color) === color) return;
+      member.color = color;
+      addAudit('Color identificativo de familiar actualizado');
+      await saveState();
+      showSyncToast('Color del familiar actualizado ✓');
+      render();
+    } else {
+      ui.newMemberColor = color;
+      ui.newMemberColorChosen = true;
+      renderPreservingFocus();
+    }
+    return;
+  }
   if (el.id === 'wizOtherSelect') {
     if (el.value === '__custom__') {
       ui.wizardData.specialty = ui.otherCustomText.trim() || '';
