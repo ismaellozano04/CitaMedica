@@ -95,17 +95,17 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Datos que gestiona</h3>
-        <p>La app puede guardar nombres, códigos familiares, datos de salud (como tarjeta sanitaria, alergias y notas), citas, medicación, vacunas, preferencias y un registro de actividad.</p>
+        <p>La app puede guardar nombres, correos de contacto, códigos familiares, datos de salud (como tarjeta sanitaria, alergias y notas), citas, medicación, vacunas, preferencias y un registro de actividad.</p>
       </section>
 
       <section>
         <h3>Almacenamiento en el dispositivo</h3>
-        <p>En esta versión, los datos se guardan cifrados en el almacenamiento local de este dispositivo y la sincronización remota está desactivada. Si no se puede cifrar y guardar el contenido cifrado, Galenia bloquea el guardado de cambios nuevos. El PIN de acceso es un bloqueo visual y no una clave adicional de cifrado. Una copia creada por una versión anterior sin cifrar puede seguir en el navegador hasta que se migre o se elimine. Sin copia remota de recuperación, perder el dispositivo o borrar los datos del navegador puede hacer que la información no se pueda recuperar. Exporta copias cifradas, guárdalas en un lugar seguro y comprueba que puedes restaurarlas; sin la frase secreta correcta tampoco se puede abrir una copia.</p>
+        <p>Los datos se guardan cifrados en el almacenamiento local de este dispositivo. El PIN de acceso es un bloqueo visual y no una clave adicional de cifrado. Una copia creada por una versión anterior sin cifrar puede seguir en el navegador hasta que se migre o se elimine. Sin copia remota de recuperación, perder el dispositivo o borrar los datos del navegador puede hacer que la información no se pueda recuperar. Exporta copias cifradas, guárdalas en un lugar seguro y comprueba que puedes restaurarlas; sin la frase secreta correcta tampoco se puede abrir una copia.</p>
       </section>
 
       <section>
         <h3>Servicios remotos y copias anteriores</h3>
-        <p>Esta versión no permite activar la sincronización ni envía automáticamente los datos familiares a un servidor. Si activaste la sincronización en una versión anterior, podría existir una copia cifrada en el servidor que configuraste entonces. Al borrar todos los datos, Galenia enviará a ese servidor el identificador derivado del código familiar para solicitar la eliminación de la copia cifrada. Mostrará si no puede confirmar el borrado; las condiciones de conservación del proveedor anterior siguen siendo aplicables.</p>
+        <p>La sincronización familiar es opcional y requiere una cuenta autenticada, una invitación o creación explícita del espacio y una frase de cifrado. Galenia cifra la bóveda en el dispositivo antes de enviarla al proyecto Supabase configurado; la URL, el nombre de familia, correos de invitación, identificadores de cuenta y metadatos de acceso no están dentro de esa bóveda cifrada. Las invitaciones no se envían automáticamente por correo: el administrador comparte el código de invitación y la frase de cifrado por canales separados. El borrado remoto de una familia todavía no está disponible desde la app.</p>
       </section>
 
       <section>
@@ -115,7 +115,7 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Conservación y borrado</h3>
-        <p>En el dispositivo, los datos permanecen hasta que los elimines desde Galenia o borres los datos del navegador. Las copias exportadas quedan bajo tu control. Para una copia remota creada en una versión anterior, el plazo de conservación depende del proveedor que configuraste y Galenia no puede garantizar sus políticas o copias de seguridad.</p>
+        <p>En el dispositivo, los datos permanecen hasta que los elimines desde Galenia o borres los datos del navegador. Las copias exportadas quedan bajo tu control. Las bóvedas remotas permanecen en el proyecto Supabase hasta que el responsable las elimine desde sus herramientas; la app aún no ofrece el borrado remoto de una familia ni puede garantizar las políticas o copias de seguridad del proveedor.</p>
       </section>
 
       <section>
@@ -188,10 +188,10 @@ function renderGdprConsent() {
         <div class="card stack-sm sm-text">
           <div class="bold">Uso local de Galenia</div>
           <div class="stack-xs muted" style="line-height:1.48;">
-            <div>• Los datos de salud se guardan cifrados en este dispositivo. Si el navegador no puede cifrar y guardar los cambios, la app bloquea el guardado.</div>
+            <div>• Por defecto, los datos de salud se guardan cifrados en este dispositivo. Si configuras una cuenta y una familia compartida, Galenia puede sincronizar una bóveda cifrada en Supabase con tu autorización.</div>
             <div>• <strong>PIN de administrador opcional (6 dígitos):</strong> Protege acciones delicadas y puede bloquear la pantalla al abrir Galenia o tras inactividad. Incluye una clave de recuperación.</div>
             <div>• Galenia es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
-            <div>• La sincronización remota está temporalmente desactivada en esta versión; los datos se guardan en este dispositivo.</div>
+            <div>• La sincronización familiar es opcional: requiere cuenta, pertenencia a una familia y su frase de cifrado. Sin esa configuración, los datos permanecen en este dispositivo.</div>
           </div>
           <button type="button" class="btn btn-primary btn-block" style="margin-top:8px;" data-action="accept-gdpr">
             Aceptar uso local y continuar sin nube
@@ -235,14 +235,14 @@ function renderLogin() {
         <form class="card stack-md" id="onboardingForm">
           <div class="field">
             <label class="field-label" for="loginCodeInput">
-              <span>Código de familia</span>
+              <span>Código local de este dispositivo</span>
               <span id="loginCodeCounter" class="xs-text">${codeLen}/${FAMILY_CODE_MAX} · Mín. ${FAMILY_CODE_MIN}</span>
             </label>
             <input id="loginCodeInput" class="input-box bold" type="text" minlength="${FAMILY_CODE_MIN}" maxlength="${FAMILY_CODE_MAX}" value="${esc(state.familyCode)}" style="letter-spacing:0.06em;text-transform:uppercase;" required />
           </div>
 
           <div class="xs-text muted" style="line-height:1.45;">
-            ${ICONS.shieldCheck} <strong>El código familiar identifica la familia; no es una contraseña.</strong> Para proteger la pantalla al volver a Galenia, activa el bloqueo opcional con PIN en Ajustes.
+            ${ICONS.shieldCheck} <strong>Este código no inicia sesión ni concede acceso a una familia compartida.</strong> Para sincronizar, usa una cuenta y el selector de familias de Ajustes.
           </div>
 
           ${ui.loginError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.loginError)}</span></div>` : ''}
@@ -1114,6 +1114,158 @@ function renderMedicacionView() {
   `;
 }
 
+function renderCloudAccessPanel() {
+ const activeFamily = state.activeFamilyId
+   ? ui.cloudFamilies.find(family => family.id === state.activeFamilyId)
+   : null;
+ const cannotCreateFamily = !!state.activeFamilyId && !ui.cloudUnlocked;
+ return `
+   <section class="card stack-md" aria-labelledby="familyCloudTitle">
+     <div>
+       <h2 id="familyCloudTitle" class="bold sm-text" style="margin:0;">Cuenta y sincronización familiar</h2>
+       <div class="xs-text muted" style="margin-top:5px;line-height:1.45;">
+         Cada persona inicia sesión con su propio correo. La familia solo se comparte con miembros invitados; su bóveda se cifra en el dispositivo antes de subirla.
+       </div>
+     </div>
+
+     ${!ui.cloudConfigured ? `
+       <div class="conflict-banner" role="status">
+         ${ICONS.alert}
+         <span>${esc(ui.cloudConfigError || 'Falta configurar SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY en assets/js/config.js y volver a compilar la app.')}</span>
+       </div>
+     ` : ''}
+
+     ${ui.cloudConfigured && !ui.cloudUser ? `
+       <form id="cloudAuthForm" class="stack-sm">
+         <div class="field">
+           <label class="field-label" for="cloudAccountEmailInput">Correo de tu cuenta</label>
+           <input id="cloudAccountEmailInput" class="input-box" type="email" autocomplete="email" required />
+         </div>
+         <div class="field">
+           <label class="field-label" for="cloudAccountPasswordInput">Contraseña (mínimo 12 caracteres)</label>
+           <input id="cloudAccountPasswordInput" class="input-box" type="password" minlength="12" autocomplete="current-password" required />
+         </div>
+         <div class="row-wrap">
+           <button type="submit" class="btn btn-primary btn-sm" data-cloud-auth="signin" ${ui.cloudBusy ? 'disabled' : ''}>Iniciar sesión</button>
+           <button type="submit" class="btn btn-secondary btn-sm" data-cloud-auth="signup" ${ui.cloudBusy ? 'disabled' : ''}>Crear cuenta</button>
+         </div>
+         <div class="xs-text muted">Si Supabase pide confirmar el correo, abre el mensaje de confirmación y vuelve aquí para iniciar sesión. No es el código familiar.</div>
+       </form>
+     ` : ''}
+
+     ${ui.cloudConfigured && ui.cloudUser ? `
+       <div class="row-between">
+         <div class="xs-text">Sesión: <strong>${esc(ui.cloudUser.email || 'Cuenta autenticada')}</strong></div>
+         <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
+       </div>
+
+       ${state.activeFamilyId && ui.cloudUnlocked ? `
+         <div class="xs-text">
+           Familia abierta: <strong>${esc(state.activeFamilyName || activeFamily?.name || 'Familia')}</strong>
+           · ${ui.cloudActiveRole === 'owner' ? 'administrador' : 'miembro'}
+         </div>
+         <div class="row-wrap">
+           <button type="button" class="btn btn-primary btn-sm" data-action="cloud-sync-now" ${ui.cloudBusy ? 'disabled' : ''}>Sincronizar ahora</button>
+           <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-refresh-families" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar familias</button>
+         </div>
+       ` : ''}
+
+       ${ui.cloudFamilies.length ? `
+         <form id="cloudUnlockForm" class="stack-sm">
+           <div class="field">
+             <label class="field-label" for="cloudFamilySelect">Familia a abrir</label>
+             <select id="cloudFamilySelect" class="input-box" required>
+               ${ui.cloudFamilies.map(family => `
+                 <option value="${esc(family.id)}" ${family.id === ui.cloudSelectedFamilyId ? 'selected' : ''}>
+                   ${esc(family.name)} · ${family.role === 'owner' ? 'administrador' : 'miembro'}
+                 </option>
+               `).join('')}
+             </select>
+           </div>
+           <div class="field">
+             <label class="field-label" for="cloudUnlockPassphraseInput">Frase de cifrado de esta familia</label>
+             <input id="cloudUnlockPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="current-password" required />
+           </div>
+           <button type="submit" class="btn btn-primary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Abrir / cambiar de familia</button>
+           <div class="xs-text muted">La frase no se envía a Supabase ni se guarda. Cada familia tiene su propia frase; compártela con sus miembros por otro canal seguro.</div>
+         </form>
+       ` : `
+         <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
+       `}
+
+       <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+         <div class="bold xs-text">Crear otra familia</div>
+         ${cannotCreateFamily ? '<div class="xs-text muted">Abre la familia guardada en este dispositivo o cierra la sesión antes de crear otra.</div>' : ''}
+         <div class="field">
+           <label class="field-label" for="cloudFamilyNameInput">Nombre del espacio familiar</label>
+           <input id="cloudFamilyNameInput" class="input-box" type="text" maxlength="80" required />
+         </div>
+         <div class="field">
+           <label class="field-label" for="cloudNewFamilyPassphraseInput">Frase de cifrado nueva (mínimo 16 caracteres)</label>
+           <input id="cloudNewFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+         </div>
+         <div class="field">
+           <label class="field-label" for="cloudConfirmFamilyPassphraseInput">Repite la frase de cifrado</label>
+           <input id="cloudConfirmFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+         </div>
+         <label class="check-row xs-text">
+           <input id="cloudCreateConsentInput" type="checkbox" required />
+           <span>${state.activeFamilyId
+             ? 'Confirmo que quiero crear un espacio nuevo vacío; no se copiarán los datos de la familia abierta.'
+             : 'Confirmo que quiero subir a Supabase los datos locales actuales, cifrados con esta frase.'}</span>
+         </label>
+         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy || cannotCreateFamily ? 'disabled' : ''}>${state.activeFamilyId ? 'Crear familia vacía' : 'Crear familia y sincronizar estos datos'}</button>
+       </form>
+
+       <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+         <div class="bold xs-text">Aceptar invitación</div>
+         <div class="field">
+           <label class="field-label" for="cloudInviteTokenInput">Código de invitación recibido por correo o mensaje</label>
+           <input id="cloudInviteTokenInput" class="input-box" type="text" inputmode="text" autocomplete="off" required />
+         </div>
+         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Aceptar invitación</button>
+         <div class="xs-text muted">Debes iniciar sesión con el correo al que se envió la invitación. Después, necesitarás la frase de cifrado que te comparta el administrador.</div>
+       </form>
+
+       ${state.activeFamilyId && ui.cloudUnlocked && ui.cloudActiveRole === 'owner' ? `
+         <form id="cloudInviteForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+           <div class="bold xs-text">Invitar a esta familia</div>
+           <div class="field">
+             <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
+             <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
+           </div>
+           <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
+           <div class="xs-text muted">Galenia no envía el correo automáticamente todavía. Envía el código generado solo a esa persona y comparte la frase de cifrado por separado.</div>
+           ${ui.cloudLastInviteToken ? `
+             <div class="card stack-xs" style="background:var(--surface-elevated);">
+               <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastInviteToken)}</code>
+               <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.cloudLastInviteToken)}">Copiar código de invitación</button>
+             </div>
+           ` : ''}
+         </form>
+       ` : ''}
+     ` : ''}
+
+     ${ui.cloudMessage ? `<div class="xs-text" role="status">${esc(ui.cloudMessage)}</div>` : ''}
+     ${ui.cloudError && ui.cloudError !== ui.cloudConfigError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.cloudError)}</span></div>` : ''}
+   </section>
+ `;
+}
+
+function renderCloudGate() {
+ return `
+   <div class="app-shell" style="max-width:640px;margin:0 auto;padding-top:24px;">
+     <main id="appMain" tabindex="-1" class="stack-md">
+       <div class="stack-xs">
+         <h1 style="margin:0;font-size:1.35rem;">Desbloquea el espacio familiar</h1>
+         <p class="sm-text muted" style="margin:0;">Los datos familiares no se muestran hasta iniciar sesión y abrir una familia con su frase de cifrado.</p>
+       </div>
+       ${renderCloudAccessPanel()}
+     </main>
+   </div>
+ `;
+}
+
 /* Vista 4: Ajustes con PIN de administrador solo para acciones delicadas + Código de recuperación + Modo sencillo + Salir */
 function renderAjustesView() {
   if (!ui.newMemberColorChosen) {
@@ -1135,6 +1287,8 @@ function renderAjustesView() {
         <h1 style="margin:0;font-size:1.3rem;">Ajustes de familia</h1>
         <span id="liveSaveIndicator" class="xs-text bold" style="color:var(--primary);">${esc(ui.saveStatusText)}</span>
       </div>
+
+      ${renderCloudAccessPanel()}
 
       <!-- 1. Familiares y fichas médicas -->
       <div class="card stack-md">
@@ -1169,6 +1323,15 @@ function renderAjustesView() {
                       <input id="memberName_${idx}" class="input-box" type="text" maxlength="80" value="${esc(m.name)}" aria-label="Nombre del familiar" />
                       <button type="button" class="btn btn-secondary btn-sm" data-action="save-member-name" data-member-index="${idx}">Guardar nombre</button>
                     </div>
+                  </div>
+
+                  <div class="field">
+                    <label class="field-label xs-text" for="memberEmail_${idx}">Correo para invitaciones (opcional)</label>
+                    <div class="datetime-row" style="grid-template-columns:minmax(0,1fr) auto;">
+                      <input id="memberEmail_${idx}" class="input-box sensitive" type="email" autocomplete="email" value="${esc(m.email || '')}" aria-label="Correo para invitar a ${esc(m.name)}" />
+                      <button type="button" class="btn btn-secondary btn-sm" data-action="save-member-email" data-member-index="${idx}">Guardar correo</button>
+                    </div>
+                    <div class="xs-text muted">Se guarda cifrado en este dispositivo. Galenia no consulta los miembros de Google o Apple.</div>
                   </div>
 
                   <div class="member-color-row">
@@ -1211,6 +1374,7 @@ function renderAjustesView() {
                   ${BLOOD_GROUPS.map(bg => `<option value="${bg}" ${ui.newMemberBlood === bg ? 'selected' : ''}>Grupo ${bg}</option>`).join('')}
                 </select>
               </div>
+              <input id="newMemberEmailInput" class="input-box sensitive" type="email" autocomplete="email" placeholder="Correo para invitaciones (opcional)" value="${esc(ui.newMemberEmail)}" aria-label="Correo electrónico del nuevo familiar" />
               <div class="datetime-row">
                 <input id="newMemberCardInput" class="input-box" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
                 <input id="newMemberAllergiesInput" class="input-box" type="text" placeholder="Alergias (ej. Ninguna)" value="${esc(ui.newMemberAllergies)}" aria-label="Alergias" />
@@ -1244,6 +1408,41 @@ function renderAjustesView() {
           <div class="stack-md" style="padding-top:10px;border-top:1px solid var(--border);">
             <div class="xs-text muted" style="line-height:1.45;">
               El <strong>PIN de administrador de 6 dígitos</strong> protege acciones delicadas. Si activas el bloqueo de la app, usa ese mismo PIN al abrir Galenia, volver desde segundo plano o tras 5 minutos sin actividad. El bloqueo oculta la pantalla, pero no añade cifrado al almacén local.
+            </div>
+
+            <div class="stack-sm" style="padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface-elevated);">
+              <div>
+                <div class="bold sm-text">${ICONS.calendar} Sincronización con calendario familiar</div>
+                <div class="xs-text muted" style="margin-top:4px;line-height:1.45;">
+                  Comparte quién tiene la cita, el centro, la fecha y hora y quién acompaña. Galenia lee el calendario elegido para detectar cambios; solo importa eventos con el formato indicado y no envía datos a un servidor de Galenia. Al editar o crear en Google, usa el título «Cita médica · nombre» y la nota «Acompaña: nombre». Las personas con acceso al calendario podrán ver la cita.
+                </div>
+              </div>
+              ${state.calendarSyncEnabled ? `
+                <div class="xs-text"><strong>Activa:</strong> ${esc(state.calendarSyncCalendarLabel || state.calendarSyncCalendarName || 'Calendario seleccionado')} · Galenia actualiza al guardar y comprueba cambios externos cada 30 segundos mientras está abierta.</div>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="load-calendar-options">Cambiar calendario</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="sync-existing-appointments">Sincronizar citas existentes</button>
+                  <button type="button" class="btn btn-danger-soft btn-sm" data-action="disable-calendar-sync">Desactivar</button>
+                </div>
+                <div class="xs-text muted">Desactivar detiene futuras actualizaciones, pero no borra los eventos que ya estén en el calendario.</div>
+              ` : `
+                <button type="button" class="btn btn-secondary btn-sm" data-action="load-calendar-options">Elegir calendario del dispositivo</button>
+              `}
+              ${ui.calendarLoadError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.calendarLoadError)}</span></div>` : ''}
+              ${ui.availableCalendars.length ? `
+                <div class="field">
+                  <label class="field-label xs-text" for="calendarSyncSelect">Calendario para sincronizar</label>
+                  <select id="calendarSyncSelect" class="input-box">
+                    ${ui.availableCalendars.map(calendar => `
+                      <option value="${esc(calendar.id)}" ${calendar.id === state.calendarSyncCalendarId ? 'selected' : ''}>
+                        ${esc(calendar.displayName || calendar.name)}${calendar.isPrimary ? ' · Principal' : ''}
+                      </option>
+                    `).join('')}
+                  </select>
+                </div>
+                <div class="xs-text muted">Asegúrate de que la cuenta de Google o iCloud y el calendario «Familia» estén sincronizados en este dispositivo. Galenia no crea ni comparte calendarios por su cuenta; en segundo plano, la actualización depende del sistema.</div>
+                <button type="button" class="btn btn-primary btn-sm" data-action="enable-calendar-sync">Activar sincronización automática</button>
+              ` : ''}
             </div>
 
             <div class="row-between">
@@ -1389,14 +1588,14 @@ function renderAjustesView() {
         ` : ''}
       </div>
 
-      <!-- 3. Clave familiar y almacenamiento local -->
+      <!-- 3. Código local y almacenamiento del dispositivo -->
       <div class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accKeyOpen" aria-expanded="${ui.accKeyOpen}">
           <div class="row-wrap">
             <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.key}</span>
             <div>
-              <div class="bold sm-text">Clave familiar y almacenamiento local</div>
-              <div class="xs-text muted">Código: <strong>${esc(state.familyCode)}</strong> · Solo en este dispositivo</div>
+              <div class="bold sm-text">Código local y datos del dispositivo</div>
+              <div class="xs-text muted">Código local: <strong>${esc(state.familyCode)}</strong> · No concede acceso a una familia compartida</div>
             </div>
           </div>
           <span class="accordion-chevron ${ui.accKeyOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
@@ -1416,7 +1615,7 @@ function renderAjustesView() {
             </div>
 
             <div class="cloud-consent-box xs-text">
-              La sincronización remota está temporalmente desactivada en esta versión. Los cambios se guardan únicamente en este dispositivo. Las copias cifradas que exportes pueden contener datos personales o de salud; conserva el archivo y su frase secreta por separado.
+              El código local no separa familias ni autentica a nadie. Para compartir datos entre dispositivos, inicia sesión y abre la familia correspondiente en «Cuenta y sincronización familiar». Usa una frase de cifrado distinta por familia; no se guarda ni se puede recuperar.
             </div>
           </div>
         ` : ''}
@@ -1582,6 +1781,7 @@ function renderConflictBanner() {
       renderWizardView,
       renderMedicacionView,
       renderAjustesView,
+      renderCloudGate,
       renderDock,
       renderConflictBanner
       };

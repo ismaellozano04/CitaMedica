@@ -1,5 +1,7 @@
 (function () {
   const { config, storage, crypto: security, utils, platform } = window.GaleniaModules;
+  const supabaseBridge = window.GaleniaModules.supabase;
+  const familyCloud = window.GaleniaModules.familyCloud.createFamilyCloud(supabaseBridge?.client, security);
   const {
     APP_VERSION, STORAGE_KEY, CIPHER_KEY, META_KEY,
     CHANNEL_NAME, FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, DEBOUNCE_SAVE_MS,
@@ -22,11 +24,18 @@
       let hasUnsyncedLocalChanges = false;
       let lastKnownRemoteUpdatedAt = 0;
       let pendingDialogConfirmFn = null;
+      let pendingDialogCancelFn = null;
       let pendingAdminActionFn = null;
       const modalReturnFocus = new Map();
       let pendingCloudSyncConsent = null;
       let drawerReturnFocus = null;
       let appLockTimer = null;
+      let calendarSyncInProgress = false;
+      let calendarSyncRetryAfter = 0;
+      let familySyncTimer = null;
+      let familySyncInProgress = false;
+      let familySyncAgain = false;
+      let applyingFamilySnapshot = false;
 
       const FOCUSABLE_SELECTOR = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -92,8 +101,9 @@
       }
 
       /* Custom Modal Dialogs (no native alert() or confirm()) */
-      function openDialog({ title, body, confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false, onConfirm = null }) {
+      function openDialog({ title, body, confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false, onConfirm = null, onCancel = null }) {
         pendingDialogConfirmFn = onConfirm;
+        pendingDialogCancelFn = onCancel;
         const content = document.getElementById('dialogContent');
         if (!content) return;
         content.innerHTML = `
@@ -102,21 +112,22 @@
               <h2 style="margin:0;font-size:1.12rem;">${esc(title)}</h2>
               <p class="sm-text muted" style="margin:8px 0 0;line-height:1.48;">${esc(body)}</p>
             </div>
-            ${onConfirm ? `
+            ${onConfirm || onCancel ? `
               <div class="datetime-row">
-                <button type="button" class="btn btn-secondary btn-sm" data-action="close-dialog">${esc(cancelLabel)}</button>
-                <button type="button" class="btn ${danger ? 'btn-danger-soft' : 'btn-primary'} btn-sm" data-action="confirm-dialog">${esc(confirmLabel)}</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="${onCancel ? 'cancel-dialog' : 'close-dialog'}">${esc(cancelLabel)}</button>
+                ${onConfirm ? `<button type="button" class="btn ${danger ? 'btn-danger-soft' : 'btn-primary'} btn-sm" data-action="confirm-dialog">${esc(confirmLabel)}</button>` : ''}
               </div>
             ` : `
               <button type="button" class="btn btn-primary btn-block btn-sm" data-action="close-dialog">Entendido</button>
             `}
           </div>
         `;
-        openModal(document.getElementById('dialogModal'), '[data-action="close-dialog"]');
+        openModal(document.getElementById('dialogModal'), '[data-action="cancel-dialog"], [data-action="close-dialog"]');
       }
 
       function closeDialog() {
         pendingDialogConfirmFn = null;
+        pendingDialogCancelFn = null;
         const m = document.getElementById('dialogModal');
         closeModal(m);
       }
@@ -216,10 +227,16 @@
           cloudSyncEnabled: false,
           cloudEndpoint: '',
           cloudAnonKey: '',
+          activeFamilyId: '',
+          activeFamilyName: '',
           updatedAt: Date.now(),
           members: [],
           customSpecialties: [],
           appointments: [],
+          calendarSyncEnabled: false,
+          calendarSyncCalendarId: '',
+          calendarSyncCalendarName: '',
+          calendarSyncCalendarLabel: '',
           meds: [],
           vaccines: [],
           auditLog: []
@@ -274,6 +291,7 @@
         accSecurityOpen: false,
         accPwaOpen: false,
         newMemberName: '',
+        newMemberEmail: '',
         newMemberBlood: 'A+',
         newMemberHealthCard: '',
         newMemberAllergies: '',
@@ -292,9 +310,27 @@
         settingsRecoveryCodeInput: '',
         settingsRecoveryNewPinInput: '',
         settingsRecoveryError: '',
+        availableCalendars: [],
+        calendarLoadError: '',
         backupPassphrase: '',
         backupConfirmPassphrase: '',
         cloudPassphrase: '',
+        cloudConfigured: !!supabaseBridge?.configured,
+        cloudConfigError: supabaseBridge?.configurationError || '',
+        cloudUser: null,
+        cloudFamilies: [],
+        cloudSelectedFamilyId: state.activeFamilyId || '',
+        cloudActiveRole: '',
+        cloudUnlocked: false,
+        cloudBusy: false,
+        cloudMessage: '',
+        cloudError: supabaseBridge?.configurationError || '',
+        cloudPassphraseInput: '',
+        cloudFamilyNameInput: '',
+        cloudInviteEmailInput: '',
+        cloudInviteTokenInput: '',
+        cloudLastInviteToken: '',
+        cloudConflictRevision: 0,
         pinSetupError: '',
         showPinSetup: false,
         deviceEncrypted: false,
@@ -308,6 +344,379 @@
         deferredInstallPrompt: null,
         isStandalone: (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || !!window.navigator.standalone
       };
+
+      const supabaseClient = supabaseBridge?.client || null;
+
+      async function refreshCloudFamilies() {
+        if (!supabaseClient || !ui.cloudUser) {
+          ui.cloudFamilies = [];
+          return [];
+        }
+        const families = await familyCloud.listFamilies();
+        ui.cloudFamilies = families;
+        if (!families.some(family => family.id === ui.cloudSelectedFamilyId)) {
+          ui.cloudSelectedFamilyId = families.some(family => family.id === state.activeFamilyId)
+            ? state.activeFamilyId
+            : (families[0]?.id || '');
+        }
+        return families;
+      }
+
+      async function initializeCloudAccount() {
+        if (!supabaseClient) return;
+        try {
+          const { data, error } = await supabaseClient.auth.getSession();
+          if (error) throw error;
+          ui.cloudUser = data.session?.user || null;
+          if (ui.cloudUser) await refreshCloudFamilies();
+          renderPreservingFocus();
+          supabaseClient.auth.onAuthStateChange((_event, session) => {
+            setTimeout(async () => {
+              const nextUser = session?.user || null;
+              if (ui.cloudUser?.id !== nextUser?.id) {
+                lockCloudFamily();
+                ui.cloudLastInviteToken = '';
+              }
+              ui.cloudUser = nextUser;
+              if (!ui.cloudUser) {
+                ui.cloudFamilies = [];
+              } else {
+                try {
+                  await refreshCloudFamilies();
+                  ui.cloudError = '';
+                } catch (error) {
+                  ui.cloudError = error.message || 'No se pudieron cargar las familias.';
+                }
+              }
+              renderPreservingFocus();
+            }, 0);
+          });
+        } catch (error) {
+          ui.cloudError = error.message || 'No se pudo iniciar la sesión de Supabase.';
+          console.error('Galenia no pudo iniciar Supabase Auth.', error);
+          renderPreservingFocus();
+        }
+      }
+
+      async function signUpCloudAccount(email, password) {
+        if (!supabaseClient) throw new Error(supabaseBridge?.configurationError || 'Configura Supabase antes de crear una cuenta.');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new Error('Introduce un correo válido.');
+        if (password.length < 12) throw new Error('La contraseña de la cuenta debe tener al menos 12 caracteres.');
+        const { data, error } = await supabaseClient.auth.signUp({
+          email: email.trim().toLowerCase(),
+          password
+        });
+        if (error) throw error;
+        ui.cloudUser = data.user && data.session ? data.user : null;
+        ui.cloudMessage = data.session
+          ? 'Cuenta creada e iniciada. Crea una familia o acepta una invitación.'
+          : 'Cuenta creada. Confirma el correo que te envió Supabase y luego inicia sesión.';
+        if (ui.cloudUser) await refreshCloudFamilies();
+      }
+
+      async function signInCloudAccount(email, password) {
+        if (!supabaseClient) throw new Error(supabaseBridge?.configurationError || 'Configura Supabase antes de iniciar sesión.');
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password
+        });
+        if (error) throw error;
+        ui.cloudUser = data.user;
+        ui.cloudMessage = 'Sesión iniciada. Elige una familia o crea una nueva.';
+        await refreshCloudFamilies();
+      }
+
+      async function signOutCloudAccount() {
+        if (!supabaseClient) throw new Error('Supabase no está configurado.');
+        await flushPendingSave();
+        if (familyCloud.getActiveFamily().familyId) {
+          if (familySyncInProgress) throw new Error('Espera a que termine la sincronización antes de cerrar sesión.');
+          await syncActiveFamilyNow();
+        }
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) throw error;
+        familyCloud.clearActiveFamily();
+        ui.cloudUnlocked = false;
+        ui.cloudPassphrase = '';
+        ui.cloudActiveRole = '';
+        ui.cloudFamilies = [];
+        ui.cloudSelectedFamilyId = '';
+        ui.cloudLastInviteToken = '';
+        ui.syncStatusText = 'Local';
+        state.activeFamilyId = '';
+        state.activeFamilyName = '';
+        state.members = [];
+        state.appointments = [];
+        state.meds = [];
+        state.vaccines = [];
+        state.customSpecialties = [];
+        state.auditLog = [];
+        applyingFamilySnapshot = true;
+        try {
+          await saveState();
+        } finally {
+          applyingFamilySnapshot = false;
+        }
+        ui.cloudMessage = 'Sesión cerrada y datos familiares retirados de este dispositivo.';
+      }
+
+      async function createCloudFamily(name, passphrase) {
+        if (!ui.cloudUser) throw new Error('Inicia sesión antes de crear una familia.');
+        if (!window.crypto || !window.crypto.subtle) throw new Error('El cifrado seguro no está disponible en este dispositivo.');
+        const activeFamilyId = familyCloud.getActiveFamily().familyId;
+        if (state.activeFamilyId && !activeFamilyId) {
+          throw new Error('Abre la familia guardada en este dispositivo o cierra la sesión para retirar sus datos antes de crear otra.');
+        }
+        await flushPendingSave();
+        if (activeFamilyId) {
+          if (familySyncInProgress) throw new Error('Espera a que termine la sincronización antes de crear otra familia.');
+          await syncActiveFamilyNow();
+        }
+        const startsEmpty = !!activeFamilyId;
+        const familyState = startsEmpty
+          ? Object.assign({}, state, {
+            members: [],
+            customSpecialties: [],
+            appointments: [],
+            meds: [],
+            vaccines: [],
+            auditLog: []
+          })
+          : state;
+        const family = await familyCloud.createFamily(name, passphrase, familyState);
+        state = Object.assign(defaultState(), state, familyState, {
+          activeFamilyId: family.id,
+          activeFamilyName: family.name
+        });
+        ui.cloudSelectedFamilyId = family.id;
+        ui.cloudActiveRole = family.role;
+        ui.cloudPassphrase = passphrase;
+        ui.cloudUnlocked = true;
+        ui.cloudPassphraseInput = '';
+        ui.selectedApptId = null;
+        ui.conflictRemoteState = null;
+        ui.cloudConflictRevision = 0;
+        ui.cloudMessage = startsEmpty
+          ? `Familia «${family.name}» creada vacía. La otra familia conserva sus datos por separado.`
+          : `Familia «${family.name}» creada con los datos locales confirmados. Guarda su frase de cifrado en un lugar seguro.`;
+        ui.syncStatusText = 'Sincronizado · revisión 1';
+        await refreshCloudFamilies();
+        applyingFamilySnapshot = true;
+        try {
+          await saveState();
+        } finally {
+          applyingFamilySnapshot = false;
+        }
+      }
+
+      async function openCloudFamily(familyId, passphrase) {
+        if (!ui.cloudUser) throw new Error('Inicia sesión antes de abrir una familia.');
+        await flushPendingSave();
+        const selected = ui.cloudFamilies.find(family => family.id === familyId);
+        if (!selected) throw new Error('No tienes acceso a la familia seleccionada.');
+        const currentFamily = familyCloud.getActiveFamily();
+        if (currentFamily.familyId && currentFamily.familyId !== familyId) {
+          if (familySyncInProgress) throw new Error('Espera a que termine la sincronización antes de cambiar de familia.');
+          await syncActiveFamilyNow();
+        }
+        const loaded = await familyCloud.loadFamily(familyId, passphrase, selected.role);
+        state = Object.assign(defaultState(), state, loaded.familyData, {
+          activeFamilyId: familyId,
+          activeFamilyName: selected.name,
+          updatedAt: Date.now()
+        });
+        ui.cloudSelectedFamilyId = familyId;
+        ui.cloudActiveRole = selected.role;
+        ui.cloudPassphrase = passphrase;
+        ui.cloudPassphraseInput = '';
+        ui.cloudUnlocked = true;
+        ui.cloudError = '';
+        ui.cloudMessage = `Familia «${selected.name}» abierta y descifrada en este dispositivo.`;
+        ui.syncStatusText = `Sincronizado · revisión ${loaded.revision}`;
+        ui.conflictRemoteState = null;
+        ui.cloudConflictRevision = 0;
+        ui.selectedApptId = null;
+        applyingFamilySnapshot = true;
+        try {
+          await saveState();
+        } finally {
+          applyingFamilySnapshot = false;
+        }
+      }
+
+      async function acceptCloudInvite(token) {
+        if (!ui.cloudUser) throw new Error('Inicia sesión con el correo al que enviaron la invitación.');
+        const familyId = await familyCloud.acceptInvite(token);
+        await refreshCloudFamilies();
+        ui.cloudSelectedFamilyId = familyId;
+        ui.cloudInviteTokenInput = '';
+        ui.cloudMessage = 'Invitación aceptada. Selecciona la familia e introduce su frase de cifrado.';
+      }
+
+      async function createCloudInvite(email) {
+        if (!state.activeFamilyId || !ui.cloudUnlocked) throw new Error('Abre primero la familia que quieres compartir.');
+        if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede invitar a personas.');
+        const token = await familyCloud.createInvite(state.activeFamilyId, email);
+        ui.cloudLastInviteToken = token;
+        ui.cloudMessage = 'Invitación creada y válida durante 7 días. Envía el código a la persona indicada; la app no envía correos automáticamente.';
+      }
+
+      async function syncActiveFamilyNow(forcePush = false) {
+        if (!ui.cloudUnlocked || !familyCloud.getActiveFamily().familyId) return false;
+        if (!ui.isOnline) throw new Error('No hay conexión. Los cambios siguen guardados localmente.');
+        if (familySyncInProgress) {
+          familySyncAgain = true;
+          return false;
+        }
+        const hasLocalChanges = forcePush || !!familySyncTimer || hasUnsyncedLocalChanges || !!saveDebounceTimer;
+        if (familySyncTimer) {
+          clearTimeout(familySyncTimer);
+          familySyncTimer = null;
+        }
+        familySyncInProgress = true;
+        ui.syncStatusText = hasLocalChanges ? 'Subiendo cambios…' : 'Comprobando familia…';
+        try {
+          if (!hasLocalChanges) {
+            const remote = await familyCloud.pullFamilyState();
+            if (remote) {
+              await applyFamilySnapshot(remote, 'Cambios recibidos desde Supabase.');
+            } else {
+              ui.cloudMessage = 'La familia ya está actualizada.';
+              ui.syncStatusText = `Sincronizado · revisión ${familyCloud.getActiveFamily().revision}`;
+            }
+            return true;
+          }
+          const nextRevision = await familyCloud.saveFamilyState(state);
+          ui.cloudError = '';
+          ui.cloudMessage = 'Cambios familiares sincronizados.';
+          ui.syncStatusText = `Sincronizado · revisión ${nextRevision}`;
+          return true;
+        } catch (error) {
+          if (error.code === '40001') {
+            const remote = await familyCloud.pullFamilyState();
+            if (remote) {
+              ui.cloudConflictRevision = remote.revision;
+              ui.conflictRemoteState = Object.assign({}, state, remote.familyData, {
+                activeFamilyId: state.activeFamilyId,
+                activeFamilyName: state.activeFamilyName,
+                updatedAt: Date.now()
+              });
+              ui.cloudError = 'Otra persona guardó cambios. Elige qué versión conservar antes de seguir.';
+            }
+          }
+          throw error;
+        } finally {
+          familySyncInProgress = false;
+          renderPreservingFocus();
+          if (familySyncAgain) {
+            familySyncAgain = false;
+            scheduleFamilyCloudSync();
+          }
+        }
+      }
+
+      async function applyFamilySnapshot(remote, message) {
+        await familyCloud.setRevision(remote.revision);
+        state = Object.assign(defaultState(), state, remote.familyData, {
+          activeFamilyId: state.activeFamilyId,
+          activeFamilyName: state.activeFamilyName,
+          updatedAt: Date.now()
+        });
+        applyingFamilySnapshot = true;
+        try {
+          await saveState();
+        } finally {
+          applyingFamilySnapshot = false;
+        }
+        ui.cloudMessage = message;
+        ui.syncStatusText = `Sincronizado · revisión ${remote.revision}`;
+        ui.conflictRemoteState = null;
+        ui.cloudConflictRevision = 0;
+        renderPreservingFocus();
+      }
+
+      function scheduleFamilyCloudSync() {
+        if (!ui.cloudUnlocked || applyingFamilySnapshot || !familyCloud.getActiveFamily().familyId) return;
+        if (familySyncTimer) clearTimeout(familySyncTimer);
+        familySyncTimer = setTimeout(() => {
+          familySyncTimer = null;
+          syncActiveFamilyNow().catch(error => {
+            ui.cloudError = error.message || 'No se pudieron sincronizar los cambios familiares.';
+            ui.syncStatusText = 'Error de sincronización';
+            console.error('Galenia no pudo sincronizar la bóveda familiar.', error);
+            renderPreservingFocus();
+          });
+        }, DEBOUNCE_SAVE_MS);
+      }
+
+      function lockCloudFamily() {
+        if (familySyncTimer) {
+          clearTimeout(familySyncTimer);
+          familySyncTimer = null;
+        }
+        familyCloud.clearActiveFamily();
+        ui.cloudUnlocked = false;
+        ui.cloudPassphrase = '';
+        ui.cloudActiveRole = '';
+      }
+
+      async function pollFamilyCloud() {
+        if (!ui.cloudUnlocked || !ui.isOnline || !familyCloud.getActiveFamily().familyId
+          || familySyncInProgress || familySyncTimer || ui.conflictRemoteState) return;
+        try {
+          const remote = await familyCloud.pullFamilyState();
+          if (!remote) return;
+          if (hasUnsyncedLocalChanges || saveDebounceTimer) {
+            ui.cloudConflictRevision = remote.revision;
+            ui.conflictRemoteState = Object.assign({}, state, remote.familyData, {
+              activeFamilyId: state.activeFamilyId,
+              activeFamilyName: state.activeFamilyName,
+              updatedAt: Date.now()
+            });
+            ui.cloudError = 'Otra persona guardó cambios. Elige qué versión conservar antes de seguir.';
+            renderPreservingFocus();
+            return;
+          }
+          await applyFamilySnapshot(remote, 'Se recibieron cambios de otro dispositivo.');
+          showSyncToast('Familia actualizada desde otro dispositivo');
+        } catch (error) {
+          ui.cloudError = error.message || 'No se pudieron comprobar los cambios de la familia.';
+          console.error('Galenia no pudo consultar la bóveda familiar.', error);
+          renderPreservingFocus();
+        }
+      }
+
+      async function resolveFamilyConflictLocal() {
+        if (!ui.cloudConflictRevision) return;
+        await familyCloud.setRevision(ui.cloudConflictRevision);
+        ui.cloudConflictRevision = 0;
+        ui.conflictRemoteState = null;
+        await syncActiveFamilyNow(true);
+        ui.cloudError = '';
+        showSyncToast('Se ha guardado la versión de este dispositivo');
+      }
+
+      async function resolveFamilyConflictRemote() {
+        if (!ui.conflictRemoteState || !ui.cloudConflictRevision) return;
+        const remote = ui.conflictRemoteState;
+        await familyCloud.setRevision(ui.cloudConflictRevision);
+        state = Object.assign(defaultState(), state, remote, {
+          activeFamilyId: state.activeFamilyId,
+          activeFamilyName: state.activeFamilyName,
+          updatedAt: Date.now()
+        });
+        ui.cloudConflictRevision = 0;
+        ui.conflictRemoteState = null;
+        applyingFamilySnapshot = true;
+        try {
+          await saveState();
+        } finally {
+          applyingFamilySnapshot = false;
+        }
+        ui.cloudError = '';
+        ui.cloudMessage = 'Se ha aplicado la versión de Supabase.';
+        showSyncToast('Versión remota aplicada');
+      }
 
       /* Background hydration for IndexedDB encrypted vault (never blocks initial render) */
       async function hydrateEncryptedVaultAsync() {
@@ -345,6 +754,7 @@
             await saveState();
           }
           renderPreservingFocus();
+          await runBidirectionalCalendarSync();
         } catch (error) {
           if (ui.isLocked) {
             ui.lockReady = true;
@@ -596,18 +1006,40 @@
         }
       }, 20000);
 
-      window.addEventListener('online', () => { ui.isOnline = true; pushCloudE2EE(); renderPreservingFocus(); });
+      setInterval(pollFamilyCloud, 20000);
+
+      setInterval(() => {
+        const dialog = document.getElementById('dialogModal');
+        if (!document.hidden && !dialog?.classList.contains('open')
+          && window.GaleniaPlatform?.isNative
+          && state.calendarSyncEnabled && state.loggedIn && !ui.isLocked) {
+          runBidirectionalCalendarSync();
+        }
+      }, 30000);
+
+      window.addEventListener('online', () => {
+        ui.isOnline = true;
+        pushCloudE2EE();
+        scheduleFamilyCloudSync();
+        renderPreservingFocus();
+      });
       window.addEventListener('offline', () => { ui.isOnline = false; ui.syncStatusText = 'Sin conexión'; renderPreservingFocus(); });
       document.addEventListener('pointerdown', resetAppLockTimer, { passive: true });
       document.addEventListener('keydown', resetAppLockTimer);
       document.addEventListener('touchstart', resetAppLockTimer, { passive: true });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) lockApp();
-        else resetAppLockTimer();
+        else {
+          resetAppLockTimer();
+          setTimeout(() => runBidirectionalCalendarSync(), 1500);
+        }
       });
       window.addEventListener('pageshow', (event) => {
         if (event.persisted && state.appLockEnabled && state.loggedIn) lockApp();
-        else resetAppLockTimer();
+        else {
+          resetAppLockTimer();
+          runBidirectionalCalendarSync();
+        }
       });
       window.addEventListener('unhandledrejection', (event) => {
         if (event.reason && event.reason.code === LOCAL_SAVE_BLOCKED_CODE) {
@@ -743,6 +1175,7 @@
         ui.storageWarning = '';
         hasUnsyncedLocalChanges = false;
         await pushCloudE2EE();
+        scheduleFamilyCloudSync();
         return true;
       }
 
@@ -1054,6 +1487,7 @@
           addAudit(`Nueva cita: ${d.specialty} (${person.name})`);
         }
         await saveState();
+        await syncAppointmentToCalendar(d.id);
 
         ui.confirmApptId = d.id;
         ui.confirmSeconds = 15;
@@ -1153,6 +1587,500 @@
         }
       }
 
+      async function loadCalendarsForSync() {
+        ui.calendarLoadError = '';
+        ui.availableCalendars = [];
+        try {
+          const nativePlatform = window.GaleniaPlatform;
+          if (!nativePlatform || !nativePlatform.isNative) {
+            throw new Error('La sincronización automática requiere instalar Galenia como app para Android o iOS.');
+          }
+          await nativePlatform.requestCalendarPermissions();
+          const result = await nativePlatform.listCalendars();
+          ui.availableCalendars = result.calendars || [];
+          if (!ui.availableCalendars.length) {
+            ui.calendarLoadError = 'No hay calendarios disponibles. Añade o sincroniza tu cuenta de Google en los ajustes del dispositivo e inténtalo de nuevo.';
+          }
+        } catch (error) {
+          ui.calendarLoadError = `No se pudieron consultar los calendarios. Revisa los permisos del dispositivo e inténtalo de nuevo. ${error.message}`;
+        }
+        render();
+      }
+
+      async function enableCalendarSync(calendarId) {
+        const calendar = ui.availableCalendars.find(item => item.id === calendarId);
+        if (!calendar) {
+          openDialog({
+            title: 'Selecciona un calendario',
+            body: 'Elige primero el calendario familiar en la lista.'
+          });
+          return;
+        }
+        state.calendarSyncCalendarId = calendar.id;
+        state.calendarSyncCalendarName = calendar.name;
+        state.calendarSyncCalendarLabel = calendar.displayName || calendar.name;
+        state.calendarSyncEnabled = true;
+        await saveState();
+        ui.availableCalendars = [];
+        ui.calendarLoadError = '';
+        showSyncToast(`Sincronización automática activa · ${state.calendarSyncCalendarLabel}`);
+        for (const appointment of state.appointments) {
+          if (!await syncAppointmentToCalendar(appointment.id)) break;
+        }
+        await runBidirectionalCalendarSync();
+        render();
+      }
+
+      function buildCalendarEvent(appointment) {
+        const person = getMember(appointment.personId);
+        const companion = appointment.companionId === 'solo'
+          ? 'Sin acompañante'
+          : `Acompaña: ${getMember(appointment.companionId).name}`;
+        const startDate = new Date(`${appointment.date}T${appointment.time}:00`).getTime();
+        if (!Number.isFinite(startDate)) throw new Error('La fecha o la hora de la cita no son válidas.');
+        const event = {
+          title: `Cita médica · ${person.name}`,
+          location: appointment.hospital || '',
+          notes: companion,
+          startDate,
+          endDate: startDate + 60 * 60 * 1000,
+          calendarId: state.calendarSyncCalendarId,
+          firstReminderMinutes: 60
+        };
+        return {
+          ...event,
+          fingerprint: JSON.stringify([
+            event.calendarId,
+            event.title,
+            event.location,
+            event.notes,
+            event.startDate,
+            event.endDate
+          ])
+        };
+      }
+
+      function getCalendarAppointmentFields(appointment) {
+        return {
+          personId: appointment.personId,
+          hospital: appointment.hospital || '',
+          date: appointment.date,
+          time: appointment.time,
+          companionId: appointment.companionId || 'solo'
+        };
+      }
+
+      function getCalendarEventFilter(appointment) {
+        let previousEvent;
+        try {
+          previousEvent = JSON.parse(appointment.calendarEventFingerprint || '');
+        } catch (error) {
+          return null;
+        }
+        if (!Array.isArray(previousEvent) || previousEvent.length !== 6) return null;
+        const [calendarId, title, location, notes, startDate, endDate] = previousEvent;
+        if (String(calendarId) !== String(appointment.calendarEventCalendarId)
+          || !title || !Number.isFinite(startDate) || !Number.isFinite(endDate)) return null;
+        const filter = {
+          title,
+          startDate,
+          endDate,
+          calendarName: appointment.calendarEventCalendarName || state.calendarSyncCalendarName
+        };
+        if (location) filter.location = location;
+        if (notes) filter.notes = notes;
+        return filter;
+      }
+
+      function getCalendarFieldsFromEvent(event, appointment = null) {
+        const titlePrefix = 'Cita médica · ';
+        if (event.isAllDay || !event.title || !event.title.startsWith(titlePrefix)) return null;
+        const personName = event.title.slice(titlePrefix.length).trim();
+        const personMatches = state.members.filter(member => member.name === personName);
+        const personId = personMatches.find(member => member.id === appointment?.personId)?.id
+          || (personMatches.length === 1 ? personMatches[0].id : null);
+        const note = (event.notes || '').trim().split('\n')[0].trim();
+        let companionId = null;
+        if (!note || note === 'Sin acompañante') {
+          companionId = 'solo';
+        } else if (note.startsWith('Acompaña: ')) {
+          const companionName = note.slice('Acompaña: '.length).trim();
+          const companionMatches = state.members.filter(member => member.name === companionName);
+          companionId = companionMatches.find(member => member.id === appointment?.companionId)?.id
+            || (companionMatches.length === 1 ? companionMatches[0].id : null);
+        }
+        const start = new Date(event.startDate);
+        if (!personId || !companionId || !Number.isFinite(start.getTime())) return null;
+        return {
+          personId,
+          hospital: event.location || '',
+          date: `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`,
+          time: `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`,
+          companionId
+        };
+      }
+
+      function getChangedCalendarFields(before, after) {
+        return Object.keys(before).filter(key => before[key] !== after[key]);
+      }
+
+      function describeCalendarField(field, value) {
+        const labels = {
+          personId: ['Familiar', getMember(value).name],
+          hospital: ['Centro', value || 'Sin indicar'],
+          date: ['Fecha', value],
+          time: ['Hora', `${value} h`],
+          companionId: ['Acompañante', value === 'solo' ? 'Sin acompañante' : getMember(value).name]
+        };
+        return labels[field] || [field, String(value)];
+      }
+
+      function saveCalendarLinkSnapshot(appointment, event) {
+        appointment.calendarEventId = event.id;
+        appointment.calendarEventCalendarId = state.calendarSyncCalendarId;
+        appointment.calendarEventCalendarName = event.calendarName || state.calendarSyncCalendarName;
+        appointment.calendarSyncSnapshot = getCalendarAppointmentFields(appointment);
+        appointment.calendarEventFingerprint = buildCalendarEvent(appointment).fingerprint;
+      }
+
+      async function syncAppointmentToCalendar(apptId) {
+        if (!state.calendarSyncEnabled) return true;
+        const appointment = state.appointments.find(item => item.id === apptId);
+        if (!appointment) return false;
+        const nativePlatform = window.GaleniaPlatform;
+        let createdEventId = '';
+        const previousLink = {
+          id: appointment.calendarEventId,
+          calendarId: appointment.calendarEventCalendarId,
+          calendarName: appointment.calendarEventCalendarName,
+          fingerprint: appointment.calendarEventFingerprint,
+          snapshot: appointment.calendarSyncSnapshot
+        };
+        try {
+          if (!nativePlatform || !nativePlatform.isNative) {
+            throw new Error('La sincronización automática requiere instalar Galenia como app para Android o iOS.');
+          }
+          const event = buildCalendarEvent(appointment);
+          if (appointment.calendarEventId
+            && appointment.calendarEventCalendarId === state.calendarSyncCalendarId
+            && appointment.calendarEventFingerprint === event.fingerprint) return true;
+
+          const previousEventFilter = getCalendarEventFilter(appointment);
+          if (appointment.calendarEventId
+            && appointment.calendarEventCalendarId === state.calendarSyncCalendarId
+            && previousEventFilter
+            && typeof nativePlatform.modifyCalendarEvent === 'function') {
+            const fingerprint = event.fingerprint;
+            const newEvent = { ...event };
+            delete newEvent.fingerprint;
+            delete newEvent.calendarId;
+            try {
+              await nativePlatform.modifyCalendarEvent({
+                filter: previousEventFilter,
+                newEvent
+              });
+              appointment.calendarEventFingerprint = fingerprint;
+              appointment.calendarSyncSnapshot = getCalendarAppointmentFields(appointment);
+              await saveState();
+              return true;
+            } catch (error) {
+              if (error?.code !== 'OS-PLUG-CLDR-0001') throw error;
+            }
+          }
+
+          const { fingerprint, ...eventOptions } = event;
+          const result = await nativePlatform.createCalendarEvent(eventOptions);
+          if (!result || !result.id) throw new Error('El calendario no devolvió el identificador de la cita.');
+          createdEventId = result.id;
+          appointment.calendarEventId = result.id;
+          appointment.calendarEventCalendarId = state.calendarSyncCalendarId;
+          appointment.calendarEventCalendarName = state.calendarSyncCalendarName;
+          appointment.calendarEventFingerprint = fingerprint;
+          appointment.calendarSyncSnapshot = getCalendarAppointmentFields(appointment);
+          try {
+            await saveState();
+          } catch (error) {
+            appointment.calendarEventId = previousLink.id;
+            appointment.calendarEventCalendarId = previousLink.calendarId;
+            appointment.calendarEventCalendarName = previousLink.calendarName;
+            appointment.calendarEventFingerprint = previousLink.fingerprint;
+            appointment.calendarSyncSnapshot = previousLink.snapshot;
+            try {
+              await nativePlatform.deleteCalendarEvent({ id: createdEventId });
+            } catch (cleanupError) {
+              console.error('Galenia no pudo limpiar un evento de calendario no vinculado.', cleanupError);
+            }
+            throw error;
+          }
+          if (previousLink.id) {
+            try {
+              await nativePlatform.deleteCalendarEvent({ id: previousLink.id });
+            } catch (error) {
+              console.error('Galenia no pudo retirar la versión anterior de una cita.', error);
+              openDialog({
+                title: 'Cita sincronizada con aviso',
+                body: `La versión actualizada está en ${state.calendarSyncCalendarLabel || state.calendarSyncCalendarName}, pero no se pudo retirar la versión anterior. Comprueba el calendario para evitar un duplicado. ${error.message}`
+              });
+              return false;
+            }
+          }
+          return true;
+        } catch (error) {
+          console.error('Galenia no pudo sincronizar la cita con el calendario.', error);
+          openDialog({
+            title: 'Cita guardada, pero no sincronizada',
+            body: `La cita sigue guardada en Galenia. No se pudo actualizar el calendario ${state.calendarSyncCalendarLabel || state.calendarSyncCalendarName || 'seleccionado'}; revisa los permisos o la cuenta e inténtalo de nuevo. ${error.message}`
+          });
+          return false;
+        }
+      }
+
+      async function removeAppointmentFromCalendar(appointment) {
+        if (!appointment.calendarEventId) return true;
+        const nativePlatform = window.GaleniaPlatform;
+        try {
+          if (!nativePlatform || !nativePlatform.isNative) {
+            throw new Error('La eliminación automática requiere la app instalada en el dispositivo donde se creó el evento.');
+          }
+          await nativePlatform.deleteCalendarEvent({ id: appointment.calendarEventId });
+          return true;
+        } catch (error) {
+          console.error('Galenia no pudo eliminar la cita del calendario.', error);
+          openDialog({
+            title: 'No se eliminó la cita del calendario',
+            body: `La cita no se ha borrado de Galenia para evitar dejar un evento familiar desactualizado. Comprueba los permisos del calendario e inténtalo de nuevo. ${error.message}`
+          });
+          return false;
+        }
+      }
+
+      function askHowToHandleDeletedCalendarEvent(appointment) {
+        openDialog({
+          title: 'La cita ya no está en Google Calendar',
+          body: `Galenia conserva la cita de ${getMember(appointment.personId).name}. ¿Quieres volver a crearla en ${state.calendarSyncCalendarLabel || state.calendarSyncCalendarName} o borrarla también de Galenia?`,
+          confirmLabel: 'Volver a crear en Google',
+          cancelLabel: 'Borrar de Galenia',
+          onConfirm: async () => {
+            appointment.calendarEventId = '';
+            appointment.calendarEventCalendarId = '';
+            appointment.calendarEventFingerprint = '';
+            appointment.calendarSyncSnapshot = null;
+            await saveState();
+            if (await syncAppointmentToCalendar(appointment.id)) await runBidirectionalCalendarSync();
+          },
+          onCancel: async () => {
+            state.appointments = state.appointments.filter(item => item.id !== appointment.id);
+            addAudit('Cita eliminada tras borrarse del calendario familiar');
+            await saveState();
+            render();
+            await runBidirectionalCalendarSync();
+          }
+        });
+      }
+
+      async function resolveCalendarConflict(apptId, event, remoteFields, source) {
+        const appointment = state.appointments.find(item => item.id === apptId);
+        if (!appointment) return;
+        const localFields = getCalendarAppointmentFields(appointment);
+        const base = appointment.calendarSyncSnapshot || localFields;
+        const localChanged = getChangedCalendarFields(base, localFields);
+        const remoteChanged = getChangedCalendarFields(base, remoteFields);
+        const merged = {};
+        for (const field of Object.keys(localFields)) {
+          merged[field] = remoteChanged.includes(field)
+            && (!localChanged.includes(field) || source === 'google')
+            ? remoteFields[field]
+            : localFields[field];
+        }
+        Object.assign(appointment, merged);
+        if (getChangedCalendarFields(merged, remoteFields).length) {
+          if (!await syncAppointmentToCalendar(apptId)) return;
+        } else {
+          saveCalendarLinkSnapshot(appointment, event);
+          await saveState();
+        }
+        renderPreservingFocus();
+        await runBidirectionalCalendarSync();
+      }
+
+      function askHowToResolveCalendarConflict(appointment, event, remoteFields, localFields, conflicts) {
+        const conflictDetails = conflicts.map(field => {
+          const [label, localValue] = describeCalendarField(field, localFields[field]);
+          const [, googleValue] = describeCalendarField(field, remoteFields[field]);
+          return `${label}: Galenia «${localValue}» · Google «${googleValue}»`;
+        }).join('; ');
+        openDialog({
+          title: 'La cita cambió en ambos sitios',
+          body: `${getMember(appointment.personId).name}: ${conflictDetails}. Elige qué valor conservar en los campos que cambiaron en ambos sitios. Los cambios no conflictivos se combinarán.`,
+          confirmLabel: 'Usar Google',
+          cancelLabel: 'Usar Galenia',
+          onConfirm: async () => resolveCalendarConflict(appointment.id, event, remoteFields, 'google'),
+          onCancel: async () => resolveCalendarConflict(appointment.id, event, remoteFields, 'galenia')
+        });
+      }
+
+      async function importCalendarAppointment(event, fields) {
+        const appointment = {
+          id: `appt-calendar-${Date.now()}-${state.appointments.length}`,
+          personId: fields.personId,
+          companionId: fields.companionId,
+          specialty: 'Consulta médica',
+          prep: 'none',
+          needJustificante: false,
+          justificanteDone: false,
+          date: fields.date,
+          time: fields.time,
+          hospital: fields.hospital,
+          phone: '',
+          doctor: '',
+          room: '',
+          notes: '',
+          postNotes: '',
+          done: false,
+          docs: [],
+          questions: []
+        };
+        saveCalendarLinkSnapshot(appointment, event);
+        state.appointments.push(appointment);
+        addAudit(`Cita importada desde el calendario: ${getMember(fields.personId).name}`);
+        await saveState();
+      }
+
+      async function runBidirectionalCalendarSync() {
+        const nativePlatform = window.GaleniaPlatform;
+        if (calendarSyncInProgress || !state.calendarSyncEnabled || !state.loggedIn || ui.isLocked
+          || (state.activeFamilyId && !ui.cloudUnlocked)
+          || !nativePlatform || !nativePlatform.isNative || Date.now() < calendarSyncRetryAfter) return;
+        calendarSyncInProgress = true;
+        try {
+          const now = Date.now();
+          const day = 24 * 60 * 60 * 1000;
+          let startDate = now - 183 * day;
+          let endDate = now + 730 * day;
+          for (const appointment of state.appointments) {
+            const appointmentStart = new Date(`${appointment.date}T${appointment.time || '00:00'}:00`).getTime();
+            if (!Number.isFinite(appointmentStart)) continue;
+            startDate = Math.min(startDate, appointmentStart - day);
+            endDate = Math.max(endDate, appointmentStart + 2 * day);
+          }
+          const result = await nativePlatform.findCalendarEvents({
+            startDate,
+            endDate,
+            calendarName: state.calendarSyncCalendarName
+          });
+          const events = (result.events || []).filter(event =>
+            String(event.calendarId) === String(state.calendarSyncCalendarId)
+          );
+          let shouldRender = false;
+          let pausedForDecision = false;
+          const linkedEventIds = new Set(
+            state.appointments.map(appointment => appointment.calendarEventId).filter(Boolean)
+          );
+          for (const appointment of state.appointments.slice()) {
+            if (!appointment.calendarEventId) {
+              const localFields = getCalendarAppointmentFields(appointment);
+              const matchingEvent = events.find(event => {
+                if (linkedEventIds.has(event.id)) return false;
+                const remoteFields = getCalendarFieldsFromEvent(event, appointment);
+                return remoteFields && getChangedCalendarFields(localFields, remoteFields).length === 0;
+              });
+              if (matchingEvent) {
+                saveCalendarLinkSnapshot(appointment, matchingEvent);
+                await saveState();
+                linkedEventIds.add(matchingEvent.id);
+                continue;
+              }
+              if (!await syncAppointmentToCalendar(appointment.id)) {
+                pausedForDecision = true;
+                break;
+              }
+              continue;
+            }
+            if (appointment.calendarEventCalendarId !== state.calendarSyncCalendarId) {
+              if (!await syncAppointmentToCalendar(appointment.id)) {
+                pausedForDecision = true;
+                break;
+              }
+              continue;
+            }
+            const event = events.find(item => item.id === appointment.calendarEventId);
+            if (!event) {
+              askHowToHandleDeletedCalendarEvent(appointment);
+              pausedForDecision = true;
+              break;
+            }
+            const remoteFields = getCalendarFieldsFromEvent(event, appointment);
+            if (!remoteFields) {
+              openDialog({
+                title: 'No se pudo interpretar un cambio del calendario',
+                body: `El evento de ${getMember(appointment.personId).name} debe conservar el título «Cita médica · nombre» y la nota de acompañante para que Galenia pueda sincronizarlo. La cita local no se ha cambiado.`
+              });
+              pausedForDecision = true;
+              break;
+            }
+            const localFields = getCalendarAppointmentFields(appointment);
+            const base = appointment.calendarSyncSnapshot || localFields;
+            const localChanged = getChangedCalendarFields(base, localFields);
+            const remoteChanged = getChangedCalendarFields(base, remoteFields);
+            const conflicts = remoteChanged.filter(field =>
+              localChanged.includes(field) && localFields[field] !== remoteFields[field]
+            );
+            if (conflicts.length) {
+              askHowToResolveCalendarConflict(appointment, event, remoteFields, localFields, conflicts);
+              pausedForDecision = true;
+              break;
+            }
+            const merged = {};
+            for (const field of Object.keys(localFields)) {
+              merged[field] = remoteChanged.includes(field) && !localChanged.includes(field)
+                ? remoteFields[field]
+                : localFields[field];
+            }
+            if (getChangedCalendarFields(localFields, merged).length) shouldRender = true;
+            Object.assign(appointment, merged);
+            if (getChangedCalendarFields(merged, remoteFields).length) {
+              if (!await syncAppointmentToCalendar(appointment.id)) {
+                pausedForDecision = true;
+                break;
+              }
+            } else {
+              const priorSnapshot = JSON.stringify(appointment.calendarSyncSnapshot || null);
+              const priorFingerprint = appointment.calendarEventFingerprint;
+              saveCalendarLinkSnapshot(appointment, event);
+              if (priorSnapshot !== JSON.stringify(appointment.calendarSyncSnapshot)
+                || priorFingerprint !== appointment.calendarEventFingerprint) await saveState();
+            }
+          }
+          if (!pausedForDecision) {
+            for (const event of events) {
+              if (linkedEventIds.has(event.id) || !event.title?.startsWith('Cita médica · ')) continue;
+              const fields = getCalendarFieldsFromEvent(event);
+              if (!fields) {
+                openDialog({
+                  title: 'No se pudo importar una cita del calendario',
+                  body: 'Para importar una cita, usa el título «Cita médica · nombre» y la nota «Acompaña: nombre» (o déjala vacía si va sin acompañante). El nombre debe corresponder a un familiar de Galenia.'
+                });
+                break;
+              }
+              await importCalendarAppointment(event, fields);
+              linkedEventIds.add(event.id);
+              shouldRender = true;
+            }
+          }
+          calendarSyncRetryAfter = 0;
+          if (shouldRender) renderPreservingFocus();
+        } catch (error) {
+          calendarSyncRetryAfter = Date.now() + 60_000;
+          console.error('Galenia no pudo revisar los cambios del calendario.', error);
+          openDialog({
+            title: 'No se pudo revisar Google Calendar',
+            body: `Las citas siguen guardadas en Galenia. Comprueba los permisos, la conexión y la sincronización de la cuenta del dispositivo; se volverán a revisar al abrir la app. ${error.message}`
+          });
+        } finally {
+          calendarSyncInProgress = false;
+        }
+      }
+
       async function scheduleFollowUp(apptId, months) {
         const orig = state.appointments.find(x => x.id === apptId);
         if (!orig) return;
@@ -1168,6 +2096,7 @@
         state.appointments.push(copy);
         addAudit(`Revisión programada (+${months}m): ${copy.specialty}`);
         await saveState();
+        await syncAppointmentToCalendar(copy.id);
         ui.selectedApptId = copy.id;
         render();
       }
@@ -1176,7 +2105,7 @@
         renderFooter, renderPrivacyPolicy,
         renderDrawer, renderGdprConsent, renderLogin, renderAppLock, renderHeader, renderApptCard,
         renderCitasView, renderApptDetail, renderWizardView, renderMedicacionView,
-        renderAjustesView, renderDock, renderConflictBanner
+        renderAjustesView, renderDock, renderConflictBanner, renderCloudGate
       } = window.GaleniaModules.views.createRenderers({
         getState: () => state,
         ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
@@ -1203,6 +2132,10 @@
           }
           if (!state.loggedIn) {
             root.innerHTML = renderLogin();
+            return;
+          }
+          if (state.activeFamilyId && (!ui.cloudUser || !ui.cloudUnlocked)) {
+            root.innerHTML = renderCloudGate();
             return;
           }
 
@@ -1248,12 +2181,17 @@
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
           areColorsSimilar, normalizeHexColor, hashSecretWithSalt, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
           pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
+          acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
+          refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
+          signInCloudAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
           renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-          revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+          enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+          runBidirectionalCalendarSync, syncAppointmentToCalendar,
           stageCloudSyncConsent, resetAppLockTimer,
           showSyncToast, startWizard, toggleDrawer
         },
         get pendingDialogConfirmFn() { return pendingDialogConfirmFn; },
+        get pendingDialogCancelFn() { return pendingDialogCancelFn; },
         get pendingAdminActionFn() { return pendingAdminActionFn; },
         get saveDebounceTimer() { return saveDebounceTimer; },
         set saveDebounceTimer(value) { saveDebounceTimer = value; },
@@ -1262,4 +2200,5 @@
       /* Synchronous initial render so the UI displays instantaneously */
       render();
       hydrateEncryptedVaultAsync();
+      initializeCloudAccount();
 })();

@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { Calendar } from '@capacitor/calendar';
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -62,4 +63,44 @@ async function shareText({ text, title }) {
   await Share.share({ title, text, dialogTitle: title });
 }
 
-window.GaleniaPlatform = Object.freeze({ isNative, shareFile, shareText });
+async function requestCalendarPermissions() {
+  if (!isNative) throw new Error('La sincronización con el calendario solo está disponible en la app instalada.');
+  return Calendar.requestPermissions({ permissions: ['readCalendar', 'writeCalendar'] });
+}
+
+async function listCalendars() {
+  if (!isNative) throw new Error('La sincronización con el calendario solo está disponible en la app instalada.');
+  return Calendar.listCalendars();
+}
+
+async function createCalendarEvent(options) {
+  if (!isNative) throw new Error('La sincronización con el calendario solo está disponible en la app instalada.');
+  return Calendar.createEvent(options);
+}
+
+async function modifyCalendarEvent(options) {
+  if (!isNative) throw new Error('La sincronización con el calendario solo está disponible en la app instalada.');
+  return Calendar.modifyEvent(options);
+}
+
+async function findCalendarEvents(options) {
+  if (!isNative) throw new Error('La sincronización con el calendario solo está disponible en la app instalada.');
+  return Calendar.findEvents(options);
+}
+
+async function deleteCalendarEvent(options) {
+  if (!isNative) throw new Error('La sincronización con el calendario solo está disponible en la app instalada.');
+  return Calendar.deleteEvent(options);
+}
+
+window.GaleniaPlatform = Object.freeze({
+  isNative,
+  shareFile,
+  shareText,
+  requestCalendarPermissions,
+  listCalendars,
+  createCalendarEvent,
+  modifyCalendarEvent,
+  findCalendarEvents,
+  deleteCalendarEvent
+});

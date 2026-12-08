@@ -16,6 +16,10 @@
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
         revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         stageCloudSyncConsent, resetAppLockTimer,
+        acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
+        refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
+        signInCloudAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
+        enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, runBidirectionalCalendarSync, syncAppointmentToCalendar,
         showSyncToast, startWizard, toggleDrawer
       } = context.actions;
       const state = new Proxy(Object.create(null), {
@@ -42,6 +46,26 @@
           body: `Ese color se parece demasiado al que usa ${member.name}. Elige un tono distinto; no se ha guardado ningún cambio.`
         });
         return true;
+      }
+
+      async function runCloudAction(action) {
+        ui.cloudBusy = true;
+        ui.cloudError = '';
+        ui.cloudMessage = '';
+        renderPreservingFocus();
+        try {
+          await action();
+        } catch (error) {
+          ui.cloudError = error.message || 'No se pudo completar la operación de Supabase.';
+          console.error('Galenia no pudo completar una operación de familia en Supabase.', error);
+        } finally {
+          ui.cloudBusy = false;
+          renderPreservingFocus();
+        }
+      }
+
+      function isValidEmailAddress(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
       }
 
       function restoreBackup(backupState, legacyPlaintext) {
@@ -115,6 +139,24 @@ document.addEventListener('click', async (e) => {
   if (!target) return;
   const action = target.dataset.action;
 
+  if (action === 'cloud-sign-out') {
+    openDialog({
+      title: 'Cerrar sesión de Supabase',
+      body: 'Se sincronizarán primero los cambios pendientes. Después se retirarán de este dispositivo los datos de la familia abierta; la copia cifrada de Supabase no se borrará.',
+      confirmLabel: 'Cerrar sesión',
+      onConfirm: () => runCloudAction(signOutCloudAccount)
+    });
+    return;
+  }
+  if (action === 'cloud-refresh-families') {
+    await runCloudAction(refreshCloudFamilies);
+    return;
+  }
+  if (action === 'cloud-sync-now') {
+    await runCloudAction(syncActiveFamilyNow);
+    return;
+  }
+
   if (action === 'open-privacy-policy') { openPrivacyPolicy(); return; }
   if (action === 'close-privacy-bg' && e.target === target) { closePrivacyPolicy(); return; }
   if (action === 'close-privacy') { closePrivacyPolicy(); return; }
@@ -127,6 +169,12 @@ document.addEventListener('click', async (e) => {
   if (action === 'open-drawer') { toggleDrawer(true); return; }
 
   if (action === 'close-dialog-bg' && e.target === target) { closeDialog(); return; }
+  if (action === 'cancel-dialog') {
+    const fn = context.pendingDialogCancelFn;
+    closeDialog();
+    if (typeof fn === 'function') await fn();
+    return;
+  }
   if (action === 'close-dialog') { closeDialog(); return; }
   if (action === 'confirm-dialog') {
     const fn = context.pendingDialogConfirmFn;
@@ -265,6 +313,10 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'resolve-conflict-local') {
+    if (ui.cloudConflictRevision) {
+      await runCloudAction(resolveFamilyConflictLocal);
+      return;
+    }
     ui.conflictRemoteState = null;
     await flushPendingSave();
     await saveState();
@@ -273,6 +325,10 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (action === 'resolve-conflict-remote') {
+    if (ui.cloudConflictRevision) {
+      await runCloudAction(resolveFamilyConflictRemote);
+      return;
+    }
     if (context.saveDebounceTimer) { clearTimeout(context.saveDebounceTimer); context.saveDebounceTimer = null; }
     context.hasUnsyncedLocalChanges = false;
     if (ui.conflictRemoteState) {
@@ -331,9 +387,43 @@ document.addEventListener('click', async (e) => {
 
   if (action === 'toggle-privacy') { state.privacy = !state.privacy; await saveState(); render(); return; }
   if (action === 'toggle-privacy-drawer') { state.privacy = !state.privacy; await saveState(); renderDrawer(); render(); return; }
+  if (action === 'load-calendar-options') { await loadCalendarsForSync(); return; }
+  if (action === 'enable-calendar-sync') {
+    const calendarSelect = document.getElementById('calendarSyncSelect');
+    await enableCalendarSync(calendarSelect ? calendarSelect.value : '');
+    return;
+  }
+  if (action === 'disable-calendar-sync') {
+    state.calendarSyncEnabled = false;
+    await saveState();
+    showSyncToast('Sincronización automática desactivada ✓');
+    render();
+    return;
+  }
+  if (action === 'sync-existing-appointments') {
+    for (const appointment of state.appointments) {
+      if (!await syncAppointmentToCalendar(appointment.id)) break;
+    }
+    await runBidirectionalCalendarSync();
+    return;
+  }
 
   if (action === 'logout') {
     await flushPendingSave();
+    if (state.activeFamilyId && ui.cloudUnlocked) {
+      try {
+        await syncActiveFamilyNow();
+      } catch (error) {
+        ui.cloudError = error.message || 'No se pudieron sincronizar los cambios antes de salir.';
+        openDialog({
+          title: 'No se cerró la sesión local',
+          body: 'No se pudo confirmar la sincronización. Resuelve el conflicto o vuelve a intentarlo para no perder cambios familiares.'
+        });
+        render();
+        return;
+      }
+      lockCloudFamily();
+    }
     toggleDrawer(false);
     ui.isLocked = false;
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
@@ -419,7 +509,12 @@ document.addEventListener('click', async (e) => {
 
   if (action === 'set-companion') {
     const a = state.appointments.find(x => x.id === target.dataset.id);
-    if (a) { a.companionId = target.dataset.comp; await saveState(); render(); }
+    if (a) {
+      a.companionId = target.dataset.comp;
+      await saveState();
+      await syncAppointmentToCalendar(a.id);
+      render();
+    }
     return;
   }
 
@@ -488,6 +583,8 @@ document.addEventListener('click', async (e) => {
       confirmLabel: 'Eliminar',
       danger: true,
       onConfirm: async () => {
+        const appointment = state.appointments.find(x => x.id === apptId);
+        if (appointment && !await removeAppointmentFromCalendar(appointment)) return;
         state.appointments = state.appointments.filter(x => x.id !== apptId);
         ui.selectedApptId = null;
         addAudit('Cita eliminada');
@@ -767,7 +864,39 @@ document.addEventListener('click', async (e) => {
     member.name = name;
     addAudit(`Nombre de familiar actualizado: ${name}`);
     await saveState();
+    for (const appointment of state.appointments) {
+      if (appointment.personId === member.id || appointment.companionId === member.id) {
+        await syncAppointmentToCalendar(appointment.id);
+      }
+    }
     showSyncToast('Nombre del familiar actualizado ✓');
+    render();
+    return;
+  }
+
+  if (action === 'save-member-email') {
+    const memberIndex = Number(target.dataset.memberIndex);
+    const member = Number.isInteger(memberIndex) ? state.members[memberIndex] : null;
+    const emailInput = document.getElementById(`memberEmail_${memberIndex}`);
+    const email = emailInput ? emailInput.value.trim() : '';
+    if (!member) {
+      openDialog({
+        title: 'No se pudo actualizar el correo',
+        body: 'Vuelve a abrir Ajustes e inténtalo de nuevo.'
+      });
+      return;
+    }
+    if (email && !isValidEmailAddress(email)) {
+      openDialog({
+        title: 'Correo no válido',
+        body: 'Revisa la dirección de correo. No se ha guardado ningún cambio.'
+      });
+      return;
+    }
+    member.email = email;
+    addAudit('Correo para invitaciones actualizado');
+    await saveState();
+    showSyncToast('Correo guardado ✓');
     render();
     return;
   }
@@ -804,8 +933,17 @@ document.addEventListener('click', async (e) => {
     }
     const cardInp = document.getElementById('newMemberCardInput');
     const allgInp = document.getElementById('newMemberAllergiesInput');
+    const emailInp = document.getElementById('newMemberEmailInput');
     const cardVal = (cardInp ? cardInp.value : ui.newMemberHealthCard).trim();
     const allgVal = (allgInp ? allgInp.value : ui.newMemberAllergies).trim() || 'Ninguna conocida';
+    const emailVal = (emailInp ? emailInp.value : ui.newMemberEmail).trim();
+    if (emailVal && !isValidEmailAddress(emailVal)) {
+      openDialog({
+        title: 'Correo no válido',
+        body: 'Revisa la dirección de correo del familiar. No se ha añadido ningún perfil.'
+      });
+      return;
+    }
 
     const doAdd = async () => {
       const color = normalizeHexColor(ui.newMemberColor);
@@ -818,6 +956,7 @@ document.addEventListener('click', async (e) => {
       state.members.push({
         id: memberId,
         name,
+        email: emailVal,
         color,
         blood: ui.newMemberBlood || 'Desconocido',
         healthCard: cardVal,
@@ -825,6 +964,7 @@ document.addEventListener('click', async (e) => {
         conditions: 'Sin notas'
       });
       ui.newMemberName = '';
+      ui.newMemberEmail = '';
       ui.newMemberHealthCard = '';
       ui.newMemberAllergies = '';
       ui.newMemberColorChosen = false;
@@ -1162,6 +1302,7 @@ document.addEventListener('input', (e) => {
   if (el.id === 'wizNewQInput') { ui.newQuestionText = el.value; return; }
   if (el.id === 'specSearchInput') { ui.specSearchInput = el.value; renderPreservingFocus(); return; }
   if (el.id === 'newMemberNameInput') { ui.newMemberName = el.value; return; }
+  if (el.id === 'newMemberEmailInput') { ui.newMemberEmail = el.value; return; }
   if (el.id === 'newMemberCardInput') { ui.newMemberHealthCard = el.value; return; }
   if (el.id === 'newMemberAllergiesInput') { ui.newMemberAllergies = el.value; return; }
 
@@ -1196,6 +1337,10 @@ document.addEventListener('focusout', (e) => {
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.id === 'cloudFamilySelect') {
+    ui.cloudSelectedFamilyId = el.value;
+    return;
+  }
   if (el.dataset.action === 'pick-member-custom-color') {
     const color = normalizeHexColor(el.value);
     const hasMemberIndex = el.dataset.memberIndex !== undefined;
@@ -1356,6 +1501,75 @@ document.addEventListener('change', async (e) => {
 });
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'cloudAuthForm') {
+    e.preventDefault();
+    const email = document.getElementById('cloudAccountEmailInput')?.value || '';
+    const passwordInput = document.getElementById('cloudAccountPasswordInput');
+    const password = passwordInput?.value || '';
+    const mode = e.submitter?.dataset.cloudAuth;
+    await runCloudAction(() => mode === 'signup'
+      ? signUpCloudAccount(email, password)
+      : signInCloudAccount(email, password));
+    const refreshedPasswordInput = document.getElementById('cloudAccountPasswordInput');
+    if (refreshedPasswordInput) refreshedPasswordInput.value = '';
+    return;
+  }
+
+  if (e.target.id === 'cloudCreateFamilyForm') {
+    e.preventDefault();
+    const name = document.getElementById('cloudFamilyNameInput')?.value || '';
+    const passphrase = document.getElementById('cloudNewFamilyPassphraseInput')?.value || '';
+    const repeatedPassphrase = document.getElementById('cloudConfirmFamilyPassphraseInput')?.value || '';
+    const consent = document.getElementById('cloudCreateConsentInput')?.checked;
+    if (!consent) {
+      ui.cloudError = 'Confirma que quieres subir los datos actuales cifrados antes de crear la familia.';
+      renderPreservingFocus();
+      return;
+    }
+    if (passphrase !== repeatedPassphrase) {
+      ui.cloudError = 'Las frases de cifrado no coinciden.';
+      renderPreservingFocus();
+      return;
+    }
+    await runCloudAction(() => createCloudFamily(name, passphrase));
+    return;
+  }
+
+  if (e.target.id === 'cloudUnlockForm') {
+    e.preventDefault();
+    const familyId = document.getElementById('cloudFamilySelect')?.value || '';
+    const passphrase = document.getElementById('cloudUnlockPassphraseInput')?.value || '';
+    const hasLocalData = !state.activeFamilyId && (
+      state.members.length || state.appointments.length || state.meds.length || state.vaccines.length
+    );
+    const openSelectedFamily = () => runCloudAction(() => openCloudFamily(familyId, passphrase));
+    if (hasLocalData) {
+      openDialog({
+        title: 'Reemplazar los datos locales visibles',
+        body: 'Al abrir esta familia, la pantalla mostrará sus datos de Supabase en lugar de los datos locales actuales. Si quieres conservar estos últimos, exporta antes una copia cifrada.',
+        confirmLabel: 'Abrir familia',
+        onConfirm: openSelectedFamily
+      });
+    } else {
+      await openSelectedFamily();
+    }
+    return;
+  }
+
+  if (e.target.id === 'cloudAcceptInviteForm') {
+    e.preventDefault();
+    const token = document.getElementById('cloudInviteTokenInput')?.value || '';
+    await runCloudAction(() => acceptCloudInvite(token));
+    return;
+  }
+
+  if (e.target.id === 'cloudInviteForm') {
+    e.preventDefault();
+    const email = document.getElementById('cloudInviteEmailInput')?.value || '';
+    await runCloudAction(() => createCloudInvite(email));
+    return;
+  }
+
   if (e.target.id === 'appUnlockForm') {
     e.preventDefault();
     const pinInput = document.getElementById('appUnlockPinInput');
@@ -1384,6 +1598,7 @@ document.addEventListener('submit', async (e) => {
       ui.appLockAttempts = 0;
       ui.appLockRetryAt = 0;
       render();
+      await runBidirectionalCalendarSync();
       const main = document.getElementById('appMain');
       if (main) main.focus();
       resetAppLockTimer();
@@ -1451,6 +1666,7 @@ document.addEventListener('submit', async (e) => {
     addAudit('Acceso al espacio familiar');
     await saveState();
     resetAppLockTimer();
+    await runBidirectionalCalendarSync();
     render();
     return;
   }

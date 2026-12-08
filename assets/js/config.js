@@ -10,6 +10,8 @@ const CHANNEL_NAME = 'galenia_v59_live_sync';
 const FAMILY_CODE_MIN = 6;
 const FAMILY_CODE_MAX = 16;
 const CLOUD_SYNC_AVAILABLE = false;
+const SUPABASE_URL = 'https://ajywkhgdqpetyanmidih.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Xiots-bZUT1JnFGbfeQkDQ_M3NF9bnb';
 const CLOUD_PASS_MIN = 12;
 const BACKUP_PASS_MIN = 12;
 const BACKUP_FORMAT = 'galenia-encrypted-backup';
@@ -118,6 +120,8 @@ const ICONS = {
     FAMILY_CODE_MIN,
     FAMILY_CODE_MAX,
     CLOUD_SYNC_AVAILABLE,
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY,
     CLOUD_PASS_MIN,
     BACKUP_PASS_MIN,
     BACKUP_FORMAT,

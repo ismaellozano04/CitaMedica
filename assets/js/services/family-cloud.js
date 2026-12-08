@@ -1,0 +1,230 @@
+(function (modules) {
+  function createFamilyCloud(client, security) {
+    let activeFamilyId = '';
+    let activePassphrase = '';
+    let revision = 0;
+    let role = '';
+
+    function requireClient() {
+      if (!client) throw new Error('Configura primero la conexión con Supabase.');
+    }
+
+    function requireActiveFamily() {
+      requireClient();
+      if (!activeFamilyId || !activePassphrase) {
+        throw new Error('Abre una familia e introduce su frase de cifrado.');
+      }
+    }
+
+    function validateFamilyData(value) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)
+        || !Array.isArray(value.members)
+        || !Array.isArray(value.appointments)
+        || !Array.isArray(value.meds)
+        || !Array.isArray(value.vaccines)
+        || !Array.isArray(value.customSpecialties)) {
+        throw new Error('La bóveda familiar no tiene un formato compatible.');
+      }
+      return value;
+    }
+
+    function packState(state) {
+      return {
+        schemaVersion: 1,
+        members: state.members,
+        customSpecialties: state.customSpecialties,
+        appointments: state.appointments,
+        meds: state.meds,
+        vaccines: state.vaccines,
+        auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice(0, 100) : []
+      };
+    }
+
+    async function encrypt(value, passphrase) {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error('Este dispositivo no ofrece cifrado seguro; no se enviaron datos.');
+      }
+      return security.encryptPayload(JSON.stringify(value), passphrase);
+    }
+
+    async function decrypt(envelope, passphrase) {
+      let value;
+      try {
+        value = JSON.parse(await security.decryptPayload(envelope, passphrase));
+      } catch (error) {
+        throw new Error('No se pudo descifrar la familia. Comprueba su frase de cifrado.');
+      }
+      return validateFamilyData(value);
+    }
+
+    async function listFamilies() {
+      requireClient();
+      const { data: userResult, error: userError } = await client.auth.getUser();
+      if (userError) throw userError;
+      if (!userResult.user) throw new Error('Inicia sesión para ver tus familias.');
+
+      const { data: memberships, error: membershipError } = await client
+        .from('family_memberships')
+        .select('family_id, role')
+        .eq('user_id', userResult.user.id);
+      if (membershipError) throw membershipError;
+      if (!memberships || !memberships.length) return [];
+
+      const familyIds = memberships.map(item => item.family_id);
+      const { data: families, error: familyError } = await client
+        .from('families')
+        .select('id, name')
+        .in('id', familyIds)
+        .order('name');
+      if (familyError) throw familyError;
+      const roleById = new Map(memberships.map(item => [item.family_id, item.role]));
+      return (families || []).map(family => ({
+        ...family,
+        role: roleById.get(family.id) || 'member'
+      }));
+    }
+
+    async function createFamily(name, passphrase, state) {
+      requireClient();
+      const cleanName = name.trim();
+      const cleanPassphrase = passphrase.trim();
+      if (!cleanName || cleanName.length > 80) {
+        throw new Error('El nombre de la familia debe tener entre 1 y 80 caracteres.');
+      }
+      if (cleanPassphrase.length < 16) {
+        throw new Error('Usa una frase de cifrado de al menos 16 caracteres.');
+      }
+      const cipherPayload = await encrypt(packState(state), cleanPassphrase);
+      const { data, error } = await client.rpc('create_family_with_vault', {
+        p_name: cleanName,
+        p_cipher_payload: cipherPayload
+      });
+      if (error) throw error;
+      activeFamilyId = data;
+      activePassphrase = cleanPassphrase;
+      revision = 1;
+      role = 'owner';
+      return { id: activeFamilyId, name: cleanName, role };
+    }
+
+    async function loadFamily(familyId, passphrase, familyRole = 'member') {
+      requireClient();
+      const cleanPassphrase = passphrase.trim();
+      if (cleanPassphrase.length < 16) {
+        throw new Error('Introduce la frase de cifrado de esta familia (mínimo 16 caracteres).');
+      }
+      const { data, error } = await client
+        .from('family_vaults')
+        .select('cipher_payload, revision')
+        .eq('family_id', familyId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('No se encontró la bóveda o tu cuenta no pertenece a esa familia.');
+      const familyData = await decrypt(data.cipher_payload, cleanPassphrase);
+      activeFamilyId = familyId;
+      activePassphrase = cleanPassphrase;
+      revision = Number(data.revision);
+      role = familyRole;
+      return { familyData, revision };
+    }
+
+    async function saveFamilyState(state) {
+      requireActiveFamily();
+      const cipherPayload = await encrypt(packState(state), activePassphrase);
+      const { data, error } = await client.rpc('save_family_vault', {
+        p_family_id: activeFamilyId,
+        p_cipher_payload: cipherPayload,
+        p_expected_revision: revision
+      });
+      if (error) throw error;
+      revision = Number(data);
+      return revision;
+    }
+
+    async function pullFamilyState() {
+      requireActiveFamily();
+      const { data, error } = await client
+        .from('family_vaults')
+        .select('cipher_payload, revision')
+        .eq('family_id', activeFamilyId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('La familia ya no está disponible para esta cuenta.');
+      const remoteRevision = Number(data.revision);
+      if (remoteRevision <= revision) return null;
+      const familyData = await decrypt(data.cipher_payload, activePassphrase);
+      return { familyData, revision: remoteRevision };
+    }
+
+    async function setRevision(value) {
+      revision = Number(value);
+    }
+
+    function getActiveFamily() {
+      return { familyId: activeFamilyId, revision, role };
+    }
+
+    function clearActiveFamily() {
+      activeFamilyId = '';
+      activePassphrase = '';
+      revision = 0;
+      role = '';
+    }
+
+    async function createInvite(familyId, email) {
+      requireClient();
+      const cleanEmail = email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        throw new Error('Introduce un correo válido para la invitación.');
+      }
+      const random = new Uint8Array(32);
+      if (!window.crypto || !window.crypto.getRandomValues || !window.crypto.subtle) {
+        throw new Error('Este dispositivo no puede generar una invitación segura.');
+      }
+      window.crypto.getRandomValues(random);
+      const token = Array.from(random, byte => byte.toString(16).padStart(2, '0')).join('');
+      const tokenHash = await security.sha256Hex(token);
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { error } = await client.rpc('issue_family_invite', {
+        p_family_id: familyId,
+        p_invited_email: cleanEmail,
+        p_token_hash: tokenHash,
+        p_expires_at: expiresAt
+      });
+      if (error) throw error;
+      return token;
+    }
+
+    async function acceptInvite(rawToken) {
+      requireClient();
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error('Este dispositivo no puede comprobar la invitación de forma segura.');
+      }
+      const token = rawToken.trim().toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(token)) {
+        throw new Error('El código de invitación debe tener 64 caracteres hexadecimales.');
+      }
+      const tokenHash = await security.sha256Hex(token);
+      const { data, error } = await client.rpc('accept_family_invite', {
+        p_token_hash: tokenHash
+      });
+      if (error) throw error;
+      return data;
+    }
+
+    return Object.freeze({
+      listFamilies,
+      createFamily,
+      loadFamily,
+      saveFamilyState,
+      pullFamilyState,
+      setRevision,
+      getActiveFamily,
+      clearActiveFamily,
+      createInvite,
+      acceptInvite
+    });
+  }
+
+  modules.familyCloud = Object.freeze({ createFamilyCloud });
+})(window.GaleniaModules || (window.GaleniaModules = {}));
