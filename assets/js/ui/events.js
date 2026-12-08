@@ -82,7 +82,7 @@
           } else {
             ui.cloudError = errorMessage;
           }
-          console.error('Galenia2.0 no pudo completar una operación de familia en Supabase.', error);
+          console.error('Galenia no pudo completar una operación de familia en Supabase.', error);
         } finally {
           ui.cloudBusy = false;
           renderPreservingFocus();
@@ -415,7 +415,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'accept-gdpr') {
     state.gdprAccepted = true;
     state.gdprAcceptedAt = new Date().toISOString();
-    addAudit('Uso local de Galenia2.0 aceptado');
+    addAudit('Uso local de Galenia aceptado');
     await saveState();
     render();
     return;
@@ -1174,7 +1174,7 @@ document.addEventListener('click', async (e) => {
     if (passphrase.length < BACKUP_PASS_MIN) {
       openDialog({
         title: 'Frase de copia demasiado corta',
-        body: `Usa una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guardará en Galenia2.0 y no se podrá recuperar si la olvidas.`
+        body: `Usa una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guardará en Galenia y no se podrá recuperar si la olvidas.`
       });
       return;
     }
@@ -1203,7 +1203,7 @@ document.addEventListener('click', async (e) => {
       try {
         payload = await encryptPayload(JSON.stringify(exportObj), passphrase);
       } catch (error) {
-        console.error('Galenia2.0 no pudo cifrar la copia de seguridad.', error);
+        console.error('Galenia no pudo cifrar la copia de seguridad.', error);
         openDialog({
           title: 'No se pudo cifrar la copia',
           body: 'No se creó ningún archivo. Comprueba que Web Crypto esté disponible e inténtalo de nuevo.'
@@ -1221,11 +1221,11 @@ document.addEventListener('click', async (e) => {
       try {
         deliveryMode = await saveBlob(
           blob,
-          `Galenia2.0_${state.familyCode}_cifrada.galenia`,
-          'Copia cifrada de Galenia2.0'
+          `Galenia_${state.familyCode}_cifrada.galenia`,
+          'Copia cifrada de Galenia'
         );
       } catch (error) {
-        console.error('Galenia2.0 no pudo guardar o compartir la copia cifrada.', error);
+        console.error('Galenia no pudo guardar o compartir la copia cifrada.', error);
         openDialog({
           title: 'No se pudo exportar la copia',
           body: `No se creó ningún archivo exportado. Comprueba el almacenamiento del dispositivo e inténtalo de nuevo. ${error.message}`
@@ -1288,7 +1288,7 @@ document.addEventListener('click', async (e) => {
           if (!localStorageCleared || !keyStoreCleared) {
             openDialog({
               title: 'Borrado local incompleto',
-              body: 'Galenia2.0 no pudo confirmar que se eliminaran todos los datos de este dispositivo. Comprueba el almacenamiento del navegador y vuelve a intentarlo.' + keyStoreError + cloudStatus
+              body: 'Galenia no pudo confirmar que se eliminaran todos los datos de este dispositivo. Comprueba el almacenamiento del navegador y vuelve a intentarlo.' + keyStoreError + cloudStatus
             });
             return;
           }
@@ -1489,7 +1489,7 @@ document.addEventListener('change', async (e) => {
           clearBackupPassphrases();
           openDialog({
             title: 'Formato de copia no compatible',
-            body: 'La versión de esta copia cifrada no es compatible con esta versión de Galenia2.0.'
+            body: 'La versión de esta copia cifrada no es compatible con esta versión de Galenia.'
           });
           return;
         }
@@ -1505,7 +1505,7 @@ document.addEventListener('change', async (e) => {
         try {
           backupState = JSON.parse(await decryptPayload(imported.payload, passphrase));
         } catch (error) {
-          console.warn('Galenia2.0 no pudo descifrar la copia seleccionada.', error);
+          console.warn('Galenia no pudo descifrar la copia seleccionada.', error);
           clearBackupPassphrases();
           openDialog({
             title: 'No se pudo descifrar la copia',
@@ -1517,7 +1517,7 @@ document.addEventListener('change', async (e) => {
         if (!isValidBackupState(backupState)) {
           openDialog({
             title: 'Datos de copia no válidos',
-            body: 'El contenido descifrado no tiene una estructura válida de Galenia2.0.'
+            body: 'El contenido descifrado no tiene una estructura válida de Galenia.'
           });
           return;
         }
@@ -1529,7 +1529,7 @@ document.addEventListener('change', async (e) => {
         clearBackupPassphrases();
         openDialog({
           title: 'Formato de copia no compatible',
-          body: 'El archivo usa un formato de copia que esta versión de Galenia2.0 no reconoce.'
+          body: 'El archivo usa un formato de copia que esta versión de Galenia no reconoce.'
         });
         return;
       }
@@ -1537,7 +1537,7 @@ document.addEventListener('change', async (e) => {
         clearBackupPassphrases();
         openDialog({
           title: 'Archivo no válido',
-          body: 'El archivo seleccionado no contiene una estructura válida de Galenia2.0.'
+          body: 'El archivo seleccionado no contiene una estructura válida de Galenia.'
         });
         return;
       }

@@ -402,7 +402,7 @@
           });
         } catch (error) {
           ui.cloudError = error.message || 'No se pudo iniciar la sesión de Supabase.';
-          console.error('Galenia2.0 no pudo iniciar Supabase Auth.', error);
+          console.error('Galenia no pudo iniciar Supabase Auth.', error);
           renderPreservingFocus();
         }
       }
@@ -677,7 +677,7 @@
           syncActiveFamilyNow().catch(error => {
             ui.cloudError = error.message || 'No se pudieron sincronizar los cambios familiares.';
             ui.syncStatusText = 'Error de sincronización';
-            console.error('Galenia2.0 no pudo sincronizar la bóveda familiar.', error);
+            console.error('Galenia no pudo sincronizar la bóveda familiar.', error);
             renderPreservingFocus();
           });
         }, DEBOUNCE_SAVE_MS);
@@ -715,7 +715,7 @@
           showSyncToast('Familia actualizada desde otro dispositivo');
         } catch (error) {
           ui.cloudError = error.message || 'No se pudieron comprobar los cambios de la familia.';
-          console.error('Galenia2.0 no pudo consultar la bóveda familiar.', error);
+          console.error('Galenia no pudo consultar la bóveda familiar.', error);
           renderPreservingFocus();
         }
       }
@@ -793,7 +793,7 @@
           if (ui.isLocked) {
             ui.lockReady = true;
             ui.appLockError = 'No se pudo cargar el almacén cifrado para verificar el PIN. No se han mostrado los datos.';
-            console.error('Galenia2.0 no pudo cargar el almacén protegido.', error);
+            console.error('Galenia no pudo cargar el almacén protegido.', error);
             render();
           }
         }
@@ -1223,7 +1223,7 @@
         ui.deviceEncrypted = false;
         ui.storageWarning = message;
         updateSaveIndicator('No guardado: cifrado no disponible');
-        console.error('Galenia2.0 bloqueó el guardado local.', cause);
+        console.error('Galenia bloqueó el guardado local.', cause);
         openDialog({
           title: 'No se guardaron los datos',
           body: message
@@ -1280,7 +1280,7 @@
           await flushPendingSave();
         } catch (error) {
           ui.appLockError = 'Algunos cambios no pudieron guardarse antes del bloqueo. Desbloquea y revisa el estado de guardado.';
-          console.error('Galenia2.0 bloqueó la pantalla tras fallar un guardado pendiente.', error);
+          console.error('Galenia bloqueó la pantalla tras fallar un guardado pendiente.', error);
         }
         ui.isLocked = true;
         ui.lockReady = true;
@@ -1563,7 +1563,7 @@
         try {
           await shareText(lines.join('\n'), 'Recordatorio de cita médica');
         } catch (error) {
-          console.error('Galenia2.0 no pudo compartir el recordatorio.', error);
+          console.error('Galenia no pudo compartir el recordatorio.', error);
           openDialog({
             title: 'No se pudo compartir el recordatorio',
             body: `Comprueba que haya una aplicación disponible para compartir e inténtalo de nuevo. ${error.message}`
@@ -1586,7 +1586,7 @@
         const ics = [
           'BEGIN:VCALENDAR',
           'VERSION:2.0',
-          'PRODID:-//Galenia2.0//Salud Familiar//ES',
+          'PRODID:-//Galenia//Salud Familiar//ES',
           'BEGIN:VEVENT',
           `UID:${a.id}@galenia.app`,
           `DTSTAMP:${dtStart}`,
@@ -1611,9 +1611,9 @@
         const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
         const filename = `Cita_${p.name}_${a.specialty.replace(/\s+/g, '_')}.ics`;
         try {
-          await saveBlob(blob, filename, 'Cita médica de Galenia2.0');
+          await saveBlob(blob, filename, 'Cita médica de Galenia');
         } catch (error) {
-          console.error('Galenia2.0 no pudo exportar la cita.', error);
+          console.error('Galenia no pudo exportar la cita.', error);
           openDialog({
             title: 'No se pudo exportar la cita',
             body: `Comprueba el almacenamiento del dispositivo e inténtalo de nuevo. ${error.message}`
@@ -1627,7 +1627,7 @@
         try {
           const nativePlatform = window.GaleniaPlatform;
           if (!nativePlatform || !nativePlatform.isNative) {
-            throw new Error('La sincronización automática requiere instalar Galenia2.0 como app para Android o iOS.');
+            throw new Error('La sincronización automática requiere instalar Galenia como app para Android o iOS.');
           }
           await nativePlatform.requestCalendarPermissions();
           const result = await nativePlatform.listCalendars();
@@ -1792,7 +1792,7 @@
         };
         try {
           if (!nativePlatform || !nativePlatform.isNative) {
-            throw new Error('La sincronización automática requiere instalar Galenia2.0 como app para Android o iOS.');
+            throw new Error('La sincronización automática requiere instalar Galenia como app para Android o iOS.');
           }
           const event = buildCalendarEvent(appointment);
           if (appointment.calendarEventId
@@ -1842,7 +1842,7 @@
             try {
               await nativePlatform.deleteCalendarEvent({ id: createdEventId });
             } catch (cleanupError) {
-              console.error('Galenia2.0 no pudo limpiar un evento de calendario no vinculado.', cleanupError);
+              console.error('Galenia no pudo limpiar un evento de calendario no vinculado.', cleanupError);
             }
             throw error;
           }
@@ -1850,7 +1850,7 @@
             try {
               await nativePlatform.deleteCalendarEvent({ id: previousLink.id });
             } catch (error) {
-              console.error('Galenia2.0 no pudo retirar la versión anterior de una cita.', error);
+              console.error('Galenia no pudo retirar la versión anterior de una cita.', error);
               openDialog({
                 title: 'Cita sincronizada con aviso',
                 body: `La versión actualizada está en ${state.calendarSyncCalendarLabel || state.calendarSyncCalendarName}, pero no se pudo retirar la versión anterior. Comprueba el calendario para evitar un duplicado. ${error.message}`
@@ -1860,10 +1860,10 @@
           }
           return true;
         } catch (error) {
-          console.error('Galenia2.0 no pudo sincronizar la cita con el calendario.', error);
+          console.error('Galenia no pudo sincronizar la cita con el calendario.', error);
           openDialog({
             title: 'Cita guardada, pero no sincronizada',
-            body: `La cita sigue guardada en Galenia2.0. No se pudo actualizar el calendario ${state.calendarSyncCalendarLabel || state.calendarSyncCalendarName || 'seleccionado'}; revisa los permisos o la cuenta e inténtalo de nuevo. ${error.message}`
+            body: `La cita sigue guardada en Galenia. No se pudo actualizar el calendario ${state.calendarSyncCalendarLabel || state.calendarSyncCalendarName || 'seleccionado'}; revisa los permisos o la cuenta e inténtalo de nuevo. ${error.message}`
           });
           return false;
         }
@@ -1879,10 +1879,10 @@
           await nativePlatform.deleteCalendarEvent({ id: appointment.calendarEventId });
           return true;
         } catch (error) {
-          console.error('Galenia2.0 no pudo eliminar la cita del calendario.', error);
+          console.error('Galenia no pudo eliminar la cita del calendario.', error);
           openDialog({
             title: 'No se eliminó la cita del calendario',
-            body: `La cita no se ha borrado de Galenia2.0 para evitar dejar un evento familiar desactualizado. Comprueba los permisos del calendario e inténtalo de nuevo. ${error.message}`
+            body: `La cita no se ha borrado de Galenia para evitar dejar un evento familiar desactualizado. Comprueba los permisos del calendario e inténtalo de nuevo. ${error.message}`
           });
           return false;
         }
@@ -1891,9 +1891,9 @@
       function askHowToHandleDeletedCalendarEvent(appointment) {
         openDialog({
           title: 'La cita ya no está en Google Calendar',
-          body: `Galenia2.0 conserva la cita de ${getMember(appointment.personId).name}. ¿Quieres volver a crearla en ${state.calendarSyncCalendarLabel || state.calendarSyncCalendarName} o borrarla también de Galenia2.0?`,
+          body: `Galenia conserva la cita de ${getMember(appointment.personId).name}. ¿Quieres volver a crearla en ${state.calendarSyncCalendarLabel || state.calendarSyncCalendarName} o borrarla también de Galenia?`,
           confirmLabel: 'Volver a crear en Google',
-          cancelLabel: 'Borrar de Galenia2.0',
+          cancelLabel: 'Borrar de Galenia',
           onConfirm: async () => {
             appointment.calendarEventId = '';
             appointment.calendarEventCalendarId = '';
@@ -1941,13 +1941,13 @@
         const conflictDetails = conflicts.map(field => {
           const [label, localValue] = describeCalendarField(field, localFields[field]);
           const [, googleValue] = describeCalendarField(field, remoteFields[field]);
-          return `${label}: Galenia2.0 «${localValue}» · Google «${googleValue}»`;
+          return `${label}: Galenia «${localValue}» · Google «${googleValue}»`;
         }).join('; ');
         openDialog({
           title: 'La cita cambió en ambos sitios',
           body: `${getMember(appointment.personId).name}: ${conflictDetails}. Elige qué valor conservar en los campos que cambiaron en ambos sitios. Los cambios no conflictivos se combinarán.`,
           confirmLabel: 'Usar Google',
-          cancelLabel: 'Usar Galenia2.0',
+          cancelLabel: 'Usar Galenia',
           onConfirm: async () => resolveCalendarConflict(appointment.id, event, remoteFields, 'google'),
           onCancel: async () => resolveCalendarConflict(appointment.id, event, remoteFields, 'galenia')
         });
@@ -2047,7 +2047,7 @@
             if (!remoteFields) {
               openDialog({
                 title: 'No se pudo interpretar un cambio del calendario',
-                body: `El evento de ${getMember(appointment.personId).name} debe conservar el título «Cita médica · nombre» y la nota de acompañante para que Galenia2.0 pueda sincronizarlo. La cita local no se ha cambiado.`
+                body: `El evento de ${getMember(appointment.personId).name} debe conservar el título «Cita médica · nombre» y la nota de acompañante para que Galenia pueda sincronizarlo. La cita local no se ha cambiado.`
               });
               pausedForDecision = true;
               break;
@@ -2092,7 +2092,7 @@
               if (!fields) {
                 openDialog({
                   title: 'No se pudo importar una cita del calendario',
-                  body: 'Para importar una cita, usa el título «Cita médica · nombre» y la nota «Acompaña: nombre» (o déjala vacía si va sin acompañante). El nombre debe corresponder a un familiar de Galenia2.0.'
+                  body: 'Para importar una cita, usa el título «Cita médica · nombre» y la nota «Acompaña: nombre» (o déjala vacía si va sin acompañante). El nombre debe corresponder a un familiar de Galenia.'
                 });
                 break;
               }
@@ -2105,10 +2105,10 @@
           if (shouldRender) renderPreservingFocus();
         } catch (error) {
           calendarSyncRetryAfter = Date.now() + 60_000;
-          console.error('Galenia2.0 no pudo revisar los cambios del calendario.', error);
+          console.error('Galenia no pudo revisar los cambios del calendario.', error);
           openDialog({
             title: 'No se pudo revisar Google Calendar',
-            body: `Las citas siguen guardadas en Galenia2.0. Comprueba los permisos, la conexión y la sincronización de la cuenta del dispositivo; se volverán a revisar al abrir la app. ${error.message}`
+            body: `Las citas siguen guardadas en Galenia. Comprueba los permisos, la conexión y la sincronización de la cuenta del dispositivo; se volverán a revisar al abrir la app. ${error.message}`
           });
         } finally {
           calendarSyncInProgress = false;
@@ -2200,7 +2200,7 @@
         } catch (err) {
           const root = document.getElementById('app');
           if (root) {
-            root.innerHTML = `<div style="padding:24px;max-width:500px;margin:24px auto;background:#FFF;border:1px solid #DDD;border-radius:18px;"><h2>Galenia2.0 · Recuperación</h2><p>Se ha restablecido la vista inicial.</p><button type="button" onclick="location.reload()" style="padding:12px 18px;background:#0D9488;color:#FFF;border:none;border-radius:12px;font-weight:700;">Recargar</button></div>`;
+            root.innerHTML = `<div style="padding:24px;max-width:500px;margin:24px auto;background:#FFF;border:1px solid #DDD;border-radius:18px;"><h2>Galenia · Recuperación</h2><p>Se ha restablecido la vista inicial.</p><button type="button" onclick="location.reload()" style="padding:12px 18px;background:#0D9488;color:#FFF;border:none;border-radius:12px;font-weight:700;">Recargar</button></div>`;
           }
         }
       }
