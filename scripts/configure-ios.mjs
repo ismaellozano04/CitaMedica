@@ -17,9 +17,9 @@ try {
 await copyFile(sourceManifest, targetManifest);
 let plist = await readFile(infoPlist, 'utf8');
 const calendarPrivacyEntries = [
-  ['NSCalendarsFullAccessUsageDescription', 'Galenia necesita consultar tu calendario para sincronizar las citas familiares.'],
-  ['NSCalendarsWriteOnlyAccessUsageDescription', 'Galenia necesita añadir y actualizar citas en el calendario que elijas.'],
-  ['NSCalendarsUsageDescription', 'Galenia necesita acceder al calendario para sincronizar las citas familiares.']
+  ['NSCalendarsFullAccessUsageDescription', 'Galenia2.0 necesita consultar tu calendario para sincronizar las citas familiares.'],
+  ['NSCalendarsWriteOnlyAccessUsageDescription', 'Galenia2.0 necesita añadir y actualizar citas en el calendario que elijas.'],
+  ['NSCalendarsUsageDescription', 'Galenia2.0 necesita acceder al calendario para sincronizar las citas familiares.']
 ];
 let plistChanged = false;
 for (const [key, description] of calendarPrivacyEntries) {

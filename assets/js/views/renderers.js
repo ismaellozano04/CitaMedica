@@ -64,7 +64,7 @@
 function renderFooter() {
   return `
     <div class="app-footer xs-text muted">
-      <span>Galenia · ${APP_VERSION} · ${ui.isOnline ? 'En línea' : 'Sin conexión'}</span>
+      <span>Galenia2.0 · ${APP_VERSION} · ${ui.isOnline ? 'En línea' : 'Sin conexión'}</span>
       <button type="button" class="policy-link xs-text" data-action="open-privacy-policy" aria-haspopup="dialog" aria-controls="privacyModal">
         Política de privacidad
       </button>
@@ -80,7 +80,7 @@ function renderPrivacyPolicy() {
         <button type="button" class="btn btn-secondary btn-sm" data-action="close-privacy" aria-label="Cerrar política de privacidad">Cerrar</button>
       </div>
 
-      <p class="sm-text muted">Información de privacidad de Galenia ${APP_VERSION}. Los campos marcados como pendientes deben completarse con datos reales antes de distribuir la aplicación.</p>
+      <p class="sm-text muted">Información de privacidad de Galenia2.0 ${APP_VERSION}. Los campos marcados como pendientes deben completarse con datos reales antes de distribuir la aplicación.</p>
 
       <section>
         <h3>Responsable y contacto</h3>
@@ -90,7 +90,7 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Finalidad y base jurídica</h3>
-        <p>Galenia ayuda a organizar información familiar de salud, citas, medicación, vacunas y recordatorios. La base jurídica aplicable y las condiciones para tratar datos de salud deben ser determinadas por el responsable según quién use la app y con qué finalidad: <strong>pendiente de definir.</strong></p>
+        <p>Galenia2.0 ayuda a organizar información familiar de salud, citas, medicación, vacunas y recordatorios. La base jurídica aplicable y las condiciones para tratar datos de salud deben ser determinadas por el responsable según quién use la app y con qué finalidad: <strong>pendiente de definir.</strong></p>
       </section>
 
       <section>
@@ -105,7 +105,7 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Servicios remotos y copias anteriores</h3>
-        <p>La sincronización familiar es opcional y requiere una cuenta autenticada, una invitación o creación explícita del espacio y una frase de cifrado. Galenia cifra la bóveda en el dispositivo antes de enviarla al proyecto Supabase configurado; la URL, el nombre de familia, correos de invitación, identificadores de cuenta y metadatos de acceso no están dentro de esa bóveda cifrada. Las invitaciones no se envían automáticamente por correo: el administrador comparte el código de invitación y la frase de cifrado por canales separados. El borrado remoto de una familia todavía no está disponible desde la app.</p>
+        <p>La sincronización familiar es opcional y requiere una cuenta autenticada, una invitación o creación explícita del espacio y una frase de cifrado. Galenia2.0 cifra la bóveda en el dispositivo antes de enviarla al proyecto Supabase configurado; la URL, el nombre de familia, correos de invitación, identificadores de cuenta y metadatos de acceso no están dentro de esa bóveda cifrada. Las invitaciones no se envían automáticamente por correo: el administrador comparte el código de invitación y la frase de cifrado por canales separados. El borrado remoto de una familia todavía no está disponible desde la app.</p>
       </section>
 
       <section>
@@ -115,7 +115,7 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Conservación y borrado</h3>
-        <p>En el dispositivo, los datos permanecen hasta que los elimines desde Galenia o borres los datos del navegador. Las copias exportadas quedan bajo tu control. Las bóvedas remotas permanecen en el proyecto Supabase hasta que el responsable las elimine desde sus herramientas; la app aún no ofrece el borrado remoto de una familia ni puede garantizar las políticas o copias de seguridad del proveedor.</p>
+        <p>En el dispositivo, los datos permanecen hasta que los elimines desde Galenia2.0 o borres los datos del navegador. Las copias exportadas quedan bajo tu control. Las bóvedas remotas permanecen en el proyecto Supabase hasta que el responsable las elimine desde sus herramientas; la app aún no ofrece el borrado remoto de una familia ni puede garantizar las políticas o copias de seguridad del proveedor.</p>
       </section>
 
       <section>
@@ -181,16 +181,16 @@ function renderGdprConsent() {
       <main id="appMain" tabindex="-1" class="stack-md view-animate" style="margin:auto 0;padding:16px 0;">
         <div style="text-align:center;" class="stack-sm">
           <div class="brand-squircle hero-logo">${ICONS.heartPulse}</div>
-          <h1 class="brand-name" style="font-size:1.55rem;">Bienvenido a Galenia</h1>
+          <h1 class="brand-name" style="font-size:1.55rem;">Bienvenido a Galenia2.0</h1>
           <p class="sm-text muted" style="margin:0;">Organiza la salud familiar con control sobre tus datos</p>
         </div>
 
         <div class="card stack-sm sm-text">
-          <div class="bold">Uso local de Galenia</div>
+          <div class="bold">Uso local de Galenia2.0</div>
           <div class="stack-xs muted" style="line-height:1.48;">
-            <div>• Por defecto, los datos de salud se guardan cifrados en este dispositivo. Si configuras una cuenta y una familia compartida, Galenia puede sincronizar una bóveda cifrada en Supabase con tu autorización.</div>
-            <div>• <strong>PIN de administrador opcional (6 dígitos):</strong> Protege acciones delicadas y puede bloquear la pantalla al abrir Galenia o tras inactividad. Incluye una clave de recuperación.</div>
-            <div>• Galenia es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
+            <div>• Por defecto, los datos de salud se guardan cifrados en este dispositivo. Si configuras una cuenta y una familia compartida, Galenia2.0 puede sincronizar una bóveda cifrada en Supabase con tu autorización.</div>
+            <div>• <strong>PIN de administrador opcional (6 dígitos):</strong> Protege acciones delicadas y puede bloquear la pantalla al abrir Galenia2.0 o tras inactividad. Incluye una clave de recuperación.</div>
+            <div>• Galenia2.0 es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
             <div>• La sincronización familiar es opcional: requiere cuenta, pertenencia a una familia y su frase de cifrado. Sin esa configuración, los datos permanecen en este dispositivo.</div>
           </div>
           <button type="button" class="btn btn-primary btn-block" style="margin-top:8px;" data-action="accept-gdpr">
@@ -226,7 +226,7 @@ function renderLogin() {
       <main id="appMain" tabindex="-1" class="stack-lg view-animate" style="margin:auto 0;padding:16px 0;">
         <div style="text-align:center;" class="stack-sm">
           <div class="brand-squircle hero-logo">${ICONS.heartPulse}</div>
-          <h1 class="brand-name" style="font-size:1.65rem;">Galenia</h1>
+          <h1 class="brand-name" style="font-size:1.65rem;">Galenia2.0</h1>
           <p class="muted" style="margin:0 auto;max-width:340px;">
             La salud de tu familia, ordenada y tranquila en un solo lugar.
           </p>
@@ -276,7 +276,7 @@ function renderAppLock() {
         <div class="card stack-md lock-card">
           <div class="brand-squircle hero-logo">${ICONS.lock}</div>
           <div class="stack-xs" style="text-align:center;">
-            <h1 id="appLockTitle">Galenia está bloqueada</h1>
+            <h1 id="appLockTitle">Galenia2.0 está bloqueada</h1>
             <p class="sm-text muted">Introduce tu PIN de administrador para volver a ver los datos familiares. Este bloqueo oculta la pantalla; no añade cifrado al almacén local.</p>
           </div>
 
@@ -293,7 +293,7 @@ function renderAppLock() {
                 <input id="appUnlockPinInput" class="input-box bold" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" aria-describedby="appLockHelp" required />
               </div>
               <div id="appUnlockError" class="conflict-banner" role="alert" hidden></div>
-              <p id="appLockHelp" class="xs-text muted" style="margin:0;">Se bloqueará al abrir Galenia y tras 5 minutos sin actividad.</p>
+              <p id="appLockHelp" class="xs-text muted" style="margin:0;">Se bloqueará al abrir Galenia2.0 y tras 5 minutos sin actividad.</p>
               <button type="submit" class="btn btn-primary btn-block">Desbloquear</button>
             </form>
           ` : ui.lockReady && !hasAdminPin ? `
@@ -330,7 +330,7 @@ function renderHeader() {
       <div class="brand-inline">
         <div class="brand-squircle">${ICONS.heartPulse}</div>
         <div class="brand-text-col">
-          <span class="brand-name">Galenia</span>
+          <span class="brand-name">Galenia2.0</span>
           <span class="sync-subtext">
             <span class="sync-dot ${ui.isOnline ? '' : 'offline'}"></span>
             ${state.simpleReadOnlyMode ? 'Modo sencillo' : esc(ui.isOnline ? ui.syncStatusText : 'Sin conexión')}
@@ -1119,6 +1119,7 @@ function renderCloudAccessPanel() {
    ? ui.cloudFamilies.find(family => family.id === state.activeFamilyId)
    : null;
  const cannotCreateFamily = !!state.activeFamilyId && !ui.cloudUnlocked;
+ const cloudEmailCooldown = ui.cloudEmailCooldownUntil > Date.now();
  return `
    <section class="card stack-md" aria-labelledby="familyCloudTitle">
      <div>
@@ -1135,7 +1136,28 @@ function renderCloudAccessPanel() {
        </div>
      ` : ''}
 
-     ${ui.cloudConfigured && !ui.cloudUser ? `
+     ${ui.cloudConfigured && ui.cloudPasswordRecovery ? `
+       <form id="cloudPasswordRecoveryForm" class="stack-sm">
+         <div class="xs-text muted">Elige una contraseña nueva para tu cuenta. Debe tener al menos 12 caracteres.</div>
+         <div class="field">
+           <label class="field-label" for="cloudRecoveryPasswordInput">Nueva contraseña</label>
+           <div class="row-wrap" style="flex-wrap:nowrap;align-items:center;">
+             <input id="cloudRecoveryPasswordInput" class="input-box" style="flex:1;min-width:0;" type="password" minlength="12" autocomplete="new-password" required />
+             <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-password" data-password-target="cloudRecoveryPasswordInput" aria-label="Mostrar contraseña" title="Mostrar contraseña" aria-controls="cloudRecoveryPasswordInput" aria-pressed="false">${ICONS.eye}</button>
+           </div>
+         </div>
+         <div class="field">
+           <label class="field-label" for="cloudRecoveryPasswordConfirmInput">Repite la nueva contraseña</label>
+           <div class="row-wrap" style="flex-wrap:nowrap;align-items:center;">
+             <input id="cloudRecoveryPasswordConfirmInput" class="input-box" style="flex:1;min-width:0;" type="password" minlength="12" autocomplete="new-password" required />
+             <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-password" data-password-target="cloudRecoveryPasswordConfirmInput" aria-label="Mostrar contraseña" title="Mostrar contraseña" aria-controls="cloudRecoveryPasswordConfirmInput" aria-pressed="false">${ICONS.eye}</button>
+           </div>
+         </div>
+         <button type="submit" class="btn btn-primary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Guardar contraseña nueva</button>
+       </form>
+     ` : ''}
+
+     ${ui.cloudConfigured && !ui.cloudUser && !ui.cloudPasswordRecovery ? `
        <form id="cloudAuthForm" class="stack-sm">
          <div class="field">
            <label class="field-label" for="cloudAccountEmailInput">Correo de tu cuenta</label>
@@ -1143,12 +1165,17 @@ function renderCloudAccessPanel() {
          </div>
          <div class="field">
            <label class="field-label" for="cloudAccountPasswordInput">Contraseña (mínimo 12 caracteres)</label>
-           <input id="cloudAccountPasswordInput" class="input-box" type="password" minlength="12" autocomplete="current-password" required />
+           <div class="row-wrap" style="flex-wrap:nowrap;align-items:center;">
+             <input id="cloudAccountPasswordInput" class="input-box" style="flex:1;min-width:0;" type="password" minlength="12" autocomplete="current-password" required />
+             <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-password" data-password-target="cloudAccountPasswordInput" aria-label="Mostrar contraseña" title="Mostrar contraseña" aria-controls="cloudAccountPasswordInput" aria-pressed="false">${ICONS.eye}</button>
+           </div>
          </div>
+         <button type="button" class="policy-link xs-text" style="align-self:flex-start;" data-action="cloud-reset-password" ${ui.cloudBusy || cloudEmailCooldown ? 'disabled' : ''}>¿Olvidaste la contraseña?</button>
          <div class="row-wrap">
            <button type="submit" class="btn btn-primary btn-sm" data-cloud-auth="signin" ${ui.cloudBusy ? 'disabled' : ''}>Iniciar sesión</button>
-           <button type="submit" class="btn btn-secondary btn-sm" data-cloud-auth="signup" ${ui.cloudBusy ? 'disabled' : ''}>Crear cuenta</button>
+           <button type="submit" class="btn btn-secondary btn-sm" data-cloud-auth="signup" ${ui.cloudBusy || cloudEmailCooldown ? 'disabled' : ''}>Crear cuenta</button>
          </div>
+         ${cloudEmailCooldown && ui.cloudError !== ui.cloudEmailCooldownMessage ? `<div class="xs-text muted" role="status">${esc(ui.cloudEmailCooldownMessage)}</div>` : ''}
          <div class="xs-text muted">Si Supabase pide confirmar el correo, abre el mensaje de confirmación y vuelve aquí para iniciar sesión. No es el código familiar.</div>
        </form>
      ` : ''}
@@ -1235,7 +1262,7 @@ function renderCloudAccessPanel() {
              <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
            </div>
            <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
-           <div class="xs-text muted">Galenia no envía el correo automáticamente todavía. Envía el código generado solo a esa persona y comparte la frase de cifrado por separado.</div>
+           <div class="xs-text muted">Galenia2.0 no envía el correo automáticamente todavía. Envía el código generado solo a esa persona y comparte la frase de cifrado por separado.</div>
            ${ui.cloudLastInviteToken ? `
              <div class="card stack-xs" style="background:var(--surface-elevated);">
                <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastInviteToken)}</code>
@@ -1331,7 +1358,7 @@ function renderAjustesView() {
                       <input id="memberEmail_${idx}" class="input-box sensitive" type="email" autocomplete="email" value="${esc(m.email || '')}" aria-label="Correo para invitar a ${esc(m.name)}" />
                       <button type="button" class="btn btn-secondary btn-sm" data-action="save-member-email" data-member-index="${idx}">Guardar correo</button>
                     </div>
-                    <div class="xs-text muted">Se guarda cifrado en este dispositivo. Galenia no consulta los miembros de Google o Apple.</div>
+                    <div class="xs-text muted">Se guarda cifrado en este dispositivo. Galenia2.0 no consulta los miembros de Google o Apple.</div>
                   </div>
 
                   <div class="member-color-row">
@@ -1407,18 +1434,18 @@ function renderAjustesView() {
         ${ui.accSecurityOpen ? `
           <div class="stack-md" style="padding-top:10px;border-top:1px solid var(--border);">
             <div class="xs-text muted" style="line-height:1.45;">
-              El <strong>PIN de administrador de 6 dígitos</strong> protege acciones delicadas. Si activas el bloqueo de la app, usa ese mismo PIN al abrir Galenia, volver desde segundo plano o tras 5 minutos sin actividad. El bloqueo oculta la pantalla, pero no añade cifrado al almacén local.
+              El <strong>PIN de administrador de 6 dígitos</strong> protege acciones delicadas. Si activas el bloqueo de la app, usa ese mismo PIN al abrir Galenia2.0, volver desde segundo plano o tras 5 minutos sin actividad. El bloqueo oculta la pantalla, pero no añade cifrado al almacén local.
             </div>
 
             <div class="stack-sm" style="padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface-elevated);">
               <div>
                 <div class="bold sm-text">${ICONS.calendar} Sincronización con calendario familiar</div>
                 <div class="xs-text muted" style="margin-top:4px;line-height:1.45;">
-                  Comparte quién tiene la cita, el centro, la fecha y hora y quién acompaña. Galenia lee el calendario elegido para detectar cambios; solo importa eventos con el formato indicado y no envía datos a un servidor de Galenia. Al editar o crear en Google, usa el título «Cita médica · nombre» y la nota «Acompaña: nombre». Las personas con acceso al calendario podrán ver la cita.
+                  Comparte quién tiene la cita, el centro, la fecha y hora y quién acompaña. Galenia2.0 lee el calendario elegido para detectar cambios; solo importa eventos con el formato indicado y no envía datos a un servidor de Galenia2.0. Al editar o crear en Google, usa el título «Cita médica · nombre» y la nota «Acompaña: nombre». Las personas con acceso al calendario podrán ver la cita.
                 </div>
               </div>
               ${state.calendarSyncEnabled ? `
-                <div class="xs-text"><strong>Activa:</strong> ${esc(state.calendarSyncCalendarLabel || state.calendarSyncCalendarName || 'Calendario seleccionado')} · Galenia actualiza al guardar y comprueba cambios externos cada 30 segundos mientras está abierta.</div>
+                <div class="xs-text"><strong>Activa:</strong> ${esc(state.calendarSyncCalendarLabel || state.calendarSyncCalendarName || 'Calendario seleccionado')} · Galenia2.0 actualiza al guardar y comprueba cambios externos cada 30 segundos mientras está abierta.</div>
                 <div class="row-wrap">
                   <button type="button" class="btn btn-secondary btn-sm" data-action="load-calendar-options">Cambiar calendario</button>
                   <button type="button" class="btn btn-secondary btn-sm" data-action="sync-existing-appointments">Sincronizar citas existentes</button>
@@ -1440,7 +1467,7 @@ function renderAjustesView() {
                     `).join('')}
                   </select>
                 </div>
-                <div class="xs-text muted">Asegúrate de que la cuenta de Google o iCloud y el calendario «Familia» estén sincronizados en este dispositivo. Galenia no crea ni comparte calendarios por su cuenta; en segundo plano, la actualización depende del sistema.</div>
+                <div class="xs-text muted">Asegúrate de que la cuenta de Google o iCloud y el calendario «Familia» estén sincronizados en este dispositivo. Galenia2.0 no crea ni comparte calendarios por su cuenta; en segundo plano, la actualización depende del sistema.</div>
                 <button type="button" class="btn btn-primary btn-sm" data-action="enable-calendar-sync">Activar sincronización automática</button>
               ` : ''}
             </div>
@@ -1544,7 +1571,7 @@ function renderAjustesView() {
             <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
               <div>
                 <div class="bold sm-text">Copias de seguridad cifradas</div>
-                <div class="xs-text muted">Elige una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guarda en Galenia; si la olvidas, no se puede recuperar. El PIN de administrador y su clave de recuperación no se incluyen.</div>
+                <div class="xs-text muted">Elige una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guarda en Galenia2.0; si la olvidas, no se puede recuperar. El PIN de administrador y su clave de recuperación no se incluyen.</div>
               </div>
               <div class="backup-phrase-fields">
                 <div class="field">
@@ -1670,13 +1697,13 @@ function renderAjustesView() {
         ` : ''}
       </div>
 
-      <!-- 5. Instalar Galenia en tu móvil (Android & Safari) -->
+      <!-- 5. Instalar Galenia2.0 en tu móvil (Android & Safari) -->
       <div class="card stack-sm">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accPwaOpen" aria-expanded="${ui.accPwaOpen}">
           <div class="row-wrap">
             <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.smartphone}</span>
             <div>
-              <div class="bold sm-text">Instalar Galenia en tu móvil</div>
+              <div class="bold sm-text">Instalar Galenia2.0 en tu móvil</div>
               <div class="xs-text muted">${ui.isStandalone ? 'Instalada en pantalla de inicio' : 'Acceso directo en Android y Safari'}</div>
             </div>
           </div>
@@ -1687,7 +1714,7 @@ function renderAjustesView() {
           <div class="stack-xs xs-text muted" style="padding-top:10px;border-top:1px solid var(--border);line-height:1.48;">
             ${ui.deferredInstallPrompt ? `
               <button type="button" class="btn btn-primary btn-sm btn-block" style="margin-bottom:6px;" data-action="install-pwa-now">
-                Instalar Galenia ahora
+                Instalar Galenia2.0 ahora
               </button>
             ` : ''}
             <div>• <strong>En Safari:</strong> Pulsa el botón <strong>Compartir</strong> (cuadrado con flecha hacia arriba) y elige <strong>Añadir a pantalla de inicio</strong>.</div>

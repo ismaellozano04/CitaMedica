@@ -4,7 +4,7 @@
       const { ui } = context;
       const {
         STORAGE_KEY, CIPHER_KEY, META_KEY, FAMILY_CODE_MIN, FAMILY_CODE_MAX,
-        CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES
+        CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS
       } = context.config;
       const {
         addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
@@ -19,6 +19,7 @@
         acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
+        sendCloudPasswordReset, completeCloudPasswordRecovery,
         enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, runBidirectionalCalendarSync, syncAppointmentToCalendar,
         showSyncToast, startWizard, toggleDrawer
       } = context.actions;
@@ -48,6 +49,20 @@
         return true;
       }
 
+      let cloudEmailCooldownTimer = null;
+
+      function startCloudEmailCooldown(duration, message) {
+        ui.cloudEmailCooldownUntil = Date.now() + duration;
+        ui.cloudEmailCooldownMessage = message;
+        if (cloudEmailCooldownTimer) clearTimeout(cloudEmailCooldownTimer);
+        cloudEmailCooldownTimer = setTimeout(() => {
+          ui.cloudEmailCooldownUntil = 0;
+          ui.cloudEmailCooldownMessage = '';
+          cloudEmailCooldownTimer = null;
+          renderPreservingFocus();
+        }, duration);
+      }
+
       async function runCloudAction(action) {
         ui.cloudBusy = true;
         ui.cloudError = '';
@@ -56,10 +71,33 @@
         try {
           await action();
         } catch (error) {
-          ui.cloudError = error.message || 'No se pudo completar la operación de Supabase.';
-          console.error('Galenia no pudo completar una operación de familia en Supabase.', error);
+          const errorMessage = error.message || 'No se pudo completar la operación de Supabase.';
+          const rateLimitDetails = `${error.code || ''} ${errorMessage}`.toLowerCase();
+          const emailRateLimited = rateLimitDetails.includes('over_email_send_rate_limit')
+            || (rateLimitDetails.includes('email') && rateLimitDetails.includes('rate limit'));
+          if (emailRateLimited) {
+            const cooldownMessage = 'Supabase ha limitado los correos del proyecto. No vuelvas a solicitar uno durante al menos una hora; configura SMTP propio para aumentar el límite.';
+            startCloudEmailCooldown(60 * 60 * 1000, cooldownMessage);
+            ui.cloudError = cooldownMessage;
+          } else {
+            ui.cloudError = errorMessage;
+          }
+          console.error('Galenia2.0 no pudo completar una operación de familia en Supabase.', error);
         } finally {
           ui.cloudBusy = false;
+          renderPreservingFocus();
+        }
+      }
+
+      async function runCloudEmailAction(action) {
+        if (Date.now() < ui.cloudEmailCooldownUntil) {
+          ui.cloudError = ui.cloudEmailCooldownMessage || 'Espera antes de solicitar otro correo.';
+          renderPreservingFocus();
+          return;
+        }
+        await runCloudAction(action);
+        if (!ui.cloudError) {
+          startCloudEmailCooldown(60 * 1000, 'Espera un minuto antes de solicitar otro correo.');
           renderPreservingFocus();
         }
       }
@@ -139,6 +177,23 @@ document.addEventListener('click', async (e) => {
   if (!target) return;
   const action = target.dataset.action;
 
+  if (action === 'cloud-toggle-password') {
+    const input = document.getElementById(target.dataset.passwordTarget);
+    if (!input) return;
+    const isVisible = input.type === 'password';
+    input.type = isVisible ? 'text' : 'password';
+    const label = isVisible ? 'Ocultar contraseña' : 'Mostrar contraseña';
+    target.innerHTML = isVisible ? ICONS.eyeOff : ICONS.eye;
+    target.setAttribute('aria-label', label);
+    target.title = label;
+    target.setAttribute('aria-pressed', String(isVisible));
+    return;
+  }
+  if (action === 'cloud-reset-password') {
+    const email = document.getElementById('cloudAccountEmailInput')?.value || '';
+    await runCloudEmailAction(() => sendCloudPasswordReset(email));
+    return;
+  }
   if (action === 'cloud-sign-out') {
     openDialog({
       title: 'Cerrar sesión de Supabase',
@@ -360,7 +415,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'accept-gdpr') {
     state.gdprAccepted = true;
     state.gdprAcceptedAt = new Date().toISOString();
-    addAudit('Uso local de Galenia aceptado');
+    addAudit('Uso local de Galenia2.0 aceptado');
     await saveState();
     render();
     return;
@@ -1119,7 +1174,7 @@ document.addEventListener('click', async (e) => {
     if (passphrase.length < BACKUP_PASS_MIN) {
       openDialog({
         title: 'Frase de copia demasiado corta',
-        body: `Usa una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guardará en Galenia y no se podrá recuperar si la olvidas.`
+        body: `Usa una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guardará en Galenia2.0 y no se podrá recuperar si la olvidas.`
       });
       return;
     }
@@ -1148,7 +1203,7 @@ document.addEventListener('click', async (e) => {
       try {
         payload = await encryptPayload(JSON.stringify(exportObj), passphrase);
       } catch (error) {
-        console.error('Galenia no pudo cifrar la copia de seguridad.', error);
+        console.error('Galenia2.0 no pudo cifrar la copia de seguridad.', error);
         openDialog({
           title: 'No se pudo cifrar la copia',
           body: 'No se creó ningún archivo. Comprueba que Web Crypto esté disponible e inténtalo de nuevo.'
@@ -1166,11 +1221,11 @@ document.addEventListener('click', async (e) => {
       try {
         deliveryMode = await saveBlob(
           blob,
-          `Galenia_${state.familyCode}_cifrada.galenia`,
-          'Copia cifrada de Galenia'
+          `Galenia2.0_${state.familyCode}_cifrada.galenia`,
+          'Copia cifrada de Galenia2.0'
         );
       } catch (error) {
-        console.error('Galenia no pudo guardar o compartir la copia cifrada.', error);
+        console.error('Galenia2.0 no pudo guardar o compartir la copia cifrada.', error);
         openDialog({
           title: 'No se pudo exportar la copia',
           body: `No se creó ningún archivo exportado. Comprueba el almacenamiento del dispositivo e inténtalo de nuevo. ${error.message}`
@@ -1233,7 +1288,7 @@ document.addEventListener('click', async (e) => {
           if (!localStorageCleared || !keyStoreCleared) {
             openDialog({
               title: 'Borrado local incompleto',
-              body: 'Galenia no pudo confirmar que se eliminaran todos los datos de este dispositivo. Comprueba el almacenamiento del navegador y vuelve a intentarlo.' + keyStoreError + cloudStatus
+              body: 'Galenia2.0 no pudo confirmar que se eliminaran todos los datos de este dispositivo. Comprueba el almacenamiento del navegador y vuelve a intentarlo.' + keyStoreError + cloudStatus
             });
             return;
           }
@@ -1434,7 +1489,7 @@ document.addEventListener('change', async (e) => {
           clearBackupPassphrases();
           openDialog({
             title: 'Formato de copia no compatible',
-            body: 'La versión de esta copia cifrada no es compatible con esta versión de Galenia.'
+            body: 'La versión de esta copia cifrada no es compatible con esta versión de Galenia2.0.'
           });
           return;
         }
@@ -1450,7 +1505,7 @@ document.addEventListener('change', async (e) => {
         try {
           backupState = JSON.parse(await decryptPayload(imported.payload, passphrase));
         } catch (error) {
-          console.warn('Galenia no pudo descifrar la copia seleccionada.', error);
+          console.warn('Galenia2.0 no pudo descifrar la copia seleccionada.', error);
           clearBackupPassphrases();
           openDialog({
             title: 'No se pudo descifrar la copia',
@@ -1462,7 +1517,7 @@ document.addEventListener('change', async (e) => {
         if (!isValidBackupState(backupState)) {
           openDialog({
             title: 'Datos de copia no válidos',
-            body: 'El contenido descifrado no tiene una estructura válida de Galenia.'
+            body: 'El contenido descifrado no tiene una estructura válida de Galenia2.0.'
           });
           return;
         }
@@ -1474,7 +1529,7 @@ document.addEventListener('change', async (e) => {
         clearBackupPassphrases();
         openDialog({
           title: 'Formato de copia no compatible',
-          body: 'El archivo usa un formato de copia que esta versión de Galenia no reconoce.'
+          body: 'El archivo usa un formato de copia que esta versión de Galenia2.0 no reconoce.'
         });
         return;
       }
@@ -1482,7 +1537,7 @@ document.addEventListener('change', async (e) => {
         clearBackupPassphrases();
         openDialog({
           title: 'Archivo no válido',
-          body: 'El archivo seleccionado no contiene una estructura válida de Galenia.'
+          body: 'El archivo seleccionado no contiene una estructura válida de Galenia2.0.'
         });
         return;
       }
@@ -1501,15 +1556,24 @@ document.addEventListener('change', async (e) => {
 });
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.id === 'cloudPasswordRecoveryForm') {
+    e.preventDefault();
+    const password = document.getElementById('cloudRecoveryPasswordInput')?.value || '';
+    const repeatedPassword = document.getElementById('cloudRecoveryPasswordConfirmInput')?.value || '';
+    await runCloudAction(() => completeCloudPasswordRecovery(password, repeatedPassword));
+    return;
+  }
+
   if (e.target.id === 'cloudAuthForm') {
     e.preventDefault();
     const email = document.getElementById('cloudAccountEmailInput')?.value || '';
     const passwordInput = document.getElementById('cloudAccountPasswordInput');
     const password = passwordInput?.value || '';
     const mode = e.submitter?.dataset.cloudAuth;
-    await runCloudAction(() => mode === 'signup'
+    const authAction = () => mode === 'signup'
       ? signUpCloudAccount(email, password)
-      : signInCloudAccount(email, password));
+      : signInCloudAccount(email, password);
+    await (mode === 'signup' ? runCloudEmailAction(authAction) : runCloudAction(authAction));
     const refreshedPasswordInput = document.getElementById('cloudAccountPasswordInput');
     if (refreshedPasswordInput) refreshedPasswordInput.value = '';
     return;
