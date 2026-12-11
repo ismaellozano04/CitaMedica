@@ -1,5 +1,6 @@
 node_modules/
 www/
+<<<<<<< HEAD
 android/
 ios/
 .capacitor/
@@ -12,3 +13,8 @@ ios/
 *.log
 .gradle/
 local.properties
+=======
+.gradle/
+local.properties
+.DS_Store
+>>>>>>> 56527b81fb46c11ef7666d0173edf3fef19f5179
