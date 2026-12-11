@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es" style="background:#F6F7F4;color:#111827;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#0D9488" />
+  <link rel="icon" type="image/svg+xml" href="assets/img/galenia.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Galenia" />
+  <title>Galenia · Salud Familiar</title>
+  <link rel="stylesheet" href="assets/css/app.css" />
+</head>
+<body>
+  <a class="skip-link" href="#appMain">Saltar al contenido principal</a>
+  <div id="app"></div>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Menú de opciones" data-action="close-drawer-bg">
+    <div id="drawerSheet" class="drawer-sheet"></div>
+  </div>
+
+  <div id="emergencyModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Ficha de emergencia" data-action="close-emergency-bg">
+    <div id="emergencyContent" class="modal-card"></div>
+  </div>
+
+  <div id="cipModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Tarjeta sanitaria del país o región" data-action="close-cip-bg">
+    <div id="cipContent" class="modal-card"></div>
+  </div>
+
+  <div id="privacyModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="privacyTitle" data-action="close-privacy-bg">
+    <div id="privacyContent" class="modal-card privacy-modal" tabindex="-1"></div>
+  </div>
+
+  <div id="dialogModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Confirmación" data-action="close-dialog-bg">
+    <div id="dialogContent" class="modal-card"></div>
+  </div>
+
+  <div id="pinPromptModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Autorización de administrador" data-action="close-pin-prompt-bg">
+    <div id="pinPromptContent" class="modal-card"></div>
+  </div>
+
+  <script src="assets/js/native-bridge.js"></script>
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/supabase-bridge.js"></script>
+  <script src="assets/js/services/storage.js"></script>
+  <script src="assets/js/services/crypto.js"></script>
+  <script src="assets/js/services/family-cloud.js"></script>
+  <script src="assets/js/utils.js"></script>
+  <script src="assets/js/services/platform.js"></script>
+  <script src="assets/js/views/renderers.js"></script>
+  <script src="assets/js/ui/events.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
