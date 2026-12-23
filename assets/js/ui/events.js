@@ -11,7 +11,7 @@
         addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
         closePrivacyPolicy,
         defaultState, downloadICS, flushPendingSave, formatShortDate, generateRecoveryCode,
-        areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt,
+        areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt, verifySecretHash,
         openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
         pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
@@ -19,7 +19,7 @@
         stageCloudSyncConsent, resetAppLockTimer,
         acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
-        signInCloudAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
+        signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
         sendCloudPasswordReset, completeCloudPasswordRecovery,
         enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, runBidirectionalCalendarSync, syncAppointmentToCalendar,
@@ -129,6 +129,7 @@
             state.onboarded = true;
             state.gdprAccepted = true;
             addAudit(legacyPlaintext ? 'Copia JSON antigua restaurada' : 'Copia cifrada restaurada');
+            ui.localVaultUnreadable = false;
             await saveState();
             clearBackupPassphrases();
             showSyncToast(legacyPlaintext ? 'Copia antigua restaurada · conviértela en cifrada' : 'Copia cifrada restaurada ✓');
@@ -189,6 +190,10 @@ document.addEventListener('click', async (e) => {
     target.setAttribute('aria-label', label);
     target.title = label;
     target.setAttribute('aria-pressed', String(isVisible));
+    return;
+  }
+  if (action === 'cloud-google-signin') {
+    await runCloudAction(signInWithGoogleAccount);
     return;
   }
   if (action === 'cloud-reset-password') {
@@ -267,8 +272,8 @@ document.addEventListener('click', async (e) => {
       if (errEl) { errEl.textContent = 'El nuevo PIN debe tener exactamente 6 cifras numéricas.'; errEl.style.display = 'flex'; }
       return;
     }
-    const hashed = await hashSecretWithSalt(code, state.adminRecoverySalt || '');
-    if (hashed === state.adminRecoveryHash) {
+    const recoveryCheck = await verifySecretHash(code, state.adminRecoverySalt || '', state.adminRecoveryHash);
+    if (recoveryCheck.ok) {
       const fn = context.pendingAdminActionFn;
       closePinPrompt();
       const pinSalt = randomSaltHex();
@@ -320,8 +325,8 @@ document.addEventListener('click', async (e) => {
       render();
       return;
     }
-    const hashed = await hashSecretWithSalt(code, state.adminRecoverySalt || '');
-    if (hashed !== state.adminRecoveryHash) {
+    const recoveryCheck = await verifySecretHash(code, state.adminRecoverySalt || '', state.adminRecoveryHash);
+    if (!recoveryCheck.ok) {
       ui.settingsRecoveryError = 'La clave de recuperación no coincide. Comprueba los caracteres.';
       render();
       return;
@@ -1419,6 +1424,7 @@ document.addEventListener('click', async (e) => {
           }
           ui.cloudPassphrase = '';
           ui.generatedRecoveryCode = '';
+          ui.localVaultUnreadable = false;
           context.setState(defaultState());
           context.hasUnsyncedLocalChanges = false;
           render();
@@ -1792,8 +1798,12 @@ document.addEventListener('submit', async (e) => {
       }
       return;
     }
-    const hashed = await hashSecretWithSalt(pin, state.adminPinSalt || '');
-    if (hashed === state.adminPinHash) {
+    const pinCheck = await verifySecretHash(pin, state.adminPinSalt || '', state.adminPinHash);
+    if (pinCheck.ok) {
+      if (pinCheck.legacy) {
+        state.adminPinHash = await hashSecretWithSalt(pin, state.adminPinSalt || '');
+        await saveState();
+      }
       ui.isLocked = false;
       ui.appLockError = '';
       ui.appLockAttempts = 0;
@@ -1832,8 +1842,12 @@ document.addEventListener('submit', async (e) => {
       if (errEl) { errEl.textContent = 'Introduce el PIN de administrador de 6 dígitos.'; errEl.style.display = 'flex'; }
       return;
     }
-    const hashed = await hashSecretWithSalt(pinVal, state.adminPinSalt || '');
-    if (hashed === state.adminPinHash) {
+    const pinCheck = await verifySecretHash(pinVal, state.adminPinSalt || '', state.adminPinHash);
+    if (pinCheck.ok) {
+      if (pinCheck.legacy) {
+        state.adminPinHash = await hashSecretWithSalt(pinVal, state.adminPinSalt || '');
+        await saveState();
+      }
       const fn = context.pendingAdminActionFn;
       closePinPrompt();
       if (typeof fn === 'function') await fn();

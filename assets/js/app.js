@@ -13,7 +13,7 @@
   const { saveBlob, shareText } = platform;
   const {
     generateRandomFamilyCode, generateRecoveryCode, resetDeviceKey, encryptWithDeviceKey,
-    decryptWithDeviceKey, sha256Hex, randomSaltHex, hashSecretWithSalt, encryptPayload, decryptPayload
+    decryptWithDeviceKey, sha256Hex, randomSaltHex, hashSecretWithSalt, verifySecretHash, encryptPayload, decryptPayload
   } = security;
   const {
     futureDateStr, esc, formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
@@ -344,6 +344,7 @@
         pinSetupError: '',
         showPinSetup: false,
         deviceEncrypted: false,
+        localVaultUnreadable: false,
         isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
         familyHashShort: '',
         syncStatusText: 'Local',
@@ -440,6 +441,23 @@
         ui.cloudUser = data.user;
         ui.cloudMessage = 'Sesión iniciada. Elige una familia o crea una nueva.';
         await refreshCloudFamilies();
+      }
+
+      async function signInWithGoogleAccount() {
+        if (!supabaseClient) throw new Error(supabaseBridge?.configurationError || 'Configura Supabase antes de iniciar sesión.');
+        if (window.GaleniaPlatform && window.GaleniaPlatform.isNative) {
+          throw new Error('El inicio con Google en la app instalada todavía no está disponible. Usa la versión web o tu correo.');
+        }
+        const { data, error } = await supabaseClient.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin + window.location.pathname,
+            queryParams: { prompt: 'select_account' }
+          }
+        });
+        if (error) throw error;
+        ui.cloudMessage = 'Redirigiendo a Google…';
+        if (data && data.url) window.location.assign(data.url);
       }
 
       async function sendCloudPasswordReset(email) {
@@ -800,7 +818,21 @@
         try {
           const cipherStr = safeGetStorage(CIPHER_KEY);
           if (cipherStr) {
-            const plain = await decryptWithDeviceKey(cipherStr);
+            let plain = null;
+            try {
+              plain = await decryptWithDeviceKey(cipherStr);
+            } catch (decryptError) {
+              plain = null;
+            }
+            if (!plain) {
+              ui.localVaultUnreadable = true;
+              ui.deviceEncrypted = false;
+              ui.syncStatusText = 'Local';
+              ui.lockReady = true;
+              ui.storageWarning = 'El almacén cifrado de este dispositivo no se puede leer. Galenia no guardará cambios encima para no perder datos. Restaura una copia cifrada o usa «Borrar todos los datos» para empezar de cero.';
+              renderPreservingFocus();
+              return;
+            }
             if (plain) {
               const parsed = JSON.parse(plain);
               if (parsed && Array.isArray(parsed.members)) {
@@ -924,8 +956,13 @@
       }
 
       async function refreshFamilyHash() {
-        const full = await sha256Hex('galenia-eu-v4:' + (state.familyCode || ''));
-        ui.familyHashShort = full.slice(0, 12);
+        let full = '';
+        try {
+          full = await sha256Hex('galenia-eu-v4:' + (state.familyCode || ''));
+        } catch (error) {
+          full = '';
+        }
+        ui.familyHashShort = full ? full.slice(0, 12) : '';
         return full;
       }
 
@@ -1200,6 +1237,15 @@
       }
 
       async function saveState() {
+        if (ui.localVaultUnreadable) {
+          const unreadableMessage = 'No se guardaron los cambios: el almacén cifrado existente no se puede leer y no se sobrescribe para evitar perder datos.';
+          ui.storageWarning = unreadableMessage;
+          updateSaveIndicator('No guardado: almacén ilegible');
+          openDialog({ title: 'No se guardaron los datos', body: unreadableMessage });
+          const unreadableError = new Error(unreadableMessage);
+          unreadableError.code = LOCAL_SAVE_BLOCKED_CODE;
+          throw unreadableError;
+        }
         if (!CLOUD_SYNC_AVAILABLE) state.cloudSyncEnabled = false;
         if (state.cloudSyncEnabled && !hasCloudSyncConsentFor(state.cloudEndpoint)) {
           state.cloudSyncEnabled = false;
@@ -2302,11 +2348,11 @@
         actions: {
           addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
-          areColorsSimilar, normalizeHexColor, hashSecretWithSalt, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
+          areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
           pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
           acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
-          signInCloudAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
+          signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
           leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
           renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,

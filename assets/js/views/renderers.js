@@ -1169,6 +1169,7 @@ function renderCloudAccessPanel() {
      ` : ''}
 
      ${ui.cloudConfigured && !ui.cloudUser && !ui.cloudPasswordRecovery ? `
+       <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-google-signin" ${ui.cloudBusy ? 'disabled' : ''}>Continuar con Google</button>
        <form id="cloudAuthForm" class="stack-sm">
          <div class="field">
            <label class="field-label" for="cloudAccountEmailInput">Correo de tu cuenta</label>

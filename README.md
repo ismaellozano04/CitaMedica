@@ -79,3 +79,18 @@ Cada usuario solo puede listar familias donde tenga membresía. Al abrir una fam
 El código local de Galenia no inicia sesión ni separa familias. La privacidad depende de cuentas individuales, membresías, RLS y de no perder la frase de cifrado. Antes de distribuir, completa el contacto de privacidad y valida el tratamiento y la base jurídica con asesoría apropiada.
 
 El pie de página abre la información de privacidad. Antes de distribuir la app, el responsable debe proporcionar un contacto real y confirmar la base jurídica aplicable. La sincronización familiar con Supabase requiere configuración explícita; las copias remotas anteriores dependen del servidor que se configuró entonces. Un aviso sobre pérdida de datos ayuda a explicar límites técnicos, pero no garantiza una exención de obligaciones legales: valida el texto y el tratamiento con asesoría jurídica.
+## Inicio de sesión con Google (web)
+
+El formulario de cuenta incluye «Continuar con Google», que usa el proveedor de Supabase Auth. Para que funcione hay que configurar dos sitios:
+
+1. **Google Cloud Console** → APIs y servicios → Credenciales: crea un ID de cliente OAuth de tipo «Aplicación web». En «URI de redirección autorizados» añade `https://ajywkhgdqpetyanmidih.supabase.co/auth/v1/callback`. Si la pantalla de consentimiento está en modo de prueba, añade como usuarios de prueba las cuentas que vayan a entrar.
+2. **Supabase** → Authentication → Sign In / Providers → Google: activa el proveedor y pega el ID de cliente y el secreto. En Authentication → URL Configuration, añade a «Redirect URLs» la URL donde se publica la web (por ejemplo, `https://tu-dominio.example/`). Sin esa URL, Google devolverá al usuario a una página no permitida.
+
+Notas:
+- El inicio con Google solo está disponible en la versión web. En la app instalada (Android/iOS) muestra un aviso: requiere un navegador integrado y un enlace profundo de la app, que aún no están implementados.
+- Si una cuenta ya existe con el mismo correo y contraseña, Supabase la vincula por correo según la configuración de «Account linking» del proyecto.
+- Iniciar sesión con Google no cambia la frase de cifrado de las familias: sigue siendo necesaria para abrir cada bóveda.
+
+## Pruebas
+
+`npm test` comprueba la sintaxis de todos los ficheros JavaScript y las funciones de cifrado (PIN, recuperación, bóvedas y sobres antiguos). No prueba la interfaz ni la conexión con Supabase.

@@ -10,6 +10,7 @@
     "cap:sync": "npm run build && cap sync && node scripts/configure-ios.mjs",
     "cap:open:android": "npm run cap:sync:android && cap open android",
     "cap:open:ios": "npm run cap:sync && cap open ios",
+    "test": "node tests/run-tests.js",
     "assets:generate": "capacitor-assets generate --iconBackgroundColor \"rgb(13,148,136)\" --iconBackgroundColorDark \"rgb(13,148,136)\" --splashBackgroundColor \"rgb(13,148,136)\" --splashBackgroundColorDark \"rgb(13,148,136)\""
   },
   "dependencies": {
