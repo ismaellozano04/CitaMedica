@@ -31,7 +31,8 @@
     function packState(state) {
       return {
         schemaVersion: 1,
-        members: state.members,
+        // La tarjeta sanitaria nunca sale del dispositivo.
+        members: (state.members || []).map(({ healthCard, ...member }) => member),
         customSpecialties: state.customSpecialties,
         appointments: state.appointments,
         meds: state.meds,

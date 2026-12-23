@@ -446,7 +446,7 @@ function renderCitasView() {
         <div>
           <h1 style="margin:0;font-size:1.3rem;">Empieza creando tu familia</h1>
           <p class="sm-text muted" style="margin:6px auto 0;max-width:340px;">
-            Añade al primer miembro de tu familia con su grupo sanguíneo, tarjeta sanitaria y alergias para apuntar citas y medicación.
+            Añade al primer miembro de tu familia con su grupo sanguíneo y alergias para apuntar citas y medicación.
           </p>
         </div>
         <button type="button" class="btn btn-primary btn-block" data-action="switch-tab" data-tab="ajustes">
@@ -561,11 +561,7 @@ function renderCitasView() {
           ${ui.expandedMedicalId === selectedMember.id ? `
             <div class="sm-text sensitive stack-xs" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
               <div class="row-between">
-                <span><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
-                <div class="row-wrap">
-                  <button type="button" class="btn btn-secondary btn-xs" data-action="open-cip-person" data-person="${selectedMember.id}">Mostrar grande</button>
-                  ${selectedMember.healthCard ? `<button type="button" class="btn btn-secondary btn-xs" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}">Copiar</button>` : ''}
-                </div>
+                <span class="muted">Tarjeta sanitaria: consúltala en la tarjeta física</span>
               </div>
               <div><span class="muted">Grupo sanguíneo:</span> <strong>${esc(selectedMember.blood || '—')}</strong></div>
               <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(selectedMember.allergies || 'Ninguna')}</strong></div>
@@ -634,7 +630,6 @@ function renderApptDetail() {
               <div class="row-wrap" style="margin-top:4px;">
                 <span class="person-avatar xs" style="--person-color:${p.color}">${esc(p.name[0])}</span>
                 <span class="bold sm-text">${esc(p.name)}</span>
-                ${p.healthCard ? `<button type="button" class="companion-chip" data-action="open-cip-person" data-person="${p.id}">Tarjeta: ${esc(p.healthCard)}</button>` : ''}
               </div>
             </div>
           </div>
@@ -1407,10 +1402,6 @@ function renderAjustesView() {
                         ${BLOOD_GROUPS.map(bg => `<option value="${bg}" ${m.blood === bg ? 'selected' : ''}>${bg}</option>`).join('')}
                       </select>
                     </div>
-                    <div class="field">
-                      <label class="field-label xs-text" for="memberCard_${idx}">Tarjeta sanitaria del país/región</label>
-                      <input id="memberCard_${idx}" class="input-box sensitive" data-member-card="${idx}" value="${esc(m.healthCard || '')}" placeholder="País/región y número" />
-                    </div>
                   </div>
 
                   <div class="datetime-row">
@@ -1437,7 +1428,6 @@ function renderAjustesView() {
               </div>
               <input id="newMemberEmailInput" class="input-box sensitive" type="email" autocomplete="email" placeholder="Correo para invitaciones (opcional)" value="${esc(ui.newMemberEmail)}" aria-label="Correo electrónico del nuevo familiar" />
               <div class="datetime-row">
-                <input id="newMemberCardInput" class="input-box" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
                 <input id="newMemberAllergiesInput" class="input-box" type="text" placeholder="Alergias (ej. Ninguna)" value="${esc(ui.newMemberAllergies)}" aria-label="Alergias" />
               </div>
               <div class="member-add-actions">
