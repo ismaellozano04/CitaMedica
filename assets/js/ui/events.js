@@ -1065,8 +1065,10 @@ document.addEventListener('click', async (e) => {
       });
       return;
     }
+    const cardInp = document.getElementById('newMemberCardInput');
     const allgInp = document.getElementById('newMemberAllergiesInput');
     const emailInp = document.getElementById('newMemberEmailInput');
+    const cardVal = (cardInp ? cardInp.value : ui.newMemberHealthCard).trim();
     const allgVal = (allgInp ? allgInp.value : ui.newMemberAllergies).trim() || 'Ninguna conocida';
     const emailVal = (emailInp ? emailInp.value : ui.newMemberEmail).trim();
     if (emailVal && !isValidEmailAddress(emailVal)) {
@@ -1091,11 +1093,13 @@ document.addEventListener('click', async (e) => {
         email: emailVal,
         color,
         blood: ui.newMemberBlood || 'Desconocido',
+        healthCard: cardVal,
         allergies: allgVal,
         conditions: 'Sin notas'
       });
       ui.newMemberName = '';
       ui.newMemberEmail = '';
+      ui.newMemberHealthCard = '';
       ui.newMemberAllergies = '';
       ui.newMemberColorChosen = false;
       ui.expandedMemberId = memberId;
@@ -1502,7 +1506,14 @@ document.addEventListener('input', (e) => {
   if (el.id === 'specSearchInput') { ui.specSearchInput = el.value; renderPreservingFocus(); return; }
   if (el.id === 'newMemberNameInput') { ui.newMemberName = el.value; return; }
   if (el.id === 'newMemberEmailInput') { ui.newMemberEmail = el.value; return; }
+  if (el.id === 'newMemberCardInput') { ui.newMemberHealthCard = el.value; return; }
   if (el.id === 'newMemberAllergiesInput') { ui.newMemberAllergies = el.value; return; }
+
+  if (el.dataset.memberCard !== undefined) {
+    state.members[Number(el.dataset.memberCard)].healthCard = el.value;
+    scheduleDebouncedSave();
+    return;
+  }
 
   if (el.dataset.postnotesId) {
     const a = state.appointments.find(x => x.id === el.dataset.postnotesId);
