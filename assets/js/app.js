@@ -331,6 +331,7 @@
         backupPassphrase: '',
         backupConfirmPassphrase: '',
         cloudPassphrase: '',
+        cloudShowPassphrase: false,
         cloudConfigured: !!supabaseBridge?.configured,
         cloudConfigError: supabaseBridge?.configurationError || '',
         cloudUser: null,
@@ -766,6 +767,7 @@
         familyDirty = false;
         ui.cloudUnlocked = false;
         ui.cloudPassphrase = '';
+        ui.cloudShowPassphrase = false;
         ui.cloudActiveRole = '';
       }
 

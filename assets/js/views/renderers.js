@@ -1217,6 +1217,12 @@ function renderCloudAccessPanel() {
            Familia abierta: <strong>${esc(state.activeFamilyName || activeFamily?.name || 'Familia')}</strong>
            · ${ui.cloudActiveRole === 'owner' ? 'administrador' : 'miembro'}
          </div>
+         ${ui.cloudPassphrase ? `
+           <div class="stack-xs">
+             <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-passphrase-view" style="align-self:flex-start;">${ui.cloudShowPassphrase ? 'Ocultar frase de cifrado' : 'Mostrar frase de cifrado'}</button>
+             ${ui.cloudShowPassphrase ? `<code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudPassphrase)}</code>` : ''}
+           </div>
+         ` : ''}
          <div class="row-wrap">
            <button type="button" class="btn btn-primary btn-sm" data-action="cloud-sync-now" ${ui.cloudBusy ? 'disabled' : ''}>Sincronizar ahora</button>
            <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-refresh-families" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar familias</button>
@@ -1249,8 +1255,9 @@ function renderCloudAccessPanel() {
          <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
        `}
 
-       <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-         <div class="bold xs-text">Crear otra familia</div>
+       <details class="cloud-collapse" style="padding-top:10px;border-top:1px solid var(--border);" ${state.activeFamilyId ? '' : 'open'}>
+       <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
+       <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;">
          ${cannotCreateFamily ? '<div class="xs-text muted">Abre la familia guardada en este dispositivo o cierra la sesión antes de crear otra.</div>' : ''}
          <div class="field">
            <label class="field-label" for="cloudFamilyNameInput">Nombre del espacio familiar</label>
@@ -1272,6 +1279,7 @@ function renderCloudAccessPanel() {
          </label>
          <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy || cannotCreateFamily ? 'disabled' : ''}>${state.activeFamilyId ? 'Crear familia vacía' : 'Crear familia y sincronizar estos datos'}</button>
        </form>
+       </details>
 
        <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
          <div class="bold xs-text">Aceptar invitación</div>
