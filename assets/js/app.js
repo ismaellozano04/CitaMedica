@@ -1,6 +1,13 @@
 (function () {
   const { config, storage, crypto: security, utils, platform } = window.GaleniaModules;
   const supabaseBridge = window.GaleniaModules.supabase;
+
+  // La tarjeta sanitaria nunca se guarda ni se sincroniza: se descarta en cualquier escritura.
+  const stripHealthCard = (member) => {
+    if (!member || typeof member !== 'object') return member;
+    const { healthCard, ...rest } = member;
+    return rest;
+  };
   const familyCloud = window.GaleniaModules.familyCloud.createFamilyCloud(supabaseBridge?.client, security);
   const {
     APP_VERSION, STORAGE_KEY, CIPHER_KEY, META_KEY,
@@ -37,6 +44,8 @@
       let familySyncInProgress = false;
       let familySyncAgain = false;
       let applyingFamilySnapshot = false;
+      // Cambios locales de la familia pendientes de subir (no se borran al guardar en el dispositivo).
+      let familyDirty = false;
 
       const FOCUSABLE_SELECTOR = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -322,6 +331,7 @@
         backupPassphrase: '',
         backupConfirmPassphrase: '',
         cloudPassphrase: '',
+        cloudShowPassphrase: false,
         cloudConfigured: !!supabaseBridge?.configured,
         cloudConfigError: supabaseBridge?.configurationError || '',
         cloudUser: null,
@@ -663,7 +673,7 @@
           familySyncAgain = true;
           return false;
         }
-        const hasLocalChanges = forcePush || !!familySyncTimer || hasUnsyncedLocalChanges || !!saveDebounceTimer;
+        const hasLocalChanges = forcePush || familyDirty || !!familySyncTimer || hasUnsyncedLocalChanges || !!saveDebounceTimer;
         if (familySyncTimer) {
           clearTimeout(familySyncTimer);
           familySyncTimer = null;
@@ -681,12 +691,14 @@
             }
             return true;
           }
+          familyDirty = false;
           const nextRevision = await familyCloud.saveFamilyState(state);
           ui.cloudError = '';
           ui.cloudMessage = 'Cambios familiares sincronizados.';
           ui.syncStatusText = `Sincronizado · revisión ${nextRevision}`;
           return true;
         } catch (error) {
+          familyDirty = true;
           if (error.code === '40001') {
             const remote = await familyCloud.pullFamilyState();
             if (remote) {
@@ -712,6 +724,7 @@
 
       async function applyFamilySnapshot(remote, message) {
         await familyCloud.setRevision(remote.revision);
+        familyDirty = false;
         state = Object.assign(defaultState(), state, remote.familyData, {
           activeFamilyId: state.activeFamilyId,
           activeFamilyName: state.activeFamilyName,
@@ -732,6 +745,7 @@
 
       function scheduleFamilyCloudSync() {
         if (!ui.cloudUnlocked || applyingFamilySnapshot || !familyCloud.getActiveFamily().familyId) return;
+        familyDirty = true;
         if (familySyncTimer) clearTimeout(familySyncTimer);
         familySyncTimer = setTimeout(() => {
           familySyncTimer = null;
@@ -750,8 +764,10 @@
           familySyncTimer = null;
         }
         familyCloud.clearActiveFamily();
+        familyDirty = false;
         ui.cloudUnlocked = false;
         ui.cloudPassphrase = '';
+        ui.cloudShowPassphrase = false;
         ui.cloudActiveRole = '';
       }
 
@@ -759,6 +775,11 @@
         if (!ui.cloudUnlocked || !ui.isOnline || !familyCloud.getActiveFamily().familyId
           || familySyncInProgress || familySyncTimer || ui.conflictRemoteState) return;
         try {
+          if (familyDirty) {
+            // Subir primero los cambios pendientes (también reintenta tras volver la conexión).
+            await syncActiveFamilyNow();
+            return;
+          }
           const remote = await familyCloud.pullFamilyState();
           if (!remote) return;
           if (hasUnsyncedLocalChanges || saveDebounceTimer) {
@@ -837,6 +858,7 @@
               const parsed = JSON.parse(plain);
               if (parsed && Array.isArray(parsed.members)) {
                 state = Object.assign(defaultState(), parsed);
+                state.members = (state.members || []).map(stripHealthCard);
                 state.appLockEnabled = !!loadMeta().appLockEnabled;
                 if (!CLOUD_SYNC_AVAILABLE || !storedCloudSyncConsentMatches(state.cloudEndpoint)) state.cloudSyncEnabled = false;
                 state.gdprAccepted = true;
@@ -1268,6 +1290,7 @@
           loggedIn: !!state.loggedIn
         });
 
+        state.members = (state.members || []).map(stripHealthCard);
         let cipher;
         try {
           cipher = await encryptWithDeviceKey(JSON.stringify(state));
@@ -1420,65 +1443,20 @@
 
       function renderCipModalContent() {
         const content = document.getElementById('cipContent');
-        if (!state.members.length) {
-          content.innerHTML = `
-            <div class="stack-md">
-              <div class="row-between">
-                <h2 style="margin:0;font-size:1.15rem;">Tarjeta sanitaria del país o región</h2>
-                <button type="button" class="btn btn-secondary btn-sm" data-action="close-cip">Cerrar</button>
-              </div>
-              <p class="sm-text muted" style="margin:0;">Añade primero a un familiar en Ajustes para guardar el país o región y el número de su tarjeta sanitaria.</p>
-              <button type="button" class="btn btn-primary btn-block" data-action="go-add-member-from-modal">Añadir familiar</button>
-            </div>
-          `;
-          return;
-        }
-        const m = getMember(ui.cipMemberId);
         content.innerHTML = `
           <div class="stack-md">
             <div class="row-between">
               <div class="row-wrap">
                 <span class="spec-badge" style="width:38px;height:38px;">${ICONS.cardId}</span>
                 <div>
-                  <h2 style="margin:0;font-size:1.15rem;">Tarjeta sanitaria local</h2>
-                  <div class="xs-text muted">Dato guardado para consulta rápida</div>
+                  <h2 style="margin:0;font-size:1.15rem;">Tarjeta sanitaria</h2>
+                  <div class="xs-text muted">Galenia no guarda este dato</div>
                 </div>
               </div>
               <button type="button" class="btn btn-secondary btn-sm" data-action="close-cip">Cerrar</button>
             </div>
-
-            <div class="family-grid">
-              ${state.members.map(mem => `
-                <button type="button" class="fpill ${mem.id === m.id ? 'on' : ''}" data-action="select-cip-member" data-person="${mem.id}">
-                  <span class="fpill-left">
-                    <span class="person-avatar sm" style="--person-color:${mem.color}">${esc(mem.name[0])}</span>
-                    <span class="fpill-name">${esc(mem.name)}</span>
-                  </span>
-                </button>
-              `).join('')}
-            </div>
-
-            <div class="card stack-sm" style="text-align:center;">
-              <div class="xs-text muted bold">País/región y número de tarjeta de ${esc(m.name)}</div>
-              <div class="cip-big-code">${esc(m.healthCard || 'Sin número registrado')}</div>
-              <div class="row-between xs-text muted" style="padding-top:4px;">
-                <span>Grupo: <strong>${esc(m.blood || '—')}</strong></span>
-                <span>Alergias: <strong>${esc(m.allergies || 'Ninguna')}</strong></span>
-              </div>
-              ${m.healthCard ? `
-                <button type="button" class="btn btn-primary btn-block" data-action="copy-text" data-text="${esc(m.healthCard)}">
-                  Copiar número de tarjeta
-                </button>
-              ` : `
-                <button type="button" class="btn btn-secondary btn-block" data-action="go-add-member-from-modal">
-                  Registrar tarjeta en Ajustes
-                </button>
-              `}
-            </div>
-            <p class="xs-text muted travel-health-note">
-              Este dato no sustituye a la tarjeta oficial ni a la TSE/EHIC. La TSE cubre determinadas prestaciones públicas necesarias durante estancias temporales en países participantes; no es una cobertura mundial y no cubre, entre otras cosas, la sanidad privada ni la repatriación. Consulta los requisitos del destino y lleva la documentación oficial.
-              <a href="https://www.seg-social.es/wps/portal/wss/internet/Trabajadores/PrestacionesPensionesTrabajadores/10938/11566/1761" target="_blank" rel="noopener noreferrer">Información oficial sobre la TSE</a>.
-            </p>
+            <p class="sm-text" style="margin:0;">Por privacidad, Galenia no guarda el número ni el país o región de la tarjeta sanitaria de ningún familiar. Consulta la tarjeta física o la app de tu servicio de salud.</p>
+            ${note}
           </div>
         `;
       }
@@ -1519,10 +1497,6 @@
                   </div>
                   <div class="sm-text stack-xs" style="margin-top:8px;">
                     <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(m.allergies || 'Ninguna conocida')}</strong></div>
-                    <div class="row-between">
-                      <span><span class="muted">Tarjeta local:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
-                      ${m.healthCard ? `<button type="button" class="btn btn-secondary btn-xs no-print" data-action="copy-text" data-text="${esc(m.healthCard)}">Copiar</button>` : ''}
-                    </div>
                     <div><span class="muted">Notas médicas:</span> ${esc(m.conditions || 'Sin notas')}</div>
                   </div>
                 </div>
@@ -1687,6 +1661,7 @@
         delete exportState.adminRecoverySalt;
         delete exportState.cloudAnonKey;
         delete exportState.cloudEndpoint;
+        exportState.members = (exportState.members || []).map(stripHealthCard);
 
         const exportDocument = {
           format: 'galenia-personal-data-export',
