@@ -446,7 +446,7 @@ function renderCitasView() {
         <div>
           <h1 style="margin:0;font-size:1.3rem;">Empieza creando tu familia</h1>
           <p class="sm-text muted" style="margin:6px auto 0;max-width:340px;">
-            Añade al primer miembro de tu familia con su grupo sanguíneo y alergias para apuntar citas y medicación.
+            Añade al primer miembro de tu familia con su grupo sanguíneo, tarjeta sanitaria y alergias para apuntar citas y medicación.
           </p>
         </div>
         <button type="button" class="btn btn-primary btn-block" data-action="switch-tab" data-tab="ajustes">
@@ -561,7 +561,11 @@ function renderCitasView() {
           ${ui.expandedMedicalId === selectedMember.id ? `
             <div class="sm-text sensitive stack-xs" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
               <div class="row-between">
-                <span class="muted">Tarjeta sanitaria: consúltala en la tarjeta física</span>
+                <span><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
+                <div class="row-wrap">
+                  <button type="button" class="btn btn-secondary btn-xs" data-action="open-cip-person" data-person="${selectedMember.id}">Mostrar grande</button>
+                  ${selectedMember.healthCard ? `<button type="button" class="btn btn-secondary btn-xs" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}">Copiar</button>` : ''}
+                </div>
               </div>
               <div><span class="muted">Grupo sanguíneo:</span> <strong>${esc(selectedMember.blood || '—')}</strong></div>
               <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(selectedMember.allergies || 'Ninguna')}</strong></div>
@@ -630,6 +634,7 @@ function renderApptDetail() {
               <div class="row-wrap" style="margin-top:4px;">
                 <span class="person-avatar xs" style="--person-color:${p.color}">${esc(p.name[0])}</span>
                 <span class="bold sm-text">${esc(p.name)}</span>
+                ${p.healthCard ? `<button type="button" class="companion-chip" data-action="open-cip-person" data-person="${p.id}">Tarjeta: ${esc(p.healthCard)}</button>` : ''}
               </div>
             </div>
           </div>
@@ -1221,6 +1226,7 @@ function renderCloudAccessPanel() {
            <div class="stack-xs">
              <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-passphrase-view" style="align-self:flex-start;">${ui.cloudShowPassphrase ? 'Ocultar frase de cifrado' : 'Mostrar frase de cifrado'}</button>
              ${ui.cloudShowPassphrase ? `<code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudPassphrase)}</code>` : ''}
+             <div class="xs-text muted">Galenia no guarda la frase de cifrado ni puede recuperarla: sin ella no se abren los datos de la familia.</div>
            </div>
          ` : ''}
          <div class="row-wrap">
@@ -1232,7 +1238,8 @@ function renderCloudAccessPanel() {
          </div>
        ` : ''}
 
-       ${ui.cloudFamilies.length ? `
+       ${state.activeFamilyId && ui.cloudUnlocked ? `<div class="xs-text muted">Sincronizar ahora sube tus cambios cifrados y trae los de otros dispositivos. Actualizar familias vuelve a leer tus familias. Salir de la familia retira tu acceso.</div>` : ''}
+      ${ui.cloudFamilies.length ? `
          <form id="cloudUnlockForm" class="stack-sm">
            <div class="field">
              <label class="field-label" for="cloudFamilySelect">Familia a abrir</label>
@@ -1249,6 +1256,7 @@ function renderCloudAccessPanel() {
              <input id="cloudUnlockPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="current-password" required />
            </div>
            <button type="submit" class="btn btn-primary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Abrir / cambiar de familia</button>
+          <div class="xs-text muted">Descarga los datos de la familia elegida en este dispositivo. Necesitas su frase de cifrado.</div>
            <div class="xs-text muted">La frase no se envía a Supabase ni se guarda. Cada familia tiene su propia frase; compártela con sus miembros por otro canal seguro.</div>
          </form>
        ` : `
@@ -1257,6 +1265,7 @@ function renderCloudAccessPanel() {
 
        <details class="cloud-collapse" style="padding-top:10px;border-top:1px solid var(--border);" ${state.activeFamilyId ? '' : 'open'}>
        <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
+       <div class="xs-text muted">Crea un espacio nuevo y vacío, cifrado con su propia frase. No copia los datos de la familia abierta.</div>
        <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;">
          ${cannotCreateFamily ? '<div class="xs-text muted">Abre la familia guardada en este dispositivo o cierra la sesión antes de crear otra.</div>' : ''}
          <div class="field">
@@ -1410,6 +1419,10 @@ function renderAjustesView() {
                         ${BLOOD_GROUPS.map(bg => `<option value="${bg}" ${m.blood === bg ? 'selected' : ''}>${bg}</option>`).join('')}
                       </select>
                     </div>
+                    <div class="field">
+                      <label class="field-label xs-text" for="memberCard_${idx}">Tarjeta sanitaria del país/región</label>
+                      <input id="memberCard_${idx}" class="input-box sensitive" data-member-card="${idx}" value="${esc(m.healthCard || '')}" placeholder="País/región y número" />
+                    </div>
                   </div>
 
                   <div class="datetime-row">
@@ -1436,6 +1449,7 @@ function renderAjustesView() {
               </div>
               <input id="newMemberEmailInput" class="input-box sensitive" type="email" autocomplete="email" placeholder="Correo para invitaciones (opcional)" value="${esc(ui.newMemberEmail)}" aria-label="Correo electrónico del nuevo familiar" />
               <div class="datetime-row">
+                <input id="newMemberCardInput" class="input-box" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
                 <input id="newMemberAllergiesInput" class="input-box" type="text" placeholder="Alergias (ej. Ninguna)" value="${esc(ui.newMemberAllergies)}" aria-label="Alergias" />
               </div>
               <div class="member-add-actions">
