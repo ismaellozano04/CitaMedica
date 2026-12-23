@@ -11,7 +11,7 @@
         addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
         closePrivacyPolicy,
         defaultState, downloadICS, flushPendingSave, formatShortDate, generateRecoveryCode,
-        areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt,
+        areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt, verifySecretHash,
         openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
         pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
@@ -268,8 +268,8 @@ document.addEventListener('click', async (e) => {
       if (errEl) { errEl.textContent = 'El nuevo PIN debe tener exactamente 6 cifras numéricas.'; errEl.style.display = 'flex'; }
       return;
     }
-    const hashed = await hashSecretWithSalt(code, state.adminRecoverySalt || '');
-    if (hashed === state.adminRecoveryHash) {
+    const recoveryCheck = await verifySecretHash(code, state.adminRecoverySalt || '', state.adminRecoveryHash);
+    if (recoveryCheck.ok) {
       const fn = context.pendingAdminActionFn;
       closePinPrompt();
       const pinSalt = randomSaltHex();
@@ -321,8 +321,8 @@ document.addEventListener('click', async (e) => {
       render();
       return;
     }
-    const hashed = await hashSecretWithSalt(code, state.adminRecoverySalt || '');
-    if (hashed !== state.adminRecoveryHash) {
+    const recoveryCheck = await verifySecretHash(code, state.adminRecoverySalt || '', state.adminRecoveryHash);
+    if (!recoveryCheck.ok) {
       ui.settingsRecoveryError = 'La clave de recuperación no coincide. Comprueba los caracteres.';
       render();
       return;
@@ -1794,8 +1794,12 @@ document.addEventListener('submit', async (e) => {
       }
       return;
     }
-    const hashed = await hashSecretWithSalt(pin, state.adminPinSalt || '');
-    if (hashed === state.adminPinHash) {
+    const pinCheck = await verifySecretHash(pin, state.adminPinSalt || '', state.adminPinHash);
+    if (pinCheck.ok) {
+      if (pinCheck.legacy) {
+        state.adminPinHash = await hashSecretWithSalt(pin, state.adminPinSalt || '');
+        await saveState();
+      }
       ui.isLocked = false;
       ui.appLockError = '';
       ui.appLockAttempts = 0;
@@ -1834,8 +1838,12 @@ document.addEventListener('submit', async (e) => {
       if (errEl) { errEl.textContent = 'Introduce el PIN de administrador de 6 dígitos.'; errEl.style.display = 'flex'; }
       return;
     }
-    const hashed = await hashSecretWithSalt(pinVal, state.adminPinSalt || '');
-    if (hashed === state.adminPinHash) {
+    const pinCheck = await verifySecretHash(pinVal, state.adminPinSalt || '', state.adminPinHash);
+    if (pinCheck.ok) {
+      if (pinCheck.legacy) {
+        state.adminPinHash = await hashSecretWithSalt(pinVal, state.adminPinSalt || '');
+        await saveState();
+      }
       const fn = context.pendingAdminActionFn;
       closePinPrompt();
       if (typeof fn === 'function') await fn();

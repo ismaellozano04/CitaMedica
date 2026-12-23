@@ -13,7 +13,7 @@
   const { saveBlob, shareText } = platform;
   const {
     generateRandomFamilyCode, generateRecoveryCode, resetDeviceKey, encryptWithDeviceKey,
-    decryptWithDeviceKey, sha256Hex, randomSaltHex, hashSecretWithSalt, encryptPayload, decryptPayload
+    decryptWithDeviceKey, sha256Hex, randomSaltHex, hashSecretWithSalt, verifySecretHash, encryptPayload, decryptPayload
   } = security;
   const {
     futureDateStr, esc, formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
@@ -939,8 +939,13 @@
       }
 
       async function refreshFamilyHash() {
-        const full = await sha256Hex('galenia-eu-v4:' + (state.familyCode || ''));
-        ui.familyHashShort = full.slice(0, 12);
+        let full = '';
+        try {
+          full = await sha256Hex('galenia-eu-v4:' + (state.familyCode || ''));
+        } catch (error) {
+          full = '';
+        }
+        ui.familyHashShort = full ? full.slice(0, 12) : '';
         return full;
       }
 
@@ -2326,7 +2331,7 @@
         actions: {
           addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
-          areColorsSimilar, normalizeHexColor, hashSecretWithSalt, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
+          areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
           pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
           acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,

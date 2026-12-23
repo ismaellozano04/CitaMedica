@@ -169,20 +169,11 @@ async function decryptWithDeviceKey(envelopeStr) {
 
 /* Web Crypto API: PBKDF2 + AES-GCM 256 bits & SHA-256 con sal */
 async function sha256Hex(text) {
-  try {
-    if (window.crypto && window.crypto.subtle) {
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-  } catch (e) {}
-  let h1 = 0x811c9dc5;
-  let h2 = 0x01000193;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 0x01000193);
-    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b);
+  if (!window.crypto || !window.crypto.subtle) {
+    throw new Error('Este dispositivo no ofrece cifrado seguro (Web Crypto).');
   }
-  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 function randomSaltHex() {
@@ -199,11 +190,48 @@ function randomSaltHex() {
   return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+const SECRET_HASH_PREFIX = 'pbkdf2$';
+const SECRET_HASH_ITERATIONS = 600000;
+
+function hexToBytes(hex) {
+  const clean = String(hex || '');
+  const bytes = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.substr(i * 2, 2), 16);
+  return bytes;
+}
+
 async function hashSecretWithSalt(secret, saltHex) {
+  const material = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(`galenia-admin-v2:${secret.trim().toUpperCase()}`),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: hexToBytes(saltHex), iterations: SECRET_HASH_ITERATIONS, hash: 'SHA-256' },
+    material,
+    256
+  );
+  return SECRET_HASH_PREFIX + Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* Hash antiguo (SHA-256 simple). Solo se usa para comprobar PIN guardados por versiones anteriores. */
+async function legacySha256Secret(secret, saltHex) {
   return sha256Hex(`galenia-admin-v1:${saltHex}:${secret.trim().toUpperCase()}`);
 }
 
-async function deriveAesKey(passphrase, saltBytes) {
+/* Devuelve { ok, legacy }. legacy=true indica que hay que volver a guardar el hash con el formato nuevo. */
+async function verifySecretHash(secret, saltHex, storedHash) {
+  if (!storedHash) return { ok: false, legacy: false };
+  if (storedHash.startsWith(SECRET_HASH_PREFIX)) {
+    return { ok: (await hashSecretWithSalt(secret, saltHex)) === storedHash, legacy: false };
+  }
+  const ok = (await legacySha256Secret(secret, saltHex)) === storedHash;
+  return { ok, legacy: ok };
+}
+
+async function deriveAesKey(passphrase, saltBytes, iterations) {
   const enc = new TextEncoder();
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
@@ -213,7 +241,7 @@ async function deriveAesKey(passphrase, saltBytes) {
     ['deriveKey']
   );
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: saltBytes, iterations: 120000, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
     keyMaterial,
     { name: 'AES-GCM', length: 256 },
     false,
@@ -221,18 +249,22 @@ async function deriveAesKey(passphrase, saltBytes) {
   );
 }
 
+const PAYLOAD_ITERATIONS = 600000;
+const LEGACY_PAYLOAD_ITERATIONS = 120000;
+
 async function encryptPayload(plainText, passphrase) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await deriveAesKey(passphrase, salt);
+  const key = await deriveAesKey(passphrase, salt, PAYLOAD_ITERATIONS);
   const cipherBuf = await crypto.subtle.encrypt(
     { name: 'AES-GCM', iv },
     key,
     new TextEncoder().encode(plainText)
   );
   return JSON.stringify({
-    v: 3,
+    v: 4,
     alg: 'AES-GCM-256',
+    iter: PAYLOAD_ITERATIONS,
     salt: bytesToB64(salt),
     iv: bytesToB64(iv),
     ct: bytesToB64(new Uint8Array(cipherBuf))
@@ -241,7 +273,8 @@ async function encryptPayload(plainText, passphrase) {
 
 async function decryptPayload(envelopeStr, passphrase) {
   const env = JSON.parse(envelopeStr);
-  const key = await deriveAesKey(passphrase, b64ToBytes(env.salt));
+  const iterations = Number(env.iter) || LEGACY_PAYLOAD_ITERATIONS;
+  const key = await deriveAesKey(passphrase, b64ToBytes(env.salt), iterations);
   const plainBuf = await crypto.subtle.decrypt(
     { name: 'AES-GCM', iv: b64ToBytes(env.iv) },
     key,
@@ -258,6 +291,7 @@ async function decryptPayload(envelopeStr, passphrase) {
     sha256Hex,
     randomSaltHex,
     hashSecretWithSalt,
+    verifySecretHash,
     encryptPayload,
     decryptPayload
   });
