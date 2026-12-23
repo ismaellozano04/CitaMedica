@@ -1486,9 +1486,11 @@ function renderAjustesView() {
                   <button type="button" class="btn btn-danger-soft btn-sm" data-action="disable-calendar-sync">Desactivar</button>
                 </div>
                 <div class="xs-text muted">Desactivar detiene futuras actualizaciones, pero no borra los eventos que ya estén en el calendario.</div>
-              ` : `
+              ` : (window.GaleniaPlatform?.isNative ? `
                 <button type="button" class="btn btn-secondary btn-sm" data-action="load-calendar-options">Elegir calendario del dispositivo</button>
-              `}
+              ` : `
+                <div class="xs-text muted" style="line-height:1.45;">La sincronización con calendario solo está disponible en la app instalada en Android o iOS. En el navegador web no se puede acceder al calendario del dispositivo.</div>
+              `)}
               ${ui.calendarLoadError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.calendarLoadError)}</span></div>` : ''}
               ${ui.availableCalendars.length ? `
                 <div class="field">

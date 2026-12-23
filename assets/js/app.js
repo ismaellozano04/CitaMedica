@@ -2335,7 +2335,8 @@
         } catch (err) {
           const root = document.getElementById('app');
           if (root) {
-            root.innerHTML = `<div style="padding:24px;max-width:500px;margin:24px auto;background:#FFF;border:1px solid #DDD;border-radius:18px;"><h2>Galenia · Recuperación</h2><p>Se ha restablecido la vista inicial.</p><button type="button" onclick="location.reload()" style="padding:12px 18px;background:#0D9488;color:#FFF;border:none;border-radius:12px;font-weight:700;">Recargar</button></div>`;
+            root.innerHTML = `<div style="padding:24px;max-width:500px;margin:24px auto;background:#FFF;border:1px solid #DDD;border-radius:18px;"><h2>Galenia · Recuperación</h2><p>Se ha restablecido la vista inicial.</p><button type="button" id="recoveryReloadBtn" style="padding:12px 18px;background:#0D9488;color:#FFF;border:none;border-radius:12px;font-weight:700;">Recargar</button></div>`;
+            document.getElementById('recoveryReloadBtn')?.addEventListener('click', () => window.location.reload());
           }
         }
       }
