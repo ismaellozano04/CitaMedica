@@ -1,5 +1,6 @@
 (function (modules) {
   const { IDB_NAME, IDB_STORE, IDB_KEY_ID } = modules.config;
+  const DEVICE_KEY_TIMEOUT_MS = 4000;
   let deviceCryptoKey = null;
 function generateRandomCode(prefix) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -58,7 +59,7 @@ function openKeystoreDB() {
     } catch (e) {
       reject(e);
     }
-  }), 400);
+  }), DEVICE_KEY_TIMEOUT_MS);
 }
 
 async function getOrCreateDeviceKey() {
@@ -73,7 +74,7 @@ async function getOrCreateDeviceKey() {
         req.onsuccess = () => resolve(req.result || null);
         req.onerror = () => reject(req.error);
       } catch (e) { reject(e); }
-    }), 400);
+    }), DEVICE_KEY_TIMEOUT_MS);
     if (existing) {
       deviceCryptoKey = existing;
       return deviceCryptoKey;
@@ -90,23 +91,14 @@ async function getOrCreateDeviceKey() {
         req.onsuccess = () => resolve();
         req.onerror = () => reject(req.error);
       } catch (e) { reject(e); }
-    }), 400);
+    }), DEVICE_KEY_TIMEOUT_MS);
     deviceCryptoKey = newKey;
     return deviceCryptoKey;
   } catch (e) {
-    /* Fallback to in-memory CryptoKey if IndexedDB is blocked in sandboxed iframe */
-    try {
-      if (!deviceCryptoKey && window.crypto && window.crypto.subtle) {
-        deviceCryptoKey = await crypto.subtle.generateKey(
-          { name: 'AES-GCM', length: 256 },
-          false,
-          ['encrypt', 'decrypt']
-        );
-      }
-      return deviceCryptoKey;
-    } catch (err) {
-      return null;
-    }
+    /* Sin almacén persistente no se usa una clave en memoria: los datos cifrados con ella
+       no sobrevivirían a una recarga y se sobrescribirían al volver a guardar. */
+    deviceCryptoKey = null;
+    return null;
   }
 }
 
@@ -126,7 +118,7 @@ async function resetDeviceKey() {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error || new Error('No se pudo borrar la clave del dispositivo.'));
       tx.onabort = () => reject(tx.error || new Error('Se canceló el borrado de la clave del dispositivo.'));
-    }), 400);
+    }), DEVICE_KEY_TIMEOUT_MS);
   } finally {
     db.close();
   }

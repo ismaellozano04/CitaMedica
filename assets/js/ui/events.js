@@ -129,6 +129,7 @@
             state.onboarded = true;
             state.gdprAccepted = true;
             addAudit(legacyPlaintext ? 'Copia JSON antigua restaurada' : 'Copia cifrada restaurada');
+            ui.localVaultUnreadable = false;
             await saveState();
             clearBackupPassphrases();
             showSyncToast(legacyPlaintext ? 'Copia antigua restaurada · conviértela en cifrada' : 'Copia cifrada restaurada ✓');
@@ -1419,6 +1420,7 @@ document.addEventListener('click', async (e) => {
           }
           ui.cloudPassphrase = '';
           ui.generatedRecoveryCode = '';
+          ui.localVaultUnreadable = false;
           context.setState(defaultState());
           context.hasUnsyncedLocalChanges = false;
           render();

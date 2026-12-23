@@ -344,6 +344,7 @@
         pinSetupError: '',
         showPinSetup: false,
         deviceEncrypted: false,
+        localVaultUnreadable: false,
         isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
         familyHashShort: '',
         syncStatusText: 'Local',
@@ -800,7 +801,21 @@
         try {
           const cipherStr = safeGetStorage(CIPHER_KEY);
           if (cipherStr) {
-            const plain = await decryptWithDeviceKey(cipherStr);
+            let plain = null;
+            try {
+              plain = await decryptWithDeviceKey(cipherStr);
+            } catch (decryptError) {
+              plain = null;
+            }
+            if (!plain) {
+              ui.localVaultUnreadable = true;
+              ui.deviceEncrypted = false;
+              ui.syncStatusText = 'Local';
+              ui.lockReady = true;
+              ui.storageWarning = 'El almacén cifrado de este dispositivo no se puede leer. Galenia no guardará cambios encima para no perder datos. Restaura una copia cifrada o usa «Borrar todos los datos» para empezar de cero.';
+              renderPreservingFocus();
+              return;
+            }
             if (plain) {
               const parsed = JSON.parse(plain);
               if (parsed && Array.isArray(parsed.members)) {
@@ -1200,6 +1215,15 @@
       }
 
       async function saveState() {
+        if (ui.localVaultUnreadable) {
+          const unreadableMessage = 'No se guardaron los cambios: el almacén cifrado existente no se puede leer y no se sobrescribe para evitar perder datos.';
+          ui.storageWarning = unreadableMessage;
+          updateSaveIndicator('No guardado: almacén ilegible');
+          openDialog({ title: 'No se guardaron los datos', body: unreadableMessage });
+          const unreadableError = new Error(unreadableMessage);
+          unreadableError.code = LOCAL_SAVE_BLOCKED_CODE;
+          throw unreadableError;
+        }
         if (!CLOUD_SYNC_AVAILABLE) state.cloudSyncEnabled = false;
         if (state.cloudSyncEnabled && !hasCloudSyncConsentFor(state.cloudEndpoint)) {
           state.cloudSyncEnabled = false;
