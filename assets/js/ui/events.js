@@ -218,6 +218,11 @@ document.addEventListener('click', async (e) => {
     await runCloudAction(syncActiveFamilyNow);
     return;
   }
+  if (action === 'cloud-toggle-passphrase-view') {
+    ui.cloudShowPassphrase = !ui.cloudShowPassphrase;
+    render();
+    return;
+  }
 
   if (action === 'open-privacy-policy') { openPrivacyPolicy(); return; }
   if (action === 'close-privacy-bg' && e.target === target) { closePrivacyPolicy(); return; }
