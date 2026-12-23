@@ -19,7 +19,7 @@
         stageCloudSyncConsent, resetAppLockTimer,
         acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
-        signInCloudAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
+        signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
         sendCloudPasswordReset, completeCloudPasswordRecovery,
         enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, runBidirectionalCalendarSync, syncAppointmentToCalendar,
@@ -190,6 +190,10 @@ document.addEventListener('click', async (e) => {
     target.setAttribute('aria-label', label);
     target.title = label;
     target.setAttribute('aria-pressed', String(isVisible));
+    return;
+  }
+  if (action === 'cloud-google-signin') {
+    await runCloudAction(signInWithGoogleAccount);
     return;
   }
   if (action === 'cloud-reset-password') {

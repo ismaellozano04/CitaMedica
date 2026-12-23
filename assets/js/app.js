@@ -443,6 +443,23 @@
         await refreshCloudFamilies();
       }
 
+      async function signInWithGoogleAccount() {
+        if (!supabaseClient) throw new Error(supabaseBridge?.configurationError || 'Configura Supabase antes de iniciar sesión.');
+        if (window.GaleniaPlatform && window.GaleniaPlatform.isNative) {
+          throw new Error('El inicio con Google en la app instalada todavía no está disponible. Usa la versión web o tu correo.');
+        }
+        const { data, error } = await supabaseClient.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: window.location.origin + window.location.pathname,
+            queryParams: { prompt: 'select_account' }
+          }
+        });
+        if (error) throw error;
+        ui.cloudMessage = 'Redirigiendo a Google…';
+        if (data && data.url) window.location.assign(data.url);
+      }
+
       async function sendCloudPasswordReset(email) {
         if (!supabaseClient) throw new Error(supabaseBridge?.configurationError || 'Configura Supabase antes de recuperar la contraseña.');
         const cleanEmail = email.trim().toLowerCase();
@@ -2335,7 +2352,7 @@
           pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
           acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
-          signInCloudAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
+          signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
           leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
           renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
