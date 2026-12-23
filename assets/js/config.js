@@ -16,6 +16,8 @@ const CLOUD_PASS_MIN = 12;
 const BACKUP_PASS_MIN = 12;
 const BACKUP_FORMAT = 'galenia-encrypted-backup';
 const DEBOUNCE_SAVE_MS = 2000;
+const PRIVACY_VERSION = 'v1.0';
+const TERMS_VERSION = 'v1.0';
 
 
 const MEMBER_COLORS = [
@@ -126,6 +128,8 @@ const ICONS = {
     BACKUP_PASS_MIN,
     BACKUP_FORMAT,
     DEBOUNCE_SAVE_MS,
+    PRIVACY_VERSION,
+    TERMS_VERSION,
     MEMBER_COLORS,
     BLOOD_GROUPS,
     PREP_OPTIONS,

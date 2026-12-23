@@ -6,11 +6,14 @@
     "build": "node scripts/build.mjs",
     "cap:add:android": "npm run build && cap add android",
     "cap:add:ios": "npm run build && cap add ios && node scripts/configure-ios.mjs",
+    "cap:sync:android": "npm run build && cap sync android",
     "cap:sync": "npm run build && cap sync && node scripts/configure-ios.mjs",
-    "cap:open:android": "npm run cap:sync && cap open android",
-    "cap:open:ios": "npm run cap:sync && cap open ios"
+    "cap:open:android": "npm run cap:sync:android && cap open android",
+    "cap:open:ios": "npm run cap:sync && cap open ios",
+    "assets:generate": "capacitor-assets generate --iconBackgroundColor \"rgb(13,148,136)\" --iconBackgroundColorDark \"rgb(13,148,136)\" --splashBackgroundColor \"rgb(13,148,136)\" --splashBackgroundColorDark \"rgb(13,148,136)\""
   },
   "dependencies": {
+    "@aparajita/capacitor-biometric-auth": "^10.0.0",
     "@capacitor/android": "^9.0.0",
     "@capacitor/calendar": "^2.0.0",
     "@capacitor/core": "^9.0.0",
@@ -21,6 +24,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.0.0",
+    "@capacitor/assets": "^4.0.0",
     "esbuild": "^0.25.0"
   }
 }

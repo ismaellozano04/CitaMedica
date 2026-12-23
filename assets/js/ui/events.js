@@ -4,7 +4,8 @@
       const { ui } = context;
       const {
         STORAGE_KEY, CIPHER_KEY, META_KEY, FAMILY_CODE_MIN, FAMILY_CODE_MAX,
-        CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS
+        CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS,
+        PRIVACY_VERSION, TERMS_VERSION
       } = context.config;
       const {
         addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
@@ -19,6 +20,7 @@
         acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
+        deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
         sendCloudPasswordReset, completeCloudPasswordRecovery,
         enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, runBidirectionalCalendarSync, syncAppointmentToCalendar,
         showSyncToast, startWizard, toggleDrawer
@@ -413,10 +415,23 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'accept-gdpr') {
+    const termsAccepted = document.getElementById('gdprTermsConsentInput')?.checked;
+    const healthAccepted = document.getElementById('gdprHealthConsentInput')?.checked;
+    if (!termsAccepted || !healthAccepted) {
+      openDialog({
+        title: 'Aceptación obligatoria',
+        body: 'Debes marcar las dos casillas para aceptar los términos y el tratamiento cifrado de datos identificativos y de salud.'
+      });
+      return;
+    }
+    const acceptedAt = new Date().toISOString();
     state.gdprAccepted = true;
-    state.gdprAcceptedAt = new Date().toISOString();
+    state.gdprAcceptedAt = acceptedAt;
+    state.gdprPrivacyVersion = PRIVACY_VERSION;
+    state.gdprTermsVersion = TERMS_VERSION;
     addAudit('Uso local de Galenia aceptado');
     await saveState();
+    await recordGdprConsent();
     render();
     return;
   }
@@ -482,6 +497,7 @@ document.addEventListener('click', async (e) => {
     toggleDrawer(false);
     ui.isLocked = false;
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
+    if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.selectedApptId = null;
     ui.confirmApptId = null;
     ui.loginError = '';
@@ -489,6 +505,57 @@ document.addEventListener('click', async (e) => {
     await saveState();
     resetAppLockTimer();
     render();
+    return;
+  }
+
+  if (action === 'unlock-biometric') {
+    try {
+      await window.GaleniaPlatform.authenticateBiometry({
+        reason: 'Confirma tu identidad para abrir Galenia'
+      });
+      ui.isLocked = false;
+      ui.lockReady = true;
+      ui.appLockError = '';
+      resetAppLockTimer();
+      render();
+    } catch (error) {
+      ui.appLockError = error.message || 'No se pudo confirmar tu identidad.';
+      render();
+    }
+    return;
+  }
+
+  if (action === 'toggle-biometric-lock') {
+    requireAdminAuth('Proteger el acceso biométrico', 'Autoriza el cambio con el PIN de administrador', async () => {
+      if (!window.GaleniaPlatform?.isNative) {
+        openDialog({
+          title: 'Solo disponible en la app instalada',
+          body: 'Face ID o la huella están disponibles en las versiones Android e iOS instaladas, no en el navegador web.'
+        });
+        return;
+      }
+      if (!state.biometricEnabled) {
+        try {
+          const availability = await window.GaleniaPlatform.checkBiometry();
+          if (!availability.isAvailable) {
+            throw new Error('No hay biometría o credenciales del dispositivo configuradas.');
+          }
+          await window.GaleniaPlatform.authenticateBiometry({
+            reason: 'Confirma tu identidad para activar el bloqueo biométrico'
+          });
+        } catch (error) {
+          openDialog({
+            title: 'No se activó la biometría',
+            body: error.message || 'Este dispositivo no pudo confirmar tu identidad.'
+          });
+          return;
+        }
+      }
+      state.biometricEnabled = !state.biometricEnabled;
+      addAudit(`Bloqueo biométrico ${state.biometricEnabled ? 'activado' : 'desactivado'}`);
+      await saveState();
+      render();
+    });
     return;
   }
 
@@ -518,6 +585,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'switch-tab') {
     await flushPendingSave();
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
+    if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     const tab = target.dataset.tab;
     if (tab === 'apuntar' && state.simpleReadOnlyMode) {
       requireAdminAuth('Modo lectura sencillo activo', 'Introduce el PIN de administrador para apuntar una nueva cita', () => {
@@ -652,6 +720,7 @@ document.addEventListener('click', async (e) => {
 
   if (action === 'finish-confirm') {
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
+    if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.confirmApptId = null;
     ui.tab = 'citas';
     render();
@@ -1239,6 +1308,67 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'export-personal-data') {
+    requireAdminAuth('Exportar datos personales', 'Autoriza la exportación JSON con el PIN de administrador', async () => {
+      try {
+        await exportPersonalData();
+        showSyncToast('Datos personales exportados ✓');
+      } catch (error) {
+        openDialog({
+          title: 'No se pudieron exportar los datos',
+          body: `Comprueba el almacenamiento o las aplicaciones disponibles para compartir. ${error.message}`
+        });
+      }
+    });
+    return;
+  }
+
+  if (action === 'leave-family') {
+    openDialog({
+      title: 'Salir de esta familia',
+      body: 'Tu cuenta dejará de pertenecer a la familia compartida. La bóveda permanecerá disponible para sus demás miembros.',
+      confirmLabel: 'Salir de la familia',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await leaveCloudFamily();
+          openDialog({ title: 'Has salido de la familia', body: 'Tu membresía remota fue retirada.' });
+        } catch (error) {
+          openDialog({ title: 'No se pudo salir', body: error.message });
+        }
+      }
+    });
+    return;
+  }
+
+  if (action === 'delete-cloud-account') {
+    requireAdminAuth('Eliminar cuenta y datos remotos', 'Esta acción eliminará tu cuenta de acceso y todas las familias que administras.', () => {
+      openDialog({
+        title: 'Confirmar eliminación de cuenta',
+        body: 'Se eliminarán tu registro de acceso, tus datos remotos de membresías y las familias que hayas creado. Esta operación no se puede deshacer.',
+        confirmLabel: 'Eliminar cuenta definitivamente',
+        danger: true,
+        onConfirm: async () => {
+          try {
+            await deleteCloudAccount();
+            openDialog({
+              title: 'Cuenta eliminada',
+              body: 'Se ha solicitado la eliminación remota de tu cuenta y las familias asociadas.'
+            });
+            await saveState();
+            render();
+          } catch (error) {
+            openDialog({
+              title: 'No se pudo eliminar la cuenta',
+              body: `Comprueba la conexión e inténtalo de nuevo. ${error.message}`
+            });
+          }
+        }
+      });
+    });
+    return;
+  }
+
   if (action === 'erase-all-data') {
     requireAdminAuth('Borrar todos los datos', 'Esta acción eliminará los perfiles, citas y copias en el dispositivo y la copia remota configurada', () => {
       openDialog({
@@ -1249,7 +1379,14 @@ document.addEventListener('click', async (e) => {
         onConfirm: async () => {
           if (context.saveDebounceTimer) { clearTimeout(context.saveDebounceTimer); context.saveDebounceTimer = null; }
           let cloudStatus = '';
-          if (state.cloudEndpoint && state.cloudAnonKey) {
+          if (ui.cloudUnlocked) {
+            try {
+              await deleteCloudFamily();
+              cloudStatus = ' Bóveda familiar remota eliminada correctamente.';
+            } catch (error) {
+              cloudStatus = ` No se pudo confirmar el borrado de la bóveda familiar: ${error.message}`;
+            }
+          } else if (state.cloudEndpoint && state.cloudAnonKey) {
             try {
               const fullHash = await refreshFamilyHash();
               const delUrl = `${state.cloudEndpoint.replace(/\/$/, '')}/rest/v1/galenia_families?family_hash=eq.${fullHash}`;

@@ -34,6 +34,11 @@ function loadMeta() {
     onboarded: false,
     loggedIn: false,
     appLockEnabled: false,
+    privacyAcceptedVersion: '',
+    termsAcceptedVersion: '',
+    privacyAcceptedAt: '',
+    healthConsentAcceptedAt: '',
+    biometricEnabled: false,
     cloudSyncConsentAcceptedAt: '',
     cloudSyncConsentEndpoint: ''
   };

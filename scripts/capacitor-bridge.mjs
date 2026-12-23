@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Calendar } from '@capacitor/calendar';
+import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -93,6 +94,24 @@ async function deleteCalendarEvent(options) {
   return Calendar.deleteEvent(options);
 }
 
+async function checkBiometry() {
+  if (!isNative) throw new Error('La autenticación biométrica solo está disponible en la app instalada.');
+  return BiometricAuth.checkBiometry();
+}
+
+async function authenticateBiometry(options = {}) {
+  if (!isNative) throw new Error('La autenticación biométrica solo está disponible en la app instalada.');
+  await BiometricAuth.authenticate({
+    reason: options.reason || 'Accede a tus datos médicos',
+    cancelTitle: 'Cancelar',
+    allowDeviceCredential: true,
+    iosFallbackTitle: 'Usar código del dispositivo',
+    androidTitle: 'Galenia',
+    androidSubtitle: options.reason || 'Accede a tus datos médicos'
+  });
+  return true;
+}
+
 window.GaleniaPlatform = Object.freeze({
   isNative,
   shareFile,
@@ -102,5 +121,7 @@ window.GaleniaPlatform = Object.freeze({
   createCalendarEvent,
   modifyCalendarEvent,
   findCalendarEvents,
-  deleteCalendarEvent
+  deleteCalendarEvent,
+  checkBiometry,
+  authenticateBiometry
 });

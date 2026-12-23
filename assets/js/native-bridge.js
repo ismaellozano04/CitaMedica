@@ -24,6 +24,12 @@
     },
     async deleteCalendarEvent() {
       throw new Error('La sincronización con el calendario solo está disponible en la app instalada.');
+    },
+    async checkBiometry() {
+      throw new Error('La autenticación biométrica solo está disponible en la app instalada.');
+    },
+    async authenticateBiometry() {
+      throw new Error('La autenticación biométrica solo está disponible en la app instalada.');
     }
   });
 })(window);

@@ -5,6 +5,7 @@
   const {
     APP_VERSION, STORAGE_KEY, CIPHER_KEY, META_KEY,
     CHANNEL_NAME, FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, DEBOUNCE_SAVE_MS,
+    PRIVACY_VERSION, TERMS_VERSION,
     MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS, CORE_SPECIALTIES, EXTRA_SPECIALTIES,
     TIME_SLOTS, MONTHS_ES, DAYS_SHORT, ICONS
   } = config;
@@ -214,8 +215,11 @@
           onboarded: !!meta.onboarded,
           gdprAccepted: !!meta.gdprAccepted,
           gdprAcceptedAt: '',
+         gdprPrivacyVersion: meta.privacyAcceptedVersion || '',
+         gdprTermsVersion: meta.termsAcceptedVersion || '',
           familyCode: generateRandomFamilyCode(),
           appLockEnabled: !!meta.appLockEnabled,
+         biometricEnabled: !!meta.biometricEnabled,
           darkMode: !!meta.darkMode,
           fontScale: meta.fontScale || 'normal',
           privacy: false,
@@ -255,6 +259,7 @@
               if (meta.onboarded) merged.onboarded = true;
               if (meta.gdprAccepted) merged.gdprAccepted = true;
               merged.appLockEnabled = !!meta.appLockEnabled;
+              merged.biometricEnabled = !!meta.biometricEnabled;
               if (typeof parsed.loggedIn === 'boolean') merged.loggedIn = parsed.loggedIn;
               if (!CLOUD_SYNC_AVAILABLE || !storedCloudSyncConsentMatches(merged.cloudEndpoint)) merged.cloudSyncEnabled = false;
               return merged;
@@ -277,6 +282,8 @@
         confirmApptId: null,
         confirmSeconds: 15,
         confirmTimer: null,
+        confirmFrame: null,
+        confirmStartedAt: null,
         wizardStep: 1,
         wizardEditId: null,
         wizardData: null,
@@ -585,6 +592,42 @@
         ui.cloudSelectedFamilyId = familyId;
         ui.cloudInviteTokenInput = '';
         ui.cloudMessage = 'Invitación aceptada. Selecciona la familia e introduce su frase de cifrado.';
+
+      }
+
+      async function deleteCloudFamily() {
+        await familyCloud.deleteActiveFamily();
+        ui.cloudUnlocked = false;
+        ui.cloudPassphrase = '';
+        ui.cloudActiveRole = '';
+        ui.cloudFamilies = await familyCloud.listFamilies();
+      }
+
+      async function leaveCloudFamily() {
+        await familyCloud.leaveActiveFamily();
+        state.activeFamilyId = '';
+        state.activeFamilyName = '';
+        ui.cloudUnlocked = false;
+        ui.cloudPassphrase = '';
+        ui.cloudActiveRole = '';
+        ui.cloudFamilies = await familyCloud.listFamilies();
+        await saveState();
+      }
+
+      async function recordGdprConsent() {
+        if (ui.cloudUser) {
+          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION);
+        }
+      }
+
+      async function deleteCloudAccount() {
+        await familyCloud.deleteAccount();
+        ui.cloudUser = null;
+        ui.cloudUnlocked = false;
+        ui.cloudFamilies = [];
+        ui.cloudSelectedFamilyId = '';
+        ui.cloudPassphrase = '';
+        ui.cloudActiveRole = '';
       }
 
       async function createCloudInvite(email) {
@@ -1167,6 +1210,11 @@
         saveMeta({
           ...existingMeta,
           gdprAccepted: !!state.gdprAccepted,
+          biometricEnabled: !!state.biometricEnabled,
+          privacyAcceptedVersion: state.gdprPrivacyVersion || existingMeta.privacyAcceptedVersion || '',
+          termsAcceptedVersion: state.gdprTermsVersion || existingMeta.termsAcceptedVersion || '',
+          privacyAcceptedAt: existingMeta.privacyAcceptedAt || state.gdprAcceptedAt || '',
+          healthConsentAcceptedAt: existingMeta.healthConsentAcceptedAt || state.gdprAcceptedAt || '',
           appLockEnabled: !!state.appLockEnabled,
           darkMode: !!state.darkMode,
           fontScale: state.fontScale || 'normal',
@@ -1526,21 +1574,35 @@
         ui.confirmApptId = d.id;
         ui.confirmSeconds = 15;
         if (ui.confirmTimer) clearInterval(ui.confirmTimer);
-        ui.confirmTimer = setInterval(() => {
-          ui.confirmSeconds--;
-          if (ui.confirmSeconds <= 0) {
-            clearInterval(ui.confirmTimer);
-            ui.confirmTimer = null;
+        if (ui.confirmFrame) cancelAnimationFrame(ui.confirmFrame);
+        ui.confirmStartedAt = performance.now();
+
+        const updateConfirmCountdown = (now) => {
+          const elapsed = now - ui.confirmStartedAt;
+          const remaining = Math.max(0, 15000 - elapsed);
+          const seconds = Math.ceil(remaining / 1000);
+          const bar = document.getElementById('confirmBarFill');
+          const lbl = document.getElementById('confirmSecLabel');
+
+          if (bar) bar.style.width = `${(remaining / 15000) * 100}%`;
+          if (lbl && seconds !== ui.confirmSeconds) {
+            ui.confirmSeconds = seconds;
+            lbl.textContent = `${seconds}s`;
+          }
+
+          if (remaining <= 0) {
+            ui.confirmFrame = null;
             ui.confirmApptId = null;
+            ui.confirmSeconds = 15;
             ui.tab = 'citas';
             render();
-          } else {
-            const bar = document.getElementById('confirmBarFill');
-            const lbl = document.getElementById('confirmSecLabel');
-            if (bar) bar.style.width = `${(ui.confirmSeconds / 15) * 100}%`;
-            if (lbl) lbl.textContent = `${ui.confirmSeconds}s`;
+            return;
           }
-        }, 1000);
+
+          ui.confirmFrame = requestAnimationFrame(updateConfirmCountdown);
+        };
+
+        ui.confirmFrame = requestAnimationFrame(updateConfirmCountdown);
         render();
       }
 
@@ -1569,6 +1631,33 @@
             body: `Comprueba que haya una aplicación disponible para compartir e inténtalo de nuevo. ${error.message}`
           });
         }
+      }
+
+      async function exportPersonalData() {
+        const exportState = JSON.parse(JSON.stringify(state));
+        delete exportState.adminPinHash;
+        delete exportState.adminPinSalt;
+        delete exportState.adminRecoveryHash;
+        delete exportState.adminRecoverySalt;
+        delete exportState.cloudAnonKey;
+        delete exportState.cloudEndpoint;
+
+        const exportDocument = {
+          format: 'galenia-personal-data-export',
+          version: 1,
+          generatedAt: new Date().toISOString(),
+          privacyVersion: PRIVACY_VERSION,
+          termsVersion: TERMS_VERSION,
+          data: exportState
+        };
+        const blob = new Blob([JSON.stringify(exportDocument, null, 2)], {
+          type: 'application/json;charset=utf-8'
+        });
+        await saveBlob(
+          blob,
+          `Galenia_datos_personales_${new Date().toISOString().slice(0, 10)}.json`,
+          'Exportación de datos personales de Galenia'
+        );
       }
 
       async function downloadICS(apptId) {
@@ -2144,7 +2233,7 @@
         getState: () => state,
         ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, esc, futureDateStr,
+        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, esc, futureDateStr,
         normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
@@ -2218,7 +2307,8 @@
           acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
-          completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily,
+          completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
+          leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
           renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
           enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
           runBidirectionalCalendarSync, syncAppointmentToCalendar,

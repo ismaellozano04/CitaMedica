@@ -212,6 +212,49 @@
       return data;
     }
 
+    async function deleteActiveFamily() {
+      requireActiveFamily();
+      if (role !== 'owner') {
+        throw new Error('Solo quien creó la familia puede eliminar toda su bóveda remota.');
+      }
+      const { error } = await client.rpc('delete_family', {
+        p_family_id: activeFamilyId
+      });
+      if (error) throw error;
+      clearActiveFamily();
+    }
+
+    async function leaveActiveFamily() {
+      requireActiveFamily();
+      if (role === 'owner') {
+        throw new Error('El administrador debe eliminar la familia completa; no puede retirarse sin transferirla.');
+      }
+      const { error } = await client.rpc('leave_family', {
+        p_family_id: activeFamilyId
+      });
+      if (error) throw error;
+      clearActiveFamily();
+    }
+
+    async function recordConsent(privacyVersion, termsVersion) {
+      requireClient();
+      const { error } = await client.rpc('record_gdpr_consent', {
+        p_privacy_version: privacyVersion,
+        p_terms_text_version: termsVersion,
+        p_terms_accepted: true,
+        p_health_data_accepted: true
+      });
+      if (error) throw error;
+    }
+
+    async function deleteAccount() {
+      requireClient();
+      const { error } = await client.rpc('delete_gdpr_account');
+      if (error) throw error;
+      clearActiveFamily();
+      await client.auth.signOut();
+    }
+
     return Object.freeze({
       listFamilies,
       createFamily,
@@ -222,7 +265,11 @@
       getActiveFamily,
       clearActiveFamily,
       createInvite,
-      acceptInvite
+      acceptInvite,
+      deleteActiveFamily,
+      leaveActiveFamily,
+      recordConsent,
+      deleteAccount
     });
   }
 

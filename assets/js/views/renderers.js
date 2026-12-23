@@ -4,7 +4,8 @@
       const {
         getState, ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, esc, futureDateStr, normalizeHexColor, areColorsSimilar,
+        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION,
+        esc, futureDateStr, normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
       } = context;
@@ -155,7 +156,7 @@ function renderDrawer() {
       <span class="drawer-item-left">${ICONS.logout} Salir al inicio</span>
     </button>
     <div class="xs-text muted" style="text-align:center;padding:6px 8px;">
-      ${ui.isOnline ? ui.syncStatusText : 'Modo sin conexión'} · ${APP_VERSION}
+      ${ui.isOnline ? (ui.syncStatusText && ui.syncStatusText !== 'Local' ? ui.syncStatusText : localSyncLabel()) : 'Modo sin conexión'} · ${APP_VERSION}
     </div>
   `;
 }
@@ -193,6 +194,14 @@ function renderGdprConsent() {
             <div>• Galenia es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
             <div>• La sincronización familiar es opcional: requiere cuenta, pertenencia a una familia y su frase de cifrado. Sin esa configuración, los datos permanecen en este dispositivo.</div>
           </div>
+          <label class="check-row xs-text">
+            <input id="gdprTermsConsentInput" type="checkbox" />
+            <span>He leído y acepto los Términos de Uso y la Política de Privacidad (${TERMS_VERSION}).</span>
+          </label>
+          <label class="check-row xs-text">
+            <input id="gdprHealthConsentInput" type="checkbox" />
+            <span>Autorizo expresamente el tratamiento cifrado de mis datos identificativos y de salud, y de los datos de menores de los que soy responsable (${PRIVACY_VERSION}).</span>
+          </label>
           <button type="button" class="btn btn-primary btn-block" style="margin-top:8px;" data-action="accept-gdpr">
             Aceptar uso local y continuar sin nube
           </button>
@@ -287,6 +296,9 @@ function renderAppLock() {
           ` : ''}
 
           ${ui.lockReady && hasAdminPin ? `
+            ${state.biometricEnabled ? `
+              <button type="button" class="btn btn-primary btn-block" data-action="unlock-biometric">Desbloquear con Face ID / huella</button>
+            ` : ''}
             <form id="appUnlockForm" class="stack-sm">
               <div class="field">
                 <label class="field-label" for="appUnlockPinInput">PIN de administrador (6 cifras)</label>
@@ -333,8 +345,7 @@ function renderHeader() {
           <span class="brand-name">Galenia</span>
           <span class="sync-subtext">
             <span class="sync-dot ${ui.isOnline ? '' : 'offline'}"></span>
-            ${state.simpleReadOnlyMode ? 'Modo sencillo' : esc(ui.isOnline ? ui.syncStatusText : 'Sin conexión')}
-          </span>
+            ${state.simpleReadOnlyMode ? 'Modo sencillo' : esc(!ui.isOnline ? 'Sin conexión' : (ui.syncStatusText && ui.syncStatusText !== 'Local' ? ui.syncStatusText : localSyncLabel()))}          </span>
         </div>
       </div>
 
@@ -774,7 +785,7 @@ function renderWizardView() {
             <strong id="confirmSecLabel">${ui.confirmSeconds}s</strong>
           </div>
           <div class="progress-track">
-            <div id="confirmBarFill" class="progress-fill" style="width:${(ui.confirmSeconds / 15) * 100}%"></div>
+            <div id="confirmBarFill" class="progress-fill" style="width:100%"></div>
           </div>
         </div>
 
@@ -1185,6 +1196,7 @@ function renderCloudAccessPanel() {
          <div class="xs-text">Sesión: <strong>${esc(ui.cloudUser.email || 'Cuenta autenticada')}</strong></div>
          <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
        </div>
+       <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
 
        ${state.activeFamilyId && ui.cloudUnlocked ? `
          <div class="xs-text">
@@ -1194,6 +1206,9 @@ function renderCloudAccessPanel() {
          <div class="row-wrap">
            <button type="button" class="btn btn-primary btn-sm" data-action="cloud-sync-now" ${ui.cloudBusy ? 'disabled' : ''}>Sincronizar ahora</button>
            <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-refresh-families" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar familias</button>
+              ${ui.cloudActiveRole === 'member' ? `
+                <button type="button" class="btn btn-danger-soft btn-sm" data-action="leave-family">Salir de esta familia</button>
+              ` : ''}
          </div>
        ` : ''}
 
@@ -1501,6 +1516,20 @@ function renderAjustesView() {
               `}
             </div>
 
+            <div class="row-between">
+              <div>
+                <div class="bold sm-text">Face ID / huella</div>
+                <div class="xs-text muted">${state.biometricEnabled ? 'Activo · Abre el bloqueo con biometría del dispositivo' : 'Opcional · Usa biometría o credencial del dispositivo'}</div>
+              </div>
+              ${hasAdminPin ? `
+                <button type="button" class="btn ${state.biometricEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-biometric-lock">
+                  ${state.biometricEnabled ? 'Desactivar' : 'Activar'}
+                </button>
+              ` : `
+                <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-pin-setup">Configurar PIN</button>
+              `}
+            </div>
+
             ${ui.showPinSetup ? `
               <div class="stack-sm">
                 <div class="row-between">
@@ -1584,6 +1613,9 @@ function renderAjustesView() {
                 </div>
               </div>
               <div class="backup-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="export-personal-data">
+                  Exportar mis datos (JSON)
+                </button>
                 <button type="button" class="btn btn-primary btn-sm" data-action="export-encrypted-backup">
                   Exportar copia cifrada
                 </button>
