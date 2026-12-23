@@ -1169,7 +1169,12 @@ function renderCloudAccessPanel() {
      ` : ''}
 
      ${ui.cloudConfigured && !ui.cloudUser && !ui.cloudPasswordRecovery ? `
-       <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-google-signin" ${ui.cloudBusy ? 'disabled' : ''}>Continuar con Google</button>
+       <button type="button" class="btn btn-secondary btn-block google-signin-btn" data-action="cloud-google-signin" ${ui.cloudBusy ? 'disabled' : ''}>
+         ${ICONS.google}<span>Continuar con Google</span>
+       </button>
+       <div class="row-wrap xs-text muted" style="align-items:center;gap:10px;" role="separator" aria-label="o con correo">
+         <span style="flex:1;height:1px;background:var(--border);"></span><span>o con correo</span><span style="flex:1;height:1px;background:var(--border);"></span>
+       </div>
        <form id="cloudAuthForm" class="stack-sm">
          <div class="field">
            <label class="field-label" for="cloudAccountEmailInput">Correo de tu cuenta</label>
@@ -1194,7 +1199,20 @@ function renderCloudAccessPanel() {
 
      ${ui.cloudConfigured && ui.cloudUser ? `
        <div class="row-between">
-         <div class="xs-text">Sesión: <strong>${esc(ui.cloudUser.email || 'Cuenta autenticada')}</strong></div>
+         ${(() => {
+           const meta = ui.cloudUser.user_metadata || {};
+           const displayName = meta.full_name || meta.name || ui.cloudUser.email || 'Cuenta autenticada';
+           const avatar = meta.avatar_url || meta.picture || '';
+           return `<div class="row-wrap" style="align-items:center;gap:10px;">
+             ${avatar
+               ? `<img src="${esc(avatar)}" alt="" width="36" height="36" referrerpolicy="no-referrer" style="border-radius:50%;" />`
+               : `<span class="person-avatar sm" style="--person-color:var(--primary);">${esc(displayName[0] || '?')}</span>`}
+             <div>
+               <div class="bold sm-text">${esc(displayName)}</div>
+               <div class="xs-text muted">${esc(ui.cloudUser.email || '')}</div>
+             </div>
+           </div>`;
+         })()}
          <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
        </div>
        <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
