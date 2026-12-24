@@ -939,12 +939,6 @@ function renderWizardView() {
                   `).join('')}
                 </div>
               ` : ''}
-              ${d.repeat ? `
-                <div class="field">
-                  <label class="field-label" for="wizRepeatCount">${d.repeat.every === 'month' ? 'Número de meses (2–60)' : 'Número de citas (2–60)'}</label>
-                  <input id="wizRepeatCount" class="input-box" type="number" min="2" max="60" value="${d.repeat.count}" />
-                </div>
-              ` : ''}
             </div>
           ` : ''}
 
