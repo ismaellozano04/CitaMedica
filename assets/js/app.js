@@ -1980,7 +1980,8 @@
         const nativePlatform = window.GaleniaPlatform;
         try {
           if (!nativePlatform || !nativePlatform.isNative) {
-            throw new Error('La eliminación automática requiere la app instalada en el dispositivo donde se creó el evento.');
+            // En el navegador no hay acceso al calendario: se borra en Galenia y se avisa al usuario.
+            return true;
           }
           await nativePlatform.deleteCalendarEvent({ id: appointment.calendarEventId });
           return true;

@@ -776,6 +776,10 @@ document.addEventListener('click', async (e) => {
         addAudit(`Citas eliminadas de ${person.name}${spec ? ` (${spec})` : ''}: ${removedIds.size}`);
         await saveState();
         render();
+        const withCalendar = mine.some(a => a.calendarEventId && removedIds.has(a.id));
+        if (withCalendar && !(window.GaleniaPlatform && window.GaleniaPlatform.isNative)) {
+          window.alert('Las citas se han borrado de Galenia. Si se crearon en el calendario del móvil, bórralas también allí.');
+        }
         if (failed.length) window.alert(`No se pudieron quitar ${failed.length} citas del calendario. Siguen en la app.`);
       }
     });
@@ -796,6 +800,9 @@ document.addEventListener('click', async (e) => {
         addAudit('Cita eliminada');
         await saveState();
         render();
+        if (appointment && appointment.calendarEventId && !(window.GaleniaPlatform && window.GaleniaPlatform.isNative)) {
+          window.alert('La cita se ha borrado de Galenia. Si se creó en el calendario del móvil, bórrala también allí.');
+        }
       }
     });
     return;

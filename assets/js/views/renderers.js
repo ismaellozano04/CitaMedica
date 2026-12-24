@@ -1084,6 +1084,42 @@ function deleteScopeButtonsHTML(a) {
   `;
 }
 
+/* Tarjeta fija bajo los pasos 2 y 3: para quién, con quién y con qué especialidad */
+function wizHeaderSummaryHTML(d) {
+  const person = state.members.find(m => m.id === d.personId);
+  const companion = d.companionId && d.companionId !== 'solo' ? state.members.find(m => m.id === d.companionId) : null;
+  const doctor = d.doctor || suggestDoctorView(d);
+  const avatarColor = person ? person.color : 'var(--accent)';
+  return `
+    <div class="row-wrap" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2, transparent);border:1px solid var(--border);gap:10px;">
+      <span class="person-avatar sm" style="--person-color:${avatarColor}">${esc(person ? person.name[0] : '?')}</span>
+      <div style="min-width:0;flex:1;">
+        <div class="sm-text bold">${esc(person ? person.name : '—')}${d.specialty ? ` <span class="muted" style="font-weight:500;">· ${esc(d.specialty)}</span>` : ''}</div>
+        <div class="xs-text muted">
+          ${companion ? `Acompaña: ${esc(companion.name)}` : 'Va solo/a'}${doctor ? ` · Médico/a: ${esc(doctor)}` : ''}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/* Borrado en bloque desde una cita: todas las de esa especialidad de esa persona, o todas las de la persona */
+function deleteScopeButtonsHTML(a) {
+  const person = state.members.find(m => m.id === a.personId);
+  if (!person) return '';
+  const mine = state.appointments.filter(x => x.personId === a.personId);
+  const sameSpec = a.specialty ? mine.filter(x => x.specialty === a.specialty) : [];
+  return `
+    <div class="stack-sm" style="margin-top:10px;">
+      <span class="field-label">Borrar varias citas de ${esc(person.name)}</span>
+      ${sameSpec.length > 1 ? `
+        <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${person.id}" data-spec="${esc(a.specialty)}">Eliminar todas las de ${esc(a.specialty)} (${sameSpec.length})</button>
+      ` : ''}
+      <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${person.id}">Eliminar todas las citas de ${esc(person.name)} (${mine.length})</button>
+    </div>
+  `;
+}
+
 /* Línea fija bajo los pasos 2 y 3: para quién, con quién y con qué especialidad */
 function wizHeaderSummaryHTML(d) {
   const person = state.members.find(m => m.id === d.personId);
