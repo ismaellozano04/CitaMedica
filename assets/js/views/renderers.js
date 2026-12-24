@@ -437,6 +437,17 @@ function renderApptCard(a) {
   `;
 }
 
+function suggestDoctorView(d) {
+  const m = (state.savedDoctors || []).find(x => x.personId === d.personId && x.specialty === d.specialty);
+  return m ? m.doctor : '';
+}
+
+function suggestRoomView(d) {
+  const key = String(d.hospital || '').trim().toLowerCase();
+  const m = (state.savedRooms || []).find(x => x.hospital.toLowerCase() === key && x.specialty === d.specialty);
+  return m ? m.room : '';
+}
+
 /* Vista 1: Mis citas */
 function renderCitasView() {
   if (!state.members.length) {
@@ -918,15 +929,18 @@ function renderWizardView() {
                 <option value="1" ${d.repeat && d.repeat.every === 1 ? 'selected' : ''}>Cada semana</option>
                 <option value="2" ${d.repeat && d.repeat.every === 2 ? 'selected' : ''}>Cada 2 semanas</option>
                 <option value="4" ${d.repeat && d.repeat.every === 4 ? 'selected' : ''}>Cada 4 semanas</option>
+                <option value="month" ${d.repeat && d.repeat.every === 'month' ? 'selected' : ''}>Cada mes (mismo día)</option>
               </select>
-              ${d.repeat ? `
+              ${d.repeat && d.repeat.every !== 'month' ? `
                 <div class="row-wrap" role="group" aria-label="Días de la semana">
                   ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((label, i) => `
                     <button type="button" class="fpill ${d.repeat.weekdays.includes(i + 1) ? 'on' : ''}" data-action="wiz-repeat-day" data-day="${i + 1}">${label}</button>
                   `).join('')}
                 </div>
+              ` : ''}
+              ${d.repeat ? `
                 <div class="field">
-                  <label class="field-label" for="wizRepeatCount">Número de citas (2–60)</label>
+                  <label class="field-label" for="wizRepeatCount">${d.repeat.every === 'month' ? 'Número de meses (2–60)' : 'Número de citas (2–60)'}</label>
                   <input id="wizRepeatCount" class="input-box" type="number" min="2" max="60" value="${d.repeat.count}" />
                 </div>
               ` : ''}
@@ -957,13 +971,13 @@ function renderWizardView() {
             </div>
             <div class="field">
               <label class="field-label" for="wizRoomInput">Planta o consulta</label>
-              <input id="wizRoomInput" class="input-box" type="text" placeholder="Ej. Planta 2 · Consulta 14" value="${esc(d.room)}" />
+              <input id="wizRoomInput" class="input-box" type="text" placeholder="Ej. Planta 2 · Consulta 14" value="${esc(d.room || suggestRoomView(d))}" />
             </div>
           </div>
 
           <div class="field">
             <label class="field-label" for="wizDoctorInput">Doctor/a</label>
-            <input id="wizDoctorInput" class="input-box" type="text" placeholder="Nombre del médico o especialista" value="${esc(d.doctor)}" />
+            <input id="wizDoctorInput" class="input-box" type="text" placeholder="Nombre del médico o especialista" value="${esc(d.doctor || suggestDoctorView(d))}" />
           </div>
 
           <div class="field">
@@ -1456,6 +1470,37 @@ function renderAjustesView() {
       </div>
 
       ${renderCloudAccessPanel()}
+
+      <!-- Centros, plantas y médicos guardados (editables por si hubo un error) -->
+      <details class="cloud-collapse card" data-section="centers" style="padding:12px;" ${ui.cloudSections.centers ? 'open' : ''}>
+        <summary class="bold sm-text" style="cursor:pointer;">Centros, plantas y médicos guardados</summary>
+        <div class="stack-md" style="padding-top:10px;">
+          <div class="xs-text muted">Galenia recuerda la planta de cada especialidad en cada hospital y el médico de cada persona. Puedes corregirlos aquí. Se guardan solo en este dispositivo.</div>
+          <div class="bold xs-text">Plantas por hospital y especialidad</div>
+          ${(state.savedRooms || []).length ? (state.savedRooms || []).map((r, idx) => `
+            <div class="row-between xs-text" style="gap:8px;">
+              <span style="min-width:0;">${esc(r.hospital)} · ${esc(r.specialty)}</span>
+              <div class="row-wrap">
+                <input id="savedRoom_${idx}" class="input-box" type="text" value="${esc(r.room)}" data-room-idx="${idx}" aria-label="Planta de ${esc(r.specialty)} en ${esc(r.hospital)}" style="width:150px;" />
+                <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-room" data-idx="${idx}">Quitar</button>
+              </div>
+            </div>
+          `).join('') : '<div class="xs-text muted">Aún no hay plantas guardadas. Se guardan al crear citas.</div>'}
+          <div class="bold xs-text">Médicos por persona y especialidad</div>
+          ${(state.savedDoctors || []).length ? (state.savedDoctors || []).map((x, idx) => {
+            const person = state.members.find(m => m.id === x.personId);
+            return `
+              <div class="row-between xs-text" style="gap:8px;">
+                <span style="min-width:0;">${esc(person ? person.name : 'Familiar')} · ${esc(x.specialty)}</span>
+                <div class="row-wrap">
+                  <input id="savedDoctor_${idx}" class="input-box" type="text" value="${esc(x.doctor)}" data-doctor-idx="${idx}" aria-label="Médico de ${esc(x.specialty)}" style="width:150px;" />
+                  <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-doctor" data-idx="${idx}">Quitar</button>
+                </div>
+              </div>
+            `;
+          }).join('') : '<div class="xs-text muted">Aún no hay médicos guardados.</div>'}
+        </div>
+      </details>
 
       <!-- 1. Familiares y fichas médicas -->
       <div class="card stack-md">

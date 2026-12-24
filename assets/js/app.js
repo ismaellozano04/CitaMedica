@@ -224,6 +224,8 @@
           members: [],
           customSpecialties: [],
           savedCenters: [],
+          savedDoctors: [],
+          savedRooms: [],
           appointments: [],
           calendarSyncEnabled: false,
           calendarSyncCalendarId: '',
@@ -531,6 +533,8 @@
             members: [],
             customSpecialties: [],
           savedCenters: [],
+          savedDoctors: [],
+          savedRooms: [],
             appointments: [],
             meds: [],
             vaccines: [],
@@ -1438,6 +1442,38 @@
         render();
       }
 
+      // Médico por persona y especialidad; planta por hospital y especialidad. Ambos se pueden editar en Ajustes.
+      function suggestDoctor(personId, specialty) {
+        const m = (state.savedDoctors || []).find(x => x.personId === personId && x.specialty === specialty);
+        return m ? m.doctor : '';
+      }
+
+      function suggestRoom(hospital, specialty) {
+        const key = String(hospital || '').trim().toLowerCase();
+        const m = (state.savedRooms || []).find(x => x.hospital.toLowerCase() === key && x.specialty === specialty);
+        return m ? m.room : '';
+      }
+
+      function rememberDoctor(personId, specialty, doctor) {
+        const cleanDoctor = String(doctor || '').trim();
+        if (!personId || !specialty || !cleanDoctor) return;
+        if (!Array.isArray(state.savedDoctors)) state.savedDoctors = [];
+        const existing = state.savedDoctors.find(x => x.personId === personId && x.specialty === specialty);
+        if (existing) existing.doctor = cleanDoctor;
+        else state.savedDoctors.push({ personId, specialty, doctor: cleanDoctor });
+      }
+
+      function rememberRoom(hospital, specialty, room) {
+        const cleanHospital = String(hospital || '').trim();
+        const cleanRoom = String(room || '').trim();
+        if (!cleanHospital || !specialty || !cleanRoom) return;
+        if (!Array.isArray(state.savedRooms)) state.savedRooms = [];
+        const key = cleanHospital.toLowerCase();
+        const existing = state.savedRooms.find(x => x.hospital.toLowerCase() === key && x.specialty === specialty);
+        if (existing) existing.room = cleanRoom;
+        else state.savedRooms.push({ hospital: cleanHospital, specialty, room: cleanRoom });
+      }
+
       // Recuerda hospitales y teléfonos ya usados. El médico no se guarda: cambia entre citas.
       function rememberCenter(name, phone) {
         const cleanName = String(name || '').trim();
@@ -1458,6 +1494,17 @@
         const rep = base.repeat;
         const [y, m, dd] = base.date.split('-').map(Number);
         const start = new Date(Date.UTC(y, m - 1, dd));
+        if (rep.every === 'month') {
+          // Mismo día cada mes; si el mes no tiene ese día, se usa el último día del mes.
+          const monthDates = [];
+          for (let i = 0; i < rep.count; i++) {
+            const target = new Date(Date.UTC(y, m - 1 + i, 1));
+            const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+            const day = Math.min(dd, lastDay);
+            monthDates.push(new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), day)).toISOString().slice(0, 10));
+          }
+          return monthDates;
+        }
         const startWeekday = ((start.getUTCDay() + 6) % 7) + 1;
         const days = rep.weekdays && rep.weekdays.length ? rep.weekdays : [startWeekday];
         const startMonday = new Date(start);
@@ -1489,6 +1536,10 @@
         }
 
         const person = getMember(d.personId);
+        if (!d.doctor || !d.doctor.trim()) d.doctor = suggestDoctor(d.personId, d.specialty) || d.doctor || '';
+        if (!d.room || !d.room.trim()) d.room = suggestRoom(d.hospital, d.specialty) || d.room || '';
+        rememberDoctor(d.personId, d.specialty, d.doctor);
+        rememberRoom(d.hospital, d.specialty, d.room);
         let createdIds = [d.id];
         if (ui.wizardEditId) {
           const idx = state.appointments.findIndex(a => a.id === ui.wizardEditId);

@@ -1282,6 +1282,25 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'export-personal-data') {
+    openDialog({
+      title: 'Exportación cifrada',
+      body: 'Por seguridad, tus datos solo se exportan como copia cifrada con una frase secreta. Ve a Ajustes, en «Copia cifrada», y crea la copia desde ahí. Sin la frase no se puede abrir.'
+    });
+    return;
+  }
+  if (action === 'remove-room') {
+    state.savedRooms.splice(Number(target.dataset.idx), 1);
+    await saveState();
+    render();
+    return;
+  }
+  if (action === 'remove-doctor') {
+    state.savedDoctors.splice(Number(target.dataset.idx), 1);
+    await saveState();
+    render();
+    return;
+  }
+  if (action === 'export-personal-data-legacy') {
     requireAdminAuth('Exportar datos personales', 'Autoriza la exportación JSON con el PIN de administrador', async () => {
       try {
         await exportPersonalData();
@@ -1545,16 +1564,27 @@ document.addEventListener('change', async (e) => {
   if (el.id === 'wizDateInput') { ui.wizardData.date = el.value; render(); return; }
   if (el.id === 'wizTimeSelect') { ui.wizardData.time = el.value; return; }
   if (el.id === 'wizRepeatSelect') {
-    const every = Number(el.value);
     const d = ui.wizardData;
-    if (!every) {
+    if (el.value === '0') {
       d.repeat = null;
+    } else if (el.value === 'month') {
+      d.repeat = { every: 'month', weekdays: [], count: 12 };
     } else {
       const [y, m, dd] = d.date.split('-').map(Number);
       const weekday = ((new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7) + 1;
-      d.repeat = { every, weekdays: [weekday], count: 8 };
+      d.repeat = { every: Number(el.value), weekdays: [weekday], count: 8 };
     }
     render();
+    return;
+  }
+  if (el.dataset.roomIdx !== undefined) {
+    const r = state.savedRooms[Number(el.dataset.roomIdx)];
+    if (r) { r.room = el.value; scheduleDebouncedSave(); }
+    return;
+  }
+  if (el.dataset.doctorIdx !== undefined) {
+    const x = state.savedDoctors[Number(el.dataset.doctorIdx)];
+    if (x) { x.doctor = el.value; scheduleDebouncedSave(); }
     return;
   }
   if (el.id === 'wizRepeatCount' && ui.wizardData.repeat) {
