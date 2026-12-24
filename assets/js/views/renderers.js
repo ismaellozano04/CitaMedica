@@ -1079,20 +1079,22 @@ function deleteScopeButtonsHTML(a) {
   `;
 }
 
-/* Tarjeta fija bajo los pasos 2 y 3: para quién, con quién y con qué especialidad */
+/* Tarjeta fija bajo los pasos 2 y 3: quién, con quién y especialidad. Al pulsarla vuelve al paso 1 para cambiarlo. */
 function wizHeaderSummaryHTML(d) {
   const person = state.members.find(m => m.id === d.personId);
   const companion = d.companionId && d.companionId !== 'solo' ? state.members.find(m => m.id === d.companionId) : null;
   const doctor = d.doctor || suggestDoctorView(d);
-  const avatarColor = person ? person.color : 'var(--accent)';
+  const avatar = (m) => `<span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>`;
   return `
-    <div class="row-wrap" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2, transparent);border:1px solid var(--border);gap:10px;">
-      <span class="person-avatar sm" style="--person-color:${avatarColor}">${esc(person ? person.name[0] : '?')}</span>
-      <div style="min-width:0;flex:1;">
-        <div class="sm-text bold">${esc(person ? person.name : '—')}${d.specialty ? ` <span class="muted" style="font-weight:500;">· ${esc(d.specialty)}</span>` : ''}</div>
-        <div class="xs-text muted">${companion ? `Acompaña: ${esc(companion.name)}` : 'Va solo/a'}${doctor ? ` · Médico/a: ${esc(doctor)}` : ''}</div>
-      </div>
-    </div>
+    <button type="button" data-action="wiz-step" data-step="1" aria-label="Cambiar paciente, acompañante o especialidad"
+      style="display:flex;width:100%;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--surface-2, transparent);border:1px solid var(--border);color:inherit;text-align:left;cursor:pointer;">
+      ${person ? avatar(person) : ''}
+      <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;">
+        <span class="sm-text bold">${esc(person ? person.name : '—')}${companion ? ` <span class="muted" style="font-weight:500;">con ${esc(companion.name)}</span>` : ' <span class="muted" style="font-weight:500;">· va solo/a</span>'}</span>
+        <span class="xs-text muted">${d.specialty ? esc(d.specialty) : 'Sin especialidad'}${doctor ? ` · ${esc(doctor)}` : ''}</span>
+      </span>
+      <span class="xs-text bold" style="color:var(--accent, var(--primary, inherit));white-space:nowrap;">Cambiar ›</span>
+    </button>
   `;
 }
 
