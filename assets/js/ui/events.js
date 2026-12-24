@@ -836,7 +836,14 @@ document.addEventListener('click', async (e) => {
     render();
     return;
   }
-  if (action === 'wiz-step') { ui.wizardStep = Number(target.dataset.step); render(); return; }
+  if (action === 'wiz-step') {
+    ui.wizardStep = Number(target.dataset.step);
+    render();
+    // Cada paso empieza arriba, para no tener que subir a mano.
+    window.scrollTo(0, 0);
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    return;
+  }
   if (action === 'wiz-toggle-doc') { const i = Number(target.dataset.idx); ui.wizardData.docs[i].checked = !ui.wizardData.docs[i].checked; render(); return; }
   if (action === 'wiz-del-doc') { ui.wizardData.docs.splice(Number(target.dataset.idx), 1); render(); return; }
   if (action === 'wiz-add-doc') {
