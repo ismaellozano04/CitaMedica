@@ -34,6 +34,10 @@
         // La tarjeta sanitaria nunca sale del dispositivo.
         members: (state.members || []).map(({ healthCard, ...member }) => member),
         customSpecialties: state.customSpecialties,
+        // Centros, plantas y médicos: se comparten solo dentro de la familia cifrada.
+        savedCenters: Array.isArray(state.savedCenters) ? state.savedCenters : [],
+        savedDoctors: Array.isArray(state.savedDoctors) ? state.savedDoctors : [],
+        savedRooms: Array.isArray(state.savedRooms) ? state.savedRooms : [],
         appointments: state.appointments,
         meds: state.meds,
         vaccines: state.vaccines,

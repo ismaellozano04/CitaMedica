@@ -1569,7 +1569,7 @@ function renderAjustesView() {
       <details class="cloud-collapse card" data-section="centers" style="padding:12px;" ${ui.cloudSections.centers ? 'open' : ''}>
         <summary class="bold sm-text" style="cursor:pointer;">Centros, plantas y médicos guardados</summary>
         <div class="stack-md" style="padding-top:10px;">
-          <div class="xs-text muted">Galenia recuerda la planta de cada especialidad en cada hospital y el médico de cada persona. Puedes corregirlos aquí. Se guardan solo en este dispositivo.</div>
+          <div class="xs-text muted">Galenia recuerda la planta de cada especialidad en cada hospital y el médico de cada persona. Puedes corregirlos aquí. Se comparten con tu familia dentro del cifrado; la tarjeta sanitaria no sale nunca de este dispositivo.</div>
           <div class="bold xs-text">Plantas por hospital y especialidad</div>
           ${(state.savedRooms || []).length ? (state.savedRooms || []).map((r, idx) => `
             <div class="row-between xs-text" style="gap:8px;">
