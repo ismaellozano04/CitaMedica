@@ -1164,7 +1164,7 @@ function renderMedicacionView() {
           <input name="medName" class="input-box" type="text" placeholder="Medicamento y dosis (ej. Ibuprofeno 600)" required aria-label="Nombre del medicamento" />
           <div class="row-between">
             <input name="medSched" class="input-box" type="text" placeholder="Pauta (ej. 1 cada 8h)" aria-label="Pauta horaria" />
-            <button type="submit" class="btn btn-primary btn-sm">+ Guardar</button>
+            <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Guardar</button>
           </div>
         </form>
       ` : ''}
@@ -1554,6 +1554,17 @@ function renderAjustesView() {
 
       ${renderCloudAccessPanel()}
 
+      <!-- Recordatorios de cita (solo app instalada) -->
+      <div class="card" style="padding:12px 15px;">
+        <div class="row-between" style="gap:10px;">
+          <div style="min-width:0;">
+            <div class="bold sm-text">Recordatorios de cita</div>
+            <div class="xs-text muted">Aviso el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación.</div>
+          </div>
+          <button type="button" class="btn ${state.remindersEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-reminders">${state.remindersEnabled ? 'Desactivar' : 'Activar'}</button>
+        </div>
+      </div>
+
       <!-- Centros, plantas y médicos guardados (editables por si hubo un error) -->
       <details class="cloud-collapse card" data-section="centers" style="padding:12px;" ${ui.cloudSections.centers ? 'open' : ''}>
         <summary class="bold sm-text" style="cursor:pointer;">Centros, plantas y médicos guardados</summary>
@@ -1897,39 +1908,6 @@ function renderAjustesView() {
               <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="erase-all-data">
                 Borrar todos los datos
               </button>
-            </div>
-          </div>
-        ` : ''}
-      </div>
-
-      <!-- 3. Código local y almacenamiento del dispositivo -->
-      <div class="card stack-md">
-        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accKeyOpen" aria-expanded="${ui.accKeyOpen}">
-          <div class="row-wrap">
-            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.key}</span>
-            <div>
-              <div class="bold sm-text">Código local y datos del dispositivo</div>
-              <div class="xs-text muted">Código local: <strong>${esc(state.familyCode)}</strong> · No concede acceso a una familia compartida</div>
-            </div>
-          </div>
-          <span class="accordion-chevron ${ui.accKeyOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
-        </button>
-
-        ${ui.accKeyOpen ? `
-          <div class="stack-md" style="padding-top:10px;border-top:1px solid var(--border);">
-            <div class="field">
-              <label class="field-label" for="familyCodeEditInput">
-                <span>Código familiar (${FAMILY_CODE_MIN}–${FAMILY_CODE_MAX} caracteres)</span>
-                <span id="settingsCodeCounter" class="xs-text">${codeLen}/${FAMILY_CODE_MAX} · Mín. ${FAMILY_CODE_MIN}</span>
-              </label>
-              <div class="row-between">
-                <input id="familyCodeEditInput" class="input-box bold" type="text" minlength="${FAMILY_CODE_MIN}" maxlength="${FAMILY_CODE_MAX}" value="${esc(state.familyCode)}" style="letter-spacing:0.05em;text-transform:uppercase;" />
-                <button type="button" class="btn btn-primary btn-sm" data-action="save-family-code">Guardar</button>
-              </div>
-            </div>
-
-            <div class="cloud-consent-box xs-text">
-              El código local no separa familias ni autentica a nadie. Para compartir datos entre dispositivos, inicia sesión y abre la familia correspondiente en «Cuenta y sincronización familiar». Usa una frase de cifrado distinta por familia; no se guarda ni se puede recuperar.
             </div>
           </div>
         ` : ''}

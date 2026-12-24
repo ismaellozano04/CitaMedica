@@ -1336,21 +1336,27 @@ document.addEventListener('click', async (e) => {
     render();
     return;
   }
-  if (action === 'export-personal-data-legacy') {
-    requireAdminAuth('Exportar datos personales', 'Autoriza la exportación JSON con el PIN de administrador', async () => {
-      try {
-        await exportPersonalData();
-        showSyncToast('Datos personales exportados ✓');
-      } catch (error) {
-        openDialog({
-          title: 'No se pudieron exportar los datos',
-          body: `Comprueba el almacenamiento o las aplicaciones disponibles para compartir. ${error.message}`
-        });
+  if (action === 'toggle-reminders') {
+    const platform = window.GaleniaPlatform;
+    if (!platform || !platform.isNative) {
+      openDialog({ title: 'Recordatorios', body: 'Los recordatorios solo funcionan en la app instalada en el móvil.' });
+      return;
+    }
+    if (!state.remindersEnabled) {
+      const granted = await platform.requestReminderPermission();
+      if (!granted) {
+        openDialog({ title: 'Sin permiso de notificaciones', body: 'Activa las notificaciones de Galenia en los ajustes del móvil para recibir recordatorios.' });
+        return;
       }
-    });
+      state.remindersEnabled = true;
+    } else {
+      state.remindersEnabled = false;
+      await platform.replaceReminders([]);
+    }
+    await saveState();
+    render();
     return;
   }
-
   if (action === 'leave-family') {
     openDialog({
       title: 'Salir de esta familia',

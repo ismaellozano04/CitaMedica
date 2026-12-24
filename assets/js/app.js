@@ -2256,9 +2256,50 @@
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
       });
+      // Recordatorios: el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación (se ve en pantalla de bloqueo).
+      let lastReminderKey = '';
+      function buildReminderItems() {
+        const now = Date.now();
+        const items = [];
+        const hashId = (text) => {
+          let h = 0;
+          for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
+          return (Math.abs(h) % 2000000000) + 1;
+        };
+        for (const a of state.appointments) {
+          if (a.done || !a.date || !a.time) continue;
+          const [y, m, dd] = a.date.split('-').map(Number);
+          const [hh, mm] = a.time.split(':').map(Number);
+          const when = new Date(y, m - 1, dd, hh, mm).getTime();
+          const candidates = [
+            { kind: 'dia-antes', at: new Date(y, m - 1, dd - 1, 20, 0).getTime(), title: 'Mañana tienes una cita médica', body: `Cita a las ${a.time} h. Abre Galenia para ver los detalles.` },
+            { kind: 'dos-horas', at: when - 2 * 3600000, title: 'En 2 horas tienes una cita médica', body: `Cita a las ${a.time} h. Abre Galenia para ver los detalles.` }
+          ];
+          for (const c of candidates) {
+            if (c.at > now) items.push({ id: hashId(`${a.id}|${c.kind}`), title: c.title, body: c.body, at: new Date(c.at) });
+          }
+        }
+        return items;
+      }
+
+      function syncReminders() {
+        const platform = window.GaleniaPlatform;
+        if (!platform || !platform.isNative) return;
+        if (!state.remindersEnabled) {
+          lastReminderKey = '';
+          return;
+        }
+        const items = buildReminderItems();
+        const key = JSON.stringify(items.map(i => [i.id, i.at.getTime(), i.title]));
+        if (key === lastReminderKey) return;
+        lastReminderKey = key;
+        platform.replaceReminders(items).catch(error => console.error('No se pudieron programar los recordatorios.', error));
+      }
+
       function render() {
         try {
           applyPreferences();
+          syncReminders();
           const root = document.getElementById('app');
           if (!root) return;
           if (!state.gdprAccepted) {
