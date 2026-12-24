@@ -754,13 +754,16 @@ document.addEventListener('click', async (e) => {
 
   if (action === 'delete-person-appts') {
     const personId = target.dataset.person;
+    const spec = target.dataset.spec || '';
     const person = state.members.find(m => m.id === personId);
-    const mine = state.appointments.filter(a => a.personId === personId);
+    const mine = state.appointments.filter(a => a.personId === personId && (!spec || a.specialty === spec));
     if (!person || !mine.length) return;
     openDialog({
-      title: 'Eliminar todas las citas',
-      body: `¿Seguro que quieres eliminar las ${mine.length} citas de ${person.name}? Se quitarán también de la agenda del calendario. Esta acción no se puede deshacer.`,
-      confirmLabel: 'Eliminar todas',
+      title: spec ? `Eliminar citas de ${spec}` : 'Eliminar todas las citas',
+      body: spec
+        ? `¿Seguro que quieres eliminar las ${mine.length} citas de ${spec} de ${person.name}? Se quitarán también de la agenda del calendario. Esta acción no se puede deshacer.`
+        : `¿Seguro que quieres eliminar las ${mine.length} citas de ${person.name}? Se quitarán también de la agenda del calendario. Esta acción no se puede deshacer.`,
+      confirmLabel: spec ? 'Eliminar citas' : 'Eliminar todas',
       danger: true,
       onConfirm: async () => {
         const failed = [];
@@ -770,7 +773,7 @@ document.addEventListener('click', async (e) => {
         const removedIds = new Set(mine.map(a => a.id).filter(id => !failed.includes(id)));
         state.appointments = state.appointments.filter(a => !removedIds.has(a.id));
         ui.selectedApptId = null;
-        addAudit(`Citas eliminadas de ${person.name}: ${removedIds.size}`);
+        addAudit(`Citas eliminadas de ${person.name}${spec ? ` (${spec})` : ''}: ${removedIds.size}`);
         await saveState();
         render();
         if (failed.length) window.alert(`No se pudieron quitar ${failed.length} citas del calendario. Siguen en la app.`);

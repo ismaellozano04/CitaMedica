@@ -569,8 +569,15 @@ function renderCitasView() {
       </div>
       ${ui.filterPerson !== 'all' && state.members.find(m => m.id === ui.filterPerson) ? (() => {
         const sel = state.members.find(m => m.id === ui.filterPerson);
-        const n = state.appointments.filter(a => a.personId === sel.id).length;
-        return `<button type="button" class="btn btn-danger-soft btn-block" data-action="delete-person-appts" data-person="${sel.id}" ${n ? '' : 'disabled'}>Eliminar todas las citas de ${esc(sel.name)} (${n})</button>`;
+        const mine = state.appointments.filter(a => a.personId === sel.id);
+        const specs = [...new Set(mine.map(a => a.specialty).filter(Boolean))];
+        return `
+          <div class="stack-sm">
+            ${specs.map(sp => `
+              <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${sel.id}" data-spec="${esc(sp)}">Eliminar citas de ${esc(sp)} de ${esc(sel.name)} (${mine.filter(a => a.specialty === sp).length})</button>
+            `).join('')}
+            <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${sel.id}" ${mine.length ? '' : 'disabled'}>Eliminar todas las citas de ${esc(sel.name)} (${mine.length})</button>
+          </div>`;
       })() : ''}
 
       ${selectedMember ? `
