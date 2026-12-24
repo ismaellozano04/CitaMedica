@@ -5,15 +5,10 @@
 function generateRandomCode(prefix) {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const bytes = new Uint8Array(8);
-  try {
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(bytes);
-    } else {
-      for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 256);
-    }
-  } catch (e) {
-    for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 256);
+  if (!window.crypto || !window.crypto.getRandomValues) {
+    throw new Error('Este dispositivo no tiene generador seguro de números aleatorios.');
   }
+  window.crypto.getRandomValues(bytes);
   let part1 = '';
   let part2 = '';
   for (let i = 0; i < 4; i++) part1 += chars[bytes[i] % chars.length];
@@ -178,15 +173,10 @@ async function sha256Hex(text) {
 
 function randomSaltHex() {
   const bytes = new Uint8Array(16);
-  try {
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(bytes);
-    } else {
-      for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
-    }
-  } catch (e) {
-    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  if (!window.crypto || !window.crypto.getRandomValues) {
+    throw new Error('Este dispositivo no tiene generador seguro de números aleatorios.');
   }
+  window.crypto.getRandomValues(bytes);
   return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
