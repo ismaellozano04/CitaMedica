@@ -838,6 +838,7 @@ function renderWizardView() {
           <div class="step-bar ${ui.wizardStep >= 2 ? 'on' : ''}"></div>
           <div class="step-bar ${ui.wizardStep >= 3 ? 'on' : ''}"></div>
         </div>
+        ${ui.wizardStep >= 2 ? wizHeaderSummaryHTML(d) : ''}
       </div>
 
       ${ui.wizardStep === 1 ? `
@@ -1063,6 +1064,20 @@ function renderWizardView() {
       ` : ''}
     </div>
   `;
+}
+
+/* Línea fija bajo los pasos 2 y 3: para quién, con quién y con qué especialidad */
+function wizHeaderSummaryHTML(d) {
+  const person = state.members.find(m => m.id === d.personId);
+  const companion = d.companionId && d.companionId !== 'solo' ? state.members.find(m => m.id === d.companionId) : null;
+  const doctor = d.doctor || suggestDoctorView(d);
+  const parts = [
+    `<strong>${esc(person ? person.name : '—')}</strong>`,
+    companion ? `acompaña ${esc(companion.name)}` : 'va solo/a',
+    doctor ? `con ${esc(doctor)}` : '',
+    d.specialty ? esc(d.specialty) : ''
+  ].filter(Boolean);
+  return `<div class="xs-text" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--surface-2, transparent);">${parts.join(' · ')}</div>`;
 }
 
 /* Resumen de la cita en el paso 3: quién, con quién y cuándo, con botones para cambiarlo */
