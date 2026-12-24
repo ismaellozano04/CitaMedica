@@ -1298,7 +1298,7 @@ function renderCloudAccessPanel() {
          <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
        `}
 
-       <details class="cloud-collapse" style="padding-top:10px;border-top:1px solid var(--border);" ${state.activeFamilyId ? '' : 'open'}>
+       <details class="cloud-collapse" data-section="createFamily" style="padding-top:10px;border-top:1px solid var(--border);" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
        <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
        <div class="xs-text muted">Crea un espacio nuevo y vacío, cifrado con su propia frase. No copia los datos de la familia abierta.</div>
        <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;">
@@ -1325,8 +1325,9 @@ function renderCloudAccessPanel() {
        </form>
        </details>
 
-       <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-         <div class="bold xs-text">Aceptar invitación</div>
+       <details class="cloud-collapse" data-section="accept" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.accept ? 'open' : ''}>
+       <summary class="bold xs-text" style="cursor:pointer;">Aceptar invitación</summary>
+       <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;">
          <div class="field">
            <label class="field-label" for="cloudInviteTokenInput">Código de invitación recibido por correo o mensaje</label>
            <input id="cloudInviteTokenInput" class="input-box" type="text" inputmode="text" autocomplete="off" required />
@@ -1334,10 +1335,12 @@ function renderCloudAccessPanel() {
          <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Aceptar invitación</button>
          <div class="xs-text muted">Debes iniciar sesión con el correo al que se envió la invitación. Después, necesitarás la frase de cifrado que te comparta el administrador.</div>
        </form>
+       </details>
 
        ${state.activeFamilyId && ui.cloudUnlocked && ui.cloudActiveRole === 'owner' ? `
-         <form id="cloudInviteForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-           <div class="bold xs-text">Invitar a esta familia</div>
+         <details class="cloud-collapse" data-section="invite" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.invite ? 'open' : ''}>
+         <summary class="bold xs-text" style="cursor:pointer;">Invitar a esta familia</summary>
+         <form id="cloudInviteForm" class="stack-sm" style="padding-top:10px;">
            <div class="field">
              <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
              <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
@@ -1351,6 +1354,7 @@ function renderCloudAccessPanel() {
              </div>
            ` : ''}
          </form>
+         </details>
        ` : ''}
      ` : ''}
 

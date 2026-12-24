@@ -176,6 +176,12 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* Event Delegation */
+// Recuerda si cada bloque plegable de familia está abierto, para que un re-render no lo cambie.
+document.addEventListener('toggle', (e) => {
+  const section = e.target && e.target.dataset ? e.target.dataset.section : '';
+  if (section && ui.cloudSections) ui.cloudSections[section] = e.target.open;
+}, true);
+
 document.addEventListener('click', async (e) => {
   const target = e.target.closest('[data-action]');
   if (!target) return;

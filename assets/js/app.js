@@ -310,6 +310,7 @@
         cloudPassphrase: '',
         cloudShowPassphrase: false,
         cloudMembers: [],
+        cloudSections: {},
         cloudInvites: [],
         cloudConfigured: !!supabaseBridge?.configured,
         cloudConfigError: supabaseBridge?.configurationError || '',
