@@ -1422,7 +1422,16 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'cloudPassphraseInput') { ui.cloudPassphrase = el.value; return; }
   if (el.id === 'wizCustomSpecInput') { ui.otherCustomText = el.value; ui.wizardData.specialty = el.value; return; }
-  if (el.id === 'wizHospitalInput') { ui.wizardData.hospital = el.value; return; }
+  if (el.id === 'wizHospitalInput') {
+    ui.wizardData.hospital = el.value;
+    const match = (state.savedCenters || []).find(c => c.name.toLowerCase() === el.value.trim().toLowerCase());
+    if (match && match.phone) {
+      ui.wizardData.phone = match.phone;
+      const phoneEl = document.getElementById('wizPhoneInput');
+      if (phoneEl) phoneEl.value = match.phone;
+    }
+    return;
+  }
   if (el.id === 'wizPhoneInput') { ui.wizardData.phone = el.value; return; }
   if (el.id === 'wizRoomInput') { ui.wizardData.room = el.value; return; }
   if (el.id === 'wizDoctorInput') { ui.wizardData.doctor = el.value; return; }

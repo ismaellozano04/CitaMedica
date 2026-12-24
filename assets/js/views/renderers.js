@@ -561,7 +561,7 @@ function renderCitasView() {
           ${ui.expandedMedicalId === selectedMember.id ? `
             <div class="sm-text sensitive stack-xs" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
               <div class="row-between">
-                <span><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
+                <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
                 <div class="row-wrap">
                   <button type="button" class="btn btn-secondary btn-xs" data-action="open-cip-person" data-person="${selectedMember.id}">Mostrar grande</button>
                   ${selectedMember.healthCard ? `<button type="button" class="btn btn-secondary btn-xs" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}">Copiar</button>` : ''}
@@ -634,7 +634,7 @@ function renderApptDetail() {
               <div class="row-wrap" style="margin-top:4px;">
                 <span class="person-avatar xs" style="--person-color:${p.color}">${esc(p.name[0])}</span>
                 <span class="bold sm-text">${esc(p.name)}</span>
-                ${p.healthCard ? `<button type="button" class="companion-chip" data-action="open-cip-person" data-person="${p.id}">Tarjeta: ${esc(p.healthCard)}</button>` : ''}
+                ${p.healthCard ? `<button type="button" class="companion-chip sensitive" data-action="open-cip-person" data-person="${p.id}">Tarjeta: ${esc(p.healthCard)}</button>` : ''}
               </div>
             </div>
           </div>
@@ -914,7 +914,8 @@ function renderWizardView() {
 
           <div class="field">
             <label class="field-label" for="wizHospitalInput">Hospital o Centro médico</label>
-            <input id="wizHospitalInput" class="input-box" type="text" placeholder="Hospital Universitario, Centro de salud..." value="${esc(d.hospital)}" />
+            <input id="wizHospitalInput" class="input-box" type="text" list="savedCentersList" autocomplete="off" placeholder="Hospital Universitario, Centro de salud..." value="${esc(d.hospital)}" />
+            <datalist id="savedCentersList">${(state.savedCenters || []).map(c => `<option value="${esc(c.name)}"></option>`).join('')}</datalist>
           </div>
 
           <div class="datetime-row">
@@ -1510,7 +1511,7 @@ function renderAjustesView() {
               </div>
               <input id="newMemberEmailInput" class="input-box sensitive" type="email" autocomplete="email" placeholder="Correo para invitaciones (opcional)" value="${esc(ui.newMemberEmail)}" aria-label="Correo electrónico del nuevo familiar" />
               <div class="datetime-row">
-                <input id="newMemberCardInput" class="input-box" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
+                <input id="newMemberCardInput" class="input-box sensitive" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
                 <input id="newMemberAllergiesInput" class="input-box" type="text" placeholder="Alergias (ej. Ninguna)" value="${esc(ui.newMemberAllergies)}" aria-label="Alergias" />
               </div>
               <div class="member-add-actions">

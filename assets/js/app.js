@@ -223,6 +223,7 @@
           updatedAt: Date.now(),
           members: [],
           customSpecialties: [],
+          savedCenters: [],
           appointments: [],
           calendarSyncEnabled: false,
           calendarSyncCalendarId: '',
@@ -527,6 +528,7 @@
           ? Object.assign({}, state, {
             members: [],
             customSpecialties: [],
+          savedCenters: [],
             appointments: [],
             meds: [],
             vaccines: [],
@@ -1302,7 +1304,7 @@
 
             <div class="card stack-sm" style="text-align:center;">
               <div class="xs-text muted bold">País/región y número de tarjeta de ${esc(m.name)}</div>
-              <div class="cip-big-code">${esc(m.healthCard || 'Sin número registrado')}</div>
+              <div class="cip-big-code sensitive">${esc(m.healthCard || 'Sin número registrado')}</div>
               <div class="row-between xs-text muted" style="padding-top:4px;">
                 <span>Grupo: <strong>${esc(m.blood || '—')}</strong></span>
                 <span>Alergias: <strong>${esc(m.allergies || 'Ninguna')}</strong></span>
@@ -1362,7 +1364,7 @@
                   <div class="sm-text stack-xs" style="margin-top:8px;">
                     <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(m.allergies || 'Ninguna conocida')}</strong></div>
                     <div class="row-between">
-                      <span><span class="muted">Tarjeta local:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
+                      <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
                       ${m.healthCard ? `<button type="button" class="btn btn-secondary btn-xs no-print" data-action="copy-text" data-text="${esc(m.healthCard)}">Copiar</button>` : ''}
                     </div>
                     <div><span class="muted">Notas médicas:</span> ${esc(m.conditions || 'Sin notas')}</div>
@@ -1434,6 +1436,21 @@
         render();
       }
 
+      // Recuerda hospitales y teléfonos ya usados. El médico no se guarda: cambia entre citas.
+      function rememberCenter(name, phone) {
+        const cleanName = String(name || '').trim();
+        if (!cleanName) return;
+        const cleanPhone = String(phone || '').trim();
+        if (!Array.isArray(state.savedCenters)) state.savedCenters = [];
+        const existing = state.savedCenters.find(c => c.name.toLowerCase() === cleanName.toLowerCase());
+        if (existing) {
+          if (cleanPhone) existing.phone = cleanPhone;
+          return;
+        }
+        state.savedCenters.push({ name: cleanName, phone: cleanPhone });
+        if (state.savedCenters.length > 30) state.savedCenters.splice(0, state.savedCenters.length - 30);
+      }
+
       async function saveWizardAppt() {
         const d = ui.wizardData;
         if (ui.otherSpecMode && ui.otherCustomText.trim()) {
@@ -1456,6 +1473,7 @@
           state.appointments.push(d);
           addAudit(`Nueva cita: ${d.specialty} (${person.name})`);
         }
+        rememberCenter(d.hospital, d.phone);
         await saveState();
         await syncAppointmentToCalendar(d.id);
 
