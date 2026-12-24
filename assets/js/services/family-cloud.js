@@ -310,7 +310,50 @@
       return revision;
     }
 
+    const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    function normalizeJoinCode(code) {
+      return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+
+    function generateJoinCode() {
+      if (!window.crypto || !window.crypto.getRandomValues) {
+        throw new Error('Este dispositivo no puede generar un código seguro.');
+      }
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      // 32 caracteres: cada byte mapea sin sesgo porque 256 es múltiplo de 32.
+      const chars = Array.from(bytes, b => JOIN_CODE_ALPHABET[b % 32]).join('');
+      return chars.match(/.{1,4}/g).join('-');
+    }
+
+    async function createJoinCode(familyId) {
+      requireClient();
+      const code = generateJoinCode();
+      const codeHash = await security.sha256Hex(normalizeJoinCode(code));
+      const { error } = await client.rpc('set_family_join_code', {
+        p_family_id: familyId,
+        p_code_hash: codeHash
+      });
+      if (error) throw error;
+      return code;
+    }
+
+    async function joinWithCode(code) {
+      requireClient();
+      const clean = normalizeJoinCode(code);
+      if (clean.length !== 16) {
+        throw new Error('El código de familia tiene 16 caracteres.');
+      }
+      const codeHash = await security.sha256Hex(clean);
+      const { data, error } = await client.rpc('join_family_with_code', { p_code_hash: codeHash });
+      if (error) throw error;
+      return data;
+    }
+
     return Object.freeze({
+      createJoinCode,
+      joinWithCode,
       listFamilies,
       createFamily,
       loadFamily,

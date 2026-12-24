@@ -311,6 +311,7 @@
         cloudShowPassphrase: false,
         cloudMembers: [],
         cloudSections: {},
+        cloudLastJoinCode: '',
         cloudInvites: [],
         cloudConfigured: !!supabaseBridge?.configured,
         cloudConfigError: supabaseBridge?.configurationError || '',
@@ -670,6 +671,19 @@
         ui.cloudMessage = 'Frase de cifrado cambiada. Comparte la frase nueva solo con quien deba seguir dentro.';
       }
 
+      async function createCloudJoinCode() {
+        if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede generar el código.');
+        ui.cloudLastJoinCode = await familyCloud.createJoinCode(state.activeFamilyId);
+        ui.cloudMessage = 'Código generado. Quien lo tenga puede unirse, pero necesita la frase de cifrado para abrir la familia. Si se filtra, genera uno nuevo.';
+      }
+
+      async function joinCloudFamilyWithCode(code) {
+        const familyId = await familyCloud.joinWithCode(code);
+        ui.cloudFamilies = await familyCloud.listFamilies();
+        ui.cloudSelectedFamilyId = familyId;
+        ui.cloudMessage = 'Te has unido a la familia. Ábrela con su frase de cifrado.';
+      }
+
       async function createCloudInvite(email) {
         if (!state.activeFamilyId || !ui.cloudUnlocked) throw new Error('Abre primero la familia que quieres compartir.');
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede invitar a personas.');
@@ -780,6 +794,7 @@
         ui.cloudUnlocked = false;
         ui.cloudPassphrase = '';
         ui.cloudShowPassphrase = false;
+        ui.cloudLastJoinCode = '';
         ui.cloudActiveRole = '';
       }
 
@@ -2177,7 +2192,7 @@
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
           areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
           randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
-          acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase,
+          acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,

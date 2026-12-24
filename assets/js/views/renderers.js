@@ -1263,6 +1263,17 @@ function renderCloudAccessPanel() {
           <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la frase de cifrado si ya no debe leer la familia.</div>
         </div>
         ${ui.cloudActiveRole === 'owner' ? `
+          <div class="stack-xs" style="padding-top:10px;border-top:1px solid var(--border);">
+            <span class="bold xs-text">Código de familia para unirse</span>
+            <div class="xs-text muted">Quien tenga este código puede unirse a la familia, pero necesita la frase de cifrado para abrirla.</div>
+            ${ui.cloudLastJoinCode ? `
+              <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastJoinCode)}</code>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.cloudLastJoinCode)}">Copiar código</button>
+            ` : ''}
+            <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-generate-join-code" ${ui.cloudBusy ? 'disabled' : ''} style="align-self:flex-start;">${ui.cloudLastJoinCode ? 'Generar código nuevo' : 'Generar código'}</button>
+          </div>
+        ` : ''}
+        ${ui.cloudActiveRole === 'owner' ? `
           <form id="cloudChangePassphraseForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
             <details>
               <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
@@ -1322,6 +1333,17 @@ function renderCloudAccessPanel() {
              : 'Confirmo que quiero subir a Supabase los datos locales actuales, cifrados con esta frase.'}</span>
          </label>
          <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy || cannotCreateFamily ? 'disabled' : ''}>${state.activeFamilyId ? 'Crear familia vacía' : 'Crear familia y sincronizar estos datos'}</button>
+       </form>
+       </details>
+
+       <details class="cloud-collapse" data-section="join" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.join ? 'open' : ''}>
+       <summary class="bold xs-text" style="cursor:pointer;">Unirse con código de familia</summary>
+       <form id="cloudJoinForm" class="stack-sm" style="padding-top:10px;">
+         <div class="field">
+           <label class="field-label" for="cloudJoinCodeInput">Código de familia (16 caracteres)</label>
+           <input id="cloudJoinCodeInput" class="input-box" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+         </div>
+         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Unirme a la familia</button>
        </form>
        </details>
 
