@@ -1565,16 +1565,32 @@ document.addEventListener('change', async (e) => {
   if (el.id === 'wizTimeSelect') { ui.wizardData.time = el.value; return; }
   if (el.id === 'wizRepeatSelect') {
     const d = ui.wizardData;
+    const prev = d.repeat || {};
+    const endMode = prev.endMode || 'y1';
     if (el.value === '0') {
       d.repeat = null;
     } else if (el.value === 'month') {
-      d.repeat = { every: 'month', weekdays: [], count: 12 };
+      d.repeat = { every: 'month', weekdays: [], endMode, until: prev.until || '' };
     } else {
       const [y, m, dd] = d.date.split('-').map(Number);
       const weekday = ((new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7) + 1;
-      d.repeat = { every: Number(el.value), weekdays: [weekday], count: 8 };
+      d.repeat = { every: Number(el.value), weekdays: [weekday], endMode, until: prev.until || '' };
     }
     render();
+    return;
+  }
+  if (el.id === 'wizRepeatEnd' && ui.wizardData.repeat) {
+    const rep = ui.wizardData.repeat;
+    rep.endMode = el.value;
+    if (el.value === 'date' && !rep.until) {
+      const [y, m, dd] = ui.wizardData.date.split('-').map(Number);
+      rep.until = new Date(Date.UTC(y + 1, m - 1, dd)).toISOString().slice(0, 10);
+    }
+    render();
+    return;
+  }
+  if (el.id === 'wizRepeatUntil' && ui.wizardData.repeat) {
+    ui.wizardData.repeat.until = el.value;
     return;
   }
   if (el.dataset.roomIdx !== undefined) {
@@ -1585,10 +1601,6 @@ document.addEventListener('change', async (e) => {
   if (el.dataset.doctorIdx !== undefined) {
     const x = state.savedDoctors[Number(el.dataset.doctorIdx)];
     if (x) { x.doctor = el.value; scheduleDebouncedSave(); }
-    return;
-  }
-  if (el.id === 'wizRepeatCount' && ui.wizardData.repeat) {
-    ui.wizardData.repeat.count = Math.min(60, Math.max(2, Number(el.value) || 2));
     return;
   }
   if (el.id === 'vacDoneInput') {

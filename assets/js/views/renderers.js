@@ -939,6 +939,24 @@ function renderWizardView() {
                   `).join('')}
                 </div>
               ` : ''}
+              ${d.repeat ? `
+                <div class="datetime-row">
+                  <div class="field">
+                    <label class="field-label" for="wizRepeatEnd">Termina</label>
+                    <select id="wizRepeatEnd" class="select-box">
+                      <option value="y1" ${(d.repeat.endMode || 'y1') === 'y1' ? 'selected' : ''}>Dentro de 1 año (recomendado)</option>
+                      <option value="y2" ${d.repeat.endMode === 'y2' ? 'selected' : ''}>Dentro de 2 años</option>
+                      <option value="date" ${d.repeat.endMode === 'date' ? 'selected' : ''}>Hasta una fecha</option>
+                    </select>
+                  </div>
+                  ${d.repeat.endMode === 'date' ? `
+                    <div class="field">
+                      <label class="field-label" for="wizRepeatUntil">Fecha de fin</label>
+                      <input id="wizRepeatUntil" class="input-box" type="date" value="${esc(d.repeat.until || '')}" />
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
             </div>
           ` : ''}
 
@@ -989,6 +1007,7 @@ function renderWizardView() {
 
       ${ui.wizardStep === 3 ? `
         <div class="card stack-md">
+          ${wizSummaryHTML(d)}
           <div class="stack-sm">
             <span class="field-label">${ICONS.file} Para llevar y trámites</span>
             <div class="check-row">
@@ -1042,6 +1061,40 @@ function renderWizardView() {
           </div>
         </div>
       ` : ''}
+    </div>
+  `;
+}
+
+/* Resumen de la cita en el paso 3: quién, con quién y cuándo, con botones para cambiarlo */
+function wizSummaryHTML(d) {
+  const person = state.members.find(m => m.id === d.personId);
+  const companion = d.companionId && d.companionId !== 'solo' ? state.members.find(m => m.id === d.companionId) : null;
+  const rep = d.repeat;
+  const everyLabel = rep ? (rep.every === 'month' ? 'cada mes' : rep.every === 1 ? 'cada semana' : `cada ${rep.every} semanas`) : '';
+  const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const daysText = rep && rep.every !== 'month' && rep.weekdays && rep.weekdays.length ? ` (${rep.weekdays.map(n => dayNames[n - 1]).join(', ')})` : '';
+  const endText = !rep ? '' : rep.endMode === 'date' && rep.until ? `hasta ${formatShortDate(rep.until)}` : rep.endMode === 'y2' ? 'durante 2 años' : 'durante 1 año';
+  const rows = [
+    ['Paciente', person ? person.name : '—', 1],
+    ['Acompaña', companion ? companion.name : 'Va solo/a', 1],
+    ['Especialidad', d.specialty || '—', 1],
+    ['Médico/a', d.doctor || suggestDoctorView(d) || '—', 2],
+    ['Centro y planta', [d.hospital, d.room || suggestRoomView(d)].filter(Boolean).join(' · ') || '—', 2],
+    ['Fecha y hora', `${formatShortDate(d.date)} · ${d.time} h`, 2],
+    ['Repetición', rep ? `${everyLabel}${daysText}, ${endText}` : 'Cita única', 2]
+  ];
+  return `
+    <div class="stack-sm" style="background:var(--surface-2, transparent);border-radius:12px;padding:12px;">
+      <div class="row-between">
+        <span class="field-label">Resumen de la cita</span>
+      </div>
+      ${rows.map(([label, value, step]) => `
+        <div class="row-between xs-text" style="gap:8px;">
+          <span class="muted" style="min-width:110px;">${label}</span>
+          <span class="bold" style="flex:1;text-align:left;">${esc(value)}</span>
+          <button type="button" class="btn btn-xs" data-action="wiz-step" data-step="${step}">Cambiar</button>
+        </div>
+      `).join('')}
     </div>
   `;
 }

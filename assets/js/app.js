@@ -1490,32 +1490,53 @@
       }
 
       // Fechas de una serie: cada N semanas, en los días elegidos, hasta completar el número de citas.
+      function lastDayOfMonth(year, monthIndex) {
+        return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+      }
+
+      // Fecha final de una repetición: "1 año", "2 años" o una fecha concreta.
+      // Nunca es infinita: así no se llenan de citas que luego nadie revisa.
+      function repeatUntilISO(base) {
+        const rep = base.repeat;
+        if (rep.endMode === 'date' && rep.until && rep.until >= base.date) return rep.until;
+        const [y, m, dd] = base.date.split('-').map(Number);
+        const years = rep.endMode === 'y2' ? 2 : 1;
+        const ty = y + years;
+        const day = Math.min(dd, lastDayOfMonth(ty, m - 1));
+        return new Date(Date.UTC(ty, m - 1, day)).toISOString().slice(0, 10);
+      }
+
       function buildSeriesDates(base) {
         const rep = base.repeat;
+        const until = repeatUntilISO(base);
+        const MAX_APPTS = 260;
         const [y, m, dd] = base.date.split('-').map(Number);
-        const start = new Date(Date.UTC(y, m - 1, dd));
         if (rep.every === 'month') {
           // Mismo día cada mes; si el mes no tiene ese día, se usa el último día del mes.
           const monthDates = [];
-          for (let i = 0; i < rep.count; i++) {
+          for (let i = 0; monthDates.length < MAX_APPTS; i++) {
             const target = new Date(Date.UTC(y, m - 1 + i, 1));
-            const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-            const day = Math.min(dd, lastDay);
-            monthDates.push(new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), day)).toISOString().slice(0, 10));
+            const day = Math.min(dd, lastDayOfMonth(target.getUTCFullYear(), target.getUTCMonth()));
+            const iso = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth(), day)).toISOString().slice(0, 10);
+            if (iso > until) break;
+            if (iso >= base.date) monthDates.push(iso);
           }
           return monthDates;
         }
+        const start = new Date(Date.UTC(y, m - 1, dd));
         const startWeekday = ((start.getUTCDay() + 6) % 7) + 1;
         const days = rep.weekdays && rep.weekdays.length ? rep.weekdays : [startWeekday];
         const startMonday = new Date(start);
         startMonday.setUTCDate(start.getUTCDate() - (startWeekday - 1));
         const dates = [];
         const cursor = new Date(start);
-        for (let guard = 0; dates.length < rep.count && guard < 366 * 3; guard++) {
+        for (let guard = 0; dates.length < MAX_APPTS && guard < 366 * 3; guard++) {
+          const iso = cursor.toISOString().slice(0, 10);
+          if (iso > until) break;
           const weekday = ((cursor.getUTCDay() + 6) % 7) + 1;
           const weeks = Math.floor((cursor - startMonday) / (7 * 86400000));
           if (days.includes(weekday) && weeks % rep.every === 0) {
-            dates.push(cursor.toISOString().slice(0, 10));
+            dates.push(iso);
           }
           cursor.setUTCDate(cursor.getUTCDate() + 1);
         }
@@ -1545,7 +1566,7 @@
           const idx = state.appointments.findIndex(a => a.id === ui.wizardEditId);
           if (idx >= 0) state.appointments[idx] = d;
           addAudit(`Cita editada: ${d.specialty} (${person.name})`);
-        } else if (d.repeat && d.repeat.count > 1) {
+        } else if (d.repeat && buildSeriesDates(d).length > 1) {
           const dates = buildSeriesDates(d);
           const seriesId = d.id;
           const occurrences = dates.map((date, i) => ({
