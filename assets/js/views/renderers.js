@@ -762,6 +762,9 @@ function renderApptDetail() {
           <button type="button" class="btn ${a.done ? 'btn-secondary' : 'btn-primary'} btn-sm btn-block" data-action="toggle-done" data-id="${a.id}">
             ${a.done ? 'Reabrir cita' : 'Marcar como hecha ✓'}
           </button>
+          ${!readOnly ? `
+            <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-appt" data-id="${a.id}">Eliminar solo esta cita</button>
+          ` : ''}
         </div>
         ${!readOnly ? deleteScopeButtonsHTML(a) : ''}
       </div>
@@ -1070,11 +1073,10 @@ function deleteScopeButtonsHTML(a) {
   const sameSpec = a.specialty ? mine.filter(x => x.specialty === a.specialty) : [];
   return `
     <div class="stack-sm" style="margin-top:10px;">
-      <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-appt" data-id="${a.id}">Eliminar solo esta cita</button>
       ${sameSpec.length > 1 ? `
-        <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${person.id}" data-spec="${esc(a.specialty)}">Eliminar todas las de ${esc(a.specialty)} de ${esc(person.name)} (${sameSpec.length})</button>
+        <button type="button" class="btn btn-danger-soft btn-block" data-action="delete-person-appts" data-person="${person.id}" data-spec="${esc(a.specialty)}">Eliminar todas las de ${esc(a.specialty)} de ${esc(person.name)} (${sameSpec.length})</button>
       ` : ''}
-      <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${person.id}">Eliminar todas las citas de ${esc(person.name)} (${mine.length})</button>
+      <button type="button" class="btn btn-danger-soft btn-block" data-action="delete-person-appts" data-person="${person.id}">Eliminar todas las citas de ${esc(person.name)} (${mine.length})</button>
     </div>
   `;
 }
@@ -1087,7 +1089,7 @@ function wizHeaderSummaryHTML(d) {
   const avatar = (m) => `<span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>`;
   return `
     <button type="button" data-action="wiz-step" data-step="1" aria-label="Cambiar paciente, acompañante o especialidad"
-      style="display:flex;width:100%;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--surface-2, transparent);border:1px solid var(--border);color:inherit;text-align:left;cursor:pointer;">
+      style="display:flex;width:100%;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:var(--radius-card);background:var(--surface);border:1px solid var(--border);color:inherit;text-align:left;cursor:pointer;">
       ${person ? avatar(person) : ''}
       <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;">
         <span class="sm-text bold">${esc(person ? person.name : '—')}${companion ? ` <span class="muted" style="font-weight:500;">con ${esc(companion.name)}</span>` : ' <span class="muted" style="font-weight:500;">· va solo/a</span>'}</span>
