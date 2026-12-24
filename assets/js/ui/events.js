@@ -176,6 +176,14 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* Event Delegation */
+// El selector de fecha se abre al pulsar el campo, no solo el icono.
+document.addEventListener('click', (e) => {
+  const input = e.target;
+  if (input && input.classList && input.classList.contains('date-native-overlay') && input.showPicker) {
+    try { input.showPicker(); } catch (err) { /* algunos navegadores solo lo permiten desde el icono */ }
+  }
+});
+
 // Recuerda si cada bloque plegable de familia está abierto, para que un re-render no lo cambie.
 document.addEventListener('toggle', (e) => {
   const section = e.target && e.target.dataset ? e.target.dataset.section : '';
@@ -641,6 +649,18 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'filter-person') { ui.filterPerson = target.dataset.person; render(); return; }
+  if (action === 'appt-more') { ui.apptListLimit += 8; render(); return; }
+  if (action === 'wiz-repeat-day') {
+    const day = Number(target.dataset.day);
+    const rep = ui.wizardData.repeat;
+    if (rep) {
+      rep.weekdays = rep.weekdays.includes(day)
+        ? rep.weekdays.filter(x => x !== day)
+        : [...rep.weekdays, day].sort();
+    }
+    render();
+    return;
+  }
   if (action === 'clear-search') { ui.searchQuery = ''; render(); return; }
   if (action === 'toggle-med-card') {
     const pid = target.dataset.person;
@@ -1524,6 +1544,23 @@ document.addEventListener('change', async (e) => {
   }
   if (el.id === 'wizDateInput') { ui.wizardData.date = el.value; render(); return; }
   if (el.id === 'wizTimeSelect') { ui.wizardData.time = el.value; return; }
+  if (el.id === 'wizRepeatSelect') {
+    const every = Number(el.value);
+    const d = ui.wizardData;
+    if (!every) {
+      d.repeat = null;
+    } else {
+      const [y, m, dd] = d.date.split('-').map(Number);
+      const weekday = ((new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7) + 1;
+      d.repeat = { every, weekdays: [weekday], count: 8 };
+    }
+    render();
+    return;
+  }
+  if (el.id === 'wizRepeatCount' && ui.wizardData.repeat) {
+    ui.wizardData.repeat.count = Math.min(60, Math.max(2, Number(el.value) || 2));
+    return;
+  }
   if (el.id === 'vacDoneInput') {
     const l = document.getElementById('vacDoneLabel');
     if (l) l.textContent = el.value ? formatShortDate(el.value) : '—';

@@ -313,6 +313,8 @@
         cloudMembers: [],
         cloudSections: {},
         cloudLastJoinCode: '',
+        apptListLimit: 8,
+        apptListKey: '',
         cloudInvites: [],
         cloudConfigured: !!supabaseBridge?.configured,
         cloudConfigError: supabaseBridge?.configurationError || '',
@@ -1451,6 +1453,28 @@
         if (state.savedCenters.length > 30) state.savedCenters.splice(0, state.savedCenters.length - 30);
       }
 
+      // Fechas de una serie: cada N semanas, en los días elegidos, hasta completar el número de citas.
+      function buildSeriesDates(base) {
+        const rep = base.repeat;
+        const [y, m, dd] = base.date.split('-').map(Number);
+        const start = new Date(Date.UTC(y, m - 1, dd));
+        const startWeekday = ((start.getUTCDay() + 6) % 7) + 1;
+        const days = rep.weekdays && rep.weekdays.length ? rep.weekdays : [startWeekday];
+        const startMonday = new Date(start);
+        startMonday.setUTCDate(start.getUTCDate() - (startWeekday - 1));
+        const dates = [];
+        const cursor = new Date(start);
+        for (let guard = 0; dates.length < rep.count && guard < 366 * 3; guard++) {
+          const weekday = ((cursor.getUTCDay() + 6) % 7) + 1;
+          const weeks = Math.floor((cursor - startMonday) / (7 * 86400000));
+          if (days.includes(weekday) && weeks % rep.every === 0) {
+            dates.push(cursor.toISOString().slice(0, 10));
+          }
+          cursor.setUTCDate(cursor.getUTCDate() + 1);
+        }
+        return dates;
+      }
+
       async function saveWizardAppt() {
         const d = ui.wizardData;
         if (ui.otherSpecMode && ui.otherCustomText.trim()) {
@@ -1465,17 +1489,33 @@
         }
 
         const person = getMember(d.personId);
+        let createdIds = [d.id];
         if (ui.wizardEditId) {
           const idx = state.appointments.findIndex(a => a.id === ui.wizardEditId);
           if (idx >= 0) state.appointments[idx] = d;
           addAudit(`Cita editada: ${d.specialty} (${person.name})`);
+        } else if (d.repeat && d.repeat.count > 1) {
+          const dates = buildSeriesDates(d);
+          const seriesId = d.id;
+          const occurrences = dates.map((date, i) => ({
+            ...d,
+            id: i === 0 ? d.id : `${seriesId}-${i}`,
+            date,
+            repeat: null,
+            seriesId
+          }));
+          state.appointments.push(...occurrences);
+          createdIds = occurrences.map(o => o.id);
+          addAudit(`Serie de ${occurrences.length} citas: ${d.specialty} (${person.name})`);
         } else {
-          state.appointments.push(d);
+          state.appointments.push({ ...d, repeat: null });
           addAudit(`Nueva cita: ${d.specialty} (${person.name})`);
         }
         rememberCenter(d.hospital, d.phone);
         await saveState();
-        await syncAppointmentToCalendar(d.id);
+        for (const id of createdIds) {
+          await syncAppointmentToCalendar(id);
+        }
 
         ui.confirmApptId = d.id;
         ui.confirmSeconds = 15;

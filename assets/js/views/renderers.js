@@ -499,6 +499,14 @@ function renderCitasView() {
 
   const selectedMember = ui.filterPerson !== 'all' ? getMember(ui.filterPerson) : null;
 
+  // Listado de 8 citas por persona y pestaña; «Ver más» añade 8 más.
+  const limitKey = `${ui.statusTab}|${ui.filterPerson}`;
+  if (ui.apptListKey !== limitKey) {
+    ui.apptListKey = limitKey;
+    ui.apptListLimit = 8;
+  }
+  const visibleList = list.slice(0, ui.apptListLimit);
+
   return `
     <div class="stack-md view-animate">
       ${nextAppt ? `
@@ -588,7 +596,9 @@ function renderCitasView() {
       </div>
 
       <div class="stack-sm">
-        ${list.length ? list.map(renderApptCard).join('') : `
+        ${list.length ? visibleList.map(renderApptCard).join('') + (list.length > visibleList.length ? `
+          <button type="button" class="btn btn-secondary btn-block" data-action="appt-more">Ver más (${list.length - visibleList.length} más)</button>
+        ` : '') : `
           <div class="card" style="text-align:center;padding:28px 16px;">
             <div class="bold">No hay citas en esta vista</div>
             <div class="sm-text muted" style="margin:4px 0 14px;">Pulsa Apuntar para registrar una nueva consulta médica.</div>
@@ -900,6 +910,28 @@ function renderWizardView() {
               </select>
             </div>
           </div>
+          ${!ui.wizardEditId ? `
+            <div class="stack-sm">
+              <label class="field-label" for="wizRepeatSelect">¿Se repite?</label>
+              <select id="wizRepeatSelect" class="select-box">
+                <option value="0" ${!d.repeat ? 'selected' : ''}>No, cita única</option>
+                <option value="1" ${d.repeat && d.repeat.every === 1 ? 'selected' : ''}>Cada semana</option>
+                <option value="2" ${d.repeat && d.repeat.every === 2 ? 'selected' : ''}>Cada 2 semanas</option>
+                <option value="4" ${d.repeat && d.repeat.every === 4 ? 'selected' : ''}>Cada 4 semanas</option>
+              </select>
+              ${d.repeat ? `
+                <div class="row-wrap" role="group" aria-label="Días de la semana">
+                  ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((label, i) => `
+                    <button type="button" class="fpill ${d.repeat.weekdays.includes(i + 1) ? 'on' : ''}" data-action="wiz-repeat-day" data-day="${i + 1}">${label}</button>
+                  `).join('')}
+                </div>
+                <div class="field">
+                  <label class="field-label" for="wizRepeatCount">Número de citas (2–60)</label>
+                  <input id="wizRepeatCount" class="input-box" type="number" min="2" max="60" value="${d.repeat.count}" />
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
 
           <div class="field">
             <span class="field-label">Preparación previa</span>
