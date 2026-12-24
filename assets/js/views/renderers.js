@@ -1074,9 +1074,9 @@ function deleteScopeButtonsHTML(a) {
   return `
     <div class="stack-sm" style="margin-top:10px;">
       ${sameSpec.length > 1 ? `
-        <button type="button" class="btn btn-danger-soft btn-block" data-action="delete-person-appts" data-person="${person.id}" data-spec="${esc(a.specialty)}">Eliminar todas las de ${esc(a.specialty)} de ${esc(person.name)} (${sameSpec.length})</button>
+        <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-person-appts" data-person="${person.id}" data-spec="${esc(a.specialty)}">Eliminar todas las de ${esc(a.specialty)} de ${esc(person.name)} (${sameSpec.length})</button>
       ` : ''}
-      <button type="button" class="btn btn-danger-soft btn-block" data-action="delete-person-appts" data-person="${person.id}">Eliminar todas las citas de ${esc(person.name)} (${mine.length})</button>
+      <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-person-appts" data-person="${person.id}">Eliminar todas las citas de ${esc(person.name)} (${mine.length})</button>
     </div>
   `;
 }
