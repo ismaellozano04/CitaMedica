@@ -567,18 +567,6 @@ function renderCitasView() {
           `;
         }).join('')}
       </div>
-      ${ui.filterPerson !== 'all' && state.members.find(m => m.id === ui.filterPerson) ? (() => {
-        const sel = state.members.find(m => m.id === ui.filterPerson);
-        const mine = state.appointments.filter(a => a.personId === sel.id);
-        const specs = [...new Set(mine.map(a => a.specialty).filter(Boolean))];
-        return `
-          <div class="stack-sm">
-            ${specs.map(sp => `
-              <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${sel.id}" data-spec="${esc(sp)}">Eliminar citas de ${esc(sp)} de ${esc(sel.name)} (${mine.filter(a => a.specialty === sp).length})</button>
-            `).join('')}
-            <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${sel.id}" ${mine.length ? '' : 'disabled'}>Eliminar todas las citas de ${esc(sel.name)} (${mine.length})</button>
-          </div>`;
-      })() : ''}
 
       ${selectedMember ? `
         <div class="card" style="padding:12px 15px;">
@@ -776,10 +764,11 @@ function renderApptDetail() {
           </button>
           ${!readOnly ? `
             <button type="button" class="btn btn-danger-soft btn-sm" data-action="delete-appt" data-id="${a.id}">
-              Eliminar cita
+              Eliminar solo esta cita
             </button>
           ` : ''}
         </div>
+        ${!readOnly ? deleteScopeButtonsHTML(a) : ''}
       </div>
     </div>
   `;
@@ -1074,6 +1063,23 @@ function renderWizardView() {
           </div>
         </div>
       ` : ''}
+    </div>
+  `;
+}
+
+/* Borrado en bloque desde una cita: todas las de esa especialidad de esa persona, o todas las de la persona */
+function deleteScopeButtonsHTML(a) {
+  const person = state.members.find(m => m.id === a.personId);
+  if (!person) return '';
+  const mine = state.appointments.filter(x => x.personId === a.personId);
+  const sameSpec = a.specialty ? mine.filter(x => x.specialty === a.specialty) : [];
+  return `
+    <div class="stack-sm" style="margin-top:10px;">
+      <span class="field-label">Borrar varias citas de ${esc(person.name)}</span>
+      ${sameSpec.length > 1 ? `
+        <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${person.id}" data-spec="${esc(a.specialty)}">Eliminar todas las de ${esc(a.specialty)} (${sameSpec.length})</button>
+      ` : ''}
+      <button type="button" class="btn btn-danger-solid btn-block" data-action="delete-person-appts" data-person="${person.id}">Eliminar todas las citas de ${esc(person.name)} (${mine.length})</button>
     </div>
   `;
 }
