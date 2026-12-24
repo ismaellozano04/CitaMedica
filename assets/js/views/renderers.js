@@ -567,6 +567,11 @@ function renderCitasView() {
           `;
         }).join('')}
       </div>
+      ${ui.filterPerson !== 'all' && state.members.find(m => m.id === ui.filterPerson) ? (() => {
+        const sel = state.members.find(m => m.id === ui.filterPerson);
+        const n = state.appointments.filter(a => a.personId === sel.id).length;
+        return `<button type="button" class="btn btn-danger-soft btn-block" data-action="delete-person-appts" data-person="${sel.id}" ${n ? '' : 'disabled'}>Eliminar todas las citas de ${esc(sel.name)} (${n})</button>`;
+      })() : ''}
 
       ${selectedMember ? `
         <div class="card" style="padding:12px 15px;">
