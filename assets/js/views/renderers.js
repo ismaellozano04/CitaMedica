@@ -932,6 +932,7 @@ function renderWizardView() {
                 <option value="month" ${d.repeat && d.repeat.every === 'month' ? 'selected' : ''}>Cada mes (mismo día)</option>
               </select>
               ${d.repeat && d.repeat.every !== 'month' ? `
+                <label class="field-label">Días de la semana (puedes elegir varios, p. ej. lunes y martes)</label>
                 <div class="row-wrap" role="group" aria-label="Días de la semana">
                   ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((label, i) => `
                     <button type="button" class="fpill ${d.repeat.weekdays.includes(i + 1) ? 'on' : ''}" data-action="wiz-repeat-day" data-day="${i + 1}">${label}</button>
