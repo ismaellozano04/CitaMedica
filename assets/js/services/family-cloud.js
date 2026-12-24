@@ -34,6 +34,10 @@
         // La tarjeta sanitaria nunca sale del dispositivo.
         members: (state.members || []).map(({ healthCard, ...member }) => member),
         customSpecialties: state.customSpecialties,
+        // Centros, plantas y médicos: se comparten solo dentro de la familia cifrada.
+        savedCenters: Array.isArray(state.savedCenters) ? state.savedCenters : [],
+        savedDoctors: Array.isArray(state.savedDoctors) ? state.savedDoctors : [],
+        savedRooms: Array.isArray(state.savedRooms) ? state.savedRooms : [],
         appointments: state.appointments,
         meds: state.meds,
         vaccines: state.vaccines,
@@ -256,7 +260,104 @@
       await client.auth.signOut();
     }
 
+    async function listMembers(familyId) {
+      requireClient();
+      const { data, error } = await client.rpc('list_family_members', { p_family_id: familyId });
+      if (error) throw error;
+      return data || [];
+    }
+
+    async function listPendingInvites(familyId) {
+      requireClient();
+      const { data, error } = await client
+        .from('family_invites')
+        .select('id, invited_email, expires_at')
+        .eq('family_id', familyId)
+        .is('accepted_at', null)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    }
+
+    async function removeMember(familyId, userId) {
+      requireClient();
+      const { error } = await client.rpc('remove_family_member', {
+        p_family_id: familyId,
+        p_user_id: userId
+      });
+      if (error) throw error;
+    }
+
+    async function cancelInvite(inviteId) {
+      requireClient();
+      const { error } = await client.rpc('cancel_family_invite', { p_invite_id: inviteId });
+      if (error) throw error;
+    }
+
+    // Recifra el estado completo con la nueva frase. Los demás miembros deberán abrir la familia con ella.
+    async function changePassphrase(newPassphrase, state) {
+      requireActiveFamily();
+      if (role !== 'owner') throw new Error('Solo quien creó la familia puede cambiar la frase de cifrado.');
+      const cleanPassphrase = newPassphrase.trim();
+      if (cleanPassphrase.length < 16) {
+        throw new Error('Usa una frase de cifrado de al menos 16 caracteres.');
+      }
+      const cipherPayload = await encrypt(packState(state), cleanPassphrase);
+      const { data, error } = await client.rpc('save_family_vault', {
+        p_family_id: activeFamilyId,
+        p_cipher_payload: cipherPayload,
+        p_expected_revision: revision
+      });
+      if (error) throw error;
+      revision = Number(data);
+      activePassphrase = cleanPassphrase;
+      return revision;
+    }
+
+    const JOIN_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+    function normalizeJoinCode(code) {
+      return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    }
+
+    function generateJoinCode() {
+      if (!window.crypto || !window.crypto.getRandomValues) {
+        throw new Error('Este dispositivo no puede generar un código seguro.');
+      }
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      // 32 caracteres: cada byte mapea sin sesgo porque 256 es múltiplo de 32.
+      const chars = Array.from(bytes, b => JOIN_CODE_ALPHABET[b % 32]).join('');
+      return chars.match(/.{1,4}/g).join('-');
+    }
+
+    async function createJoinCode(familyId) {
+      requireClient();
+      const code = generateJoinCode();
+      const codeHash = await security.sha256Hex(normalizeJoinCode(code));
+      const { error } = await client.rpc('set_family_join_code', {
+        p_family_id: familyId,
+        p_code_hash: codeHash
+      });
+      if (error) throw error;
+      return code;
+    }
+
+    async function joinWithCode(code) {
+      requireClient();
+      const clean = normalizeJoinCode(code);
+      if (clean.length !== 16) {
+        throw new Error('El código de familia tiene 16 caracteres.');
+      }
+      const codeHash = await security.sha256Hex(clean);
+      const { data, error } = await client.rpc('join_family_with_code', { p_code_hash: codeHash });
+      if (error) throw error;
+      return data;
+    }
+
     return Object.freeze({
+      createJoinCode,
+      joinWithCode,
       listFamilies,
       createFamily,
       loadFamily,
@@ -270,7 +371,12 @@
       deleteActiveFamily,
       leaveActiveFamily,
       recordConsent,
-      deleteAccount
+      deleteAccount,
+      listMembers,
+      listPendingInvites,
+      removeMember,
+      cancelInvite,
+      changePassphrase
     });
   }
 

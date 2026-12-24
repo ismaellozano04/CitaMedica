@@ -4,7 +4,7 @@
       const { ui } = context;
       const {
         STORAGE_KEY, CIPHER_KEY, META_KEY, FAMILY_CODE_MIN, FAMILY_CODE_MAX,
-        CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS,
+        CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS,
         PRIVACY_VERSION, TERMS_VERSION
       } = context.config;
       const {
@@ -12,12 +12,12 @@
         closePrivacyPolicy,
         defaultState, downloadICS, flushPendingSave, formatShortDate, generateRecoveryCode,
         areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt, verifySecretHash,
-        openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
-        pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
+        openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
+        randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-        revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
-        stageCloudSyncConsent, resetAppLockTimer,
-        acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
+        safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+        resetAppLockTimer,
+        acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
@@ -72,6 +72,7 @@
         renderPreservingFocus();
         try {
           await action();
+          if (ui.cloudUnlocked && state.activeFamilyId) await refreshFamilyMembers().catch(() => {});
         } catch (error) {
           const errorMessage = error.message || 'No se pudo completar la operación de Supabase.';
           const rateLimitDetails = `${error.code || ''} ${errorMessage}`.toLowerCase();
@@ -175,6 +176,20 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* Event Delegation */
+// El selector de fecha se abre al pulsar el campo, no solo el icono.
+document.addEventListener('click', (e) => {
+  const input = e.target;
+  if (input && input.classList && input.classList.contains('date-native-overlay') && input.showPicker) {
+    try { input.showPicker(); } catch (err) { /* algunos navegadores solo lo permiten desde el icono */ }
+  }
+});
+
+// Recuerda si cada bloque plegable de familia está abierto, para que un re-render no lo cambie.
+document.addEventListener('toggle', (e) => {
+  const section = e.target && e.target.dataset ? e.target.dataset.section : '';
+  if (section && ui.cloudSections) ui.cloudSections[section] = e.target.open;
+}, true);
+
 document.addEventListener('click', async (e) => {
   const target = e.target.closest('[data-action]');
   if (!target) return;
@@ -216,6 +231,23 @@ document.addEventListener('click', async (e) => {
   }
   if (action === 'cloud-sync-now') {
     await runCloudAction(syncActiveFamilyNow);
+    return;
+  }
+  if (action === 'cloud-refresh-members') {
+    await runCloudAction(refreshFamilyMembers);
+    return;
+  }
+  if (action === 'remove-family-member') {
+    if (!window.confirm('¿Quitar a esta persona de la familia?')) return;
+    await runCloudAction(() => removeCloudMember(target.dataset.user));
+    return;
+  }
+  if (action === 'cloud-generate-join-code') {
+    await runCloudAction(createCloudJoinCode);
+    return;
+  }
+  if (action === 'cancel-family-invite') {
+    await runCloudAction(() => cancelCloudInvite(target.dataset.invite));
     return;
   }
   if (action === 'cloud-toggle-passphrase-view') {
@@ -617,6 +649,18 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'filter-person') { ui.filterPerson = target.dataset.person; render(); return; }
+  if (action === 'appt-more') { ui.apptListLimit += 8; render(); return; }
+  if (action === 'wiz-repeat-day') {
+    const day = Number(target.dataset.day);
+    const rep = ui.wizardData.repeat;
+    if (rep) {
+      rep.weekdays = rep.weekdays.includes(day)
+        ? rep.weekdays.filter(x => x !== day)
+        : [...rep.weekdays, day].sort();
+    }
+    render();
+    return;
+  }
   if (action === 'clear-search') { ui.searchQuery = ''; render(); return; }
   if (action === 'toggle-med-card') {
     const pid = target.dataset.person;
@@ -708,6 +752,39 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'delete-person-appts') {
+    const personId = target.dataset.person;
+    const spec = target.dataset.spec || '';
+    const person = state.members.find(m => m.id === personId);
+    const mine = state.appointments.filter(a => a.personId === personId && (!spec || a.specialty === spec));
+    if (!person || !mine.length) return;
+    openDialog({
+      title: spec ? `Eliminar citas de ${spec}` : 'Eliminar todas las citas',
+      body: spec
+        ? `¿Seguro que quieres eliminar las ${mine.length} citas de ${spec} de ${person.name}? Se quitarán también de la agenda del calendario. Esta acción no se puede deshacer.`
+        : `¿Seguro que quieres eliminar las ${mine.length} citas de ${person.name}? Se quitarán también de la agenda del calendario. Esta acción no se puede deshacer.`,
+      confirmLabel: spec ? 'Eliminar citas' : 'Eliminar todas',
+      danger: true,
+      onConfirm: async () => {
+        const failed = [];
+        for (const a of mine) {
+          if (!await removeAppointmentFromCalendar(a)) failed.push(a.id);
+        }
+        const removedIds = new Set(mine.map(a => a.id).filter(id => !failed.includes(id)));
+        state.appointments = state.appointments.filter(a => !removedIds.has(a.id));
+        ui.selectedApptId = null;
+        addAudit(`Citas eliminadas de ${person.name}${spec ? ` (${spec})` : ''}: ${removedIds.size}`);
+        await saveState();
+        render();
+        const withCalendar = mine.some(a => a.calendarEventId && removedIds.has(a.id));
+        if (withCalendar && !(window.GaleniaPlatform && window.GaleniaPlatform.isNative)) {
+          window.alert('Las citas se han borrado de Galenia. Si se crearon en el calendario del móvil, bórralas también allí.');
+        }
+        if (failed.length) window.alert(`No se pudieron quitar ${failed.length} citas del calendario. Siguen en la app.`);
+      }
+    });
+    return;
+  }
   if (action === 'delete-appt') {
     const apptId = target.dataset.id;
     openDialog({
@@ -723,6 +800,9 @@ document.addEventListener('click', async (e) => {
         addAudit('Cita eliminada');
         await saveState();
         render();
+        if (appointment && appointment.calendarEventId && !(window.GaleniaPlatform && window.GaleniaPlatform.isNative)) {
+          window.alert('La cita se ha borrado de Galenia. Si se creó en el calendario del móvil, bórrala también allí.');
+        }
       }
     });
     return;
@@ -827,87 +907,6 @@ document.addEventListener('click', async (e) => {
     await ui.deferredInstallPrompt.userChoice;
     ui.deferredInstallPrompt = null;
     render();
-    return;
-  }
-
-  if (action === 'toggle-cloud-sync') {
-    requireAdminAuth('Desactivar sincronización', 'Autoriza con el PIN de administrador', async () => {
-      state.cloudSyncEnabled = false;
-      const consentRevoked = revokeCloudSyncConsent();
-      addAudit('Consentimiento de sincronización retirado');
-      await saveState();
-      render();
-      if (!consentRevoked) {
-        openDialog({
-          title: 'Sincronización desactivada',
-          body: 'No se pudo confirmar el borrado del consentimiento en el almacenamiento del navegador. La sincronización está pausada en esta sesión; comprueba el almacenamiento del dispositivo antes de volver a activarla.'
-        });
-      }
-    });
-    return;
-  }
-
-  if (action === 'save-cloud-config') {
-    if (!CLOUD_SYNC_AVAILABLE) {
-      openDialog({
-        title: 'Sincronización desactivada',
-        body: 'La sincronización remota está temporalmente desactivada en esta versión.'
-      });
-      return;
-    }
-    const passInp = document.getElementById('cloudPassphraseInput');
-    const ep = document.getElementById('cloudEndpointInput');
-    const ak = document.getElementById('cloudAnonKeyInput');
-    const consent = document.getElementById('cloudSyncConsentInput');
-    const passVal = (passInp ? passInp.value : ui.cloudPassphrase).trim();
-    const epVal = ep ? ep.value.trim().replace(/\/+$/, '') : '';
-    const akVal = ak ? ak.value.trim() : '';
-    if (passVal.length < CLOUD_PASS_MIN) {
-      openDialog({
-        title: 'Frase de cifrado demasiado corta',
-        body: `Para proteger los datos en un servidor en la nube necesitas una frase de paso de al menos ${CLOUD_PASS_MIN} caracteres.`
-      });
-      return;
-    }
-    let endpointUrl;
-    try {
-      endpointUrl = new URL(epVal);
-    } catch (error) {
-      endpointUrl = null;
-    }
-    if (!endpointUrl || endpointUrl.protocol !== 'https:' || !akVal) {
-      openDialog({
-        title: 'Revisa la conexión',
-        body: 'Introduce la URL HTTPS del servidor que has elegido y su clave pública de cliente. Verifica también en qué región y con qué proveedor se alojan los datos.'
-      });
-      return;
-    }
-    if (!consent || !consent.checked) {
-      openDialog({
-        title: 'Hace falta tu autorización',
-        body: 'La sincronización es opcional e independiente del uso local. Lee la información, marca la casilla de autorización y vuelve a activar la conexión si quieres enviar datos cifrados al servidor configurado.'
-      });
-      return;
-    }
-    requireAdminAuth('Autorizar sincronización opcional', 'Autoriza con el PIN de administrador para guardar la conexión', async () => {
-      ui.cloudPassphrase = passVal;
-      state.cloudEndpoint = epVal;
-      state.cloudAnonKey = akVal;
-      state.cloudSyncEnabled = true;
-      stageCloudSyncConsent(epVal);
-      addAudit('Consentimiento de sincronización opcional aceptado');
-      addAudit('Conexión de sincronización configurada');
-      await saveState();
-      showSyncToast('Sincronización activada · datos cifrados');
-      render();
-    });
-    return;
-  }
-
-  if (action === 'sync-now') {
-    await flushPendingSave();
-    await pushCloudE2EE();
-    await pullCloudE2EE(true);
     return;
   }
 
@@ -1319,20 +1318,45 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'export-personal-data') {
-    requireAdminAuth('Exportar datos personales', 'Autoriza la exportación JSON con el PIN de administrador', async () => {
-      try {
-        await exportPersonalData();
-        showSyncToast('Datos personales exportados ✓');
-      } catch (error) {
-        openDialog({
-          title: 'No se pudieron exportar los datos',
-          body: `Comprueba el almacenamiento o las aplicaciones disponibles para compartir. ${error.message}`
-        });
-      }
+    openDialog({
+      title: 'Exportación cifrada',
+      body: 'Por seguridad, tus datos solo se exportan como copia cifrada con una frase secreta. Ve a Ajustes, en «Copia cifrada», y crea la copia desde ahí. Sin la frase no se puede abrir.'
     });
     return;
   }
-
+  if (action === 'remove-room') {
+    state.savedRooms.splice(Number(target.dataset.idx), 1);
+    await saveState();
+    render();
+    return;
+  }
+  if (action === 'remove-doctor') {
+    state.savedDoctors.splice(Number(target.dataset.idx), 1);
+    await saveState();
+    render();
+    return;
+  }
+  if (action === 'toggle-reminders') {
+    const platform = window.GaleniaPlatform;
+    if (!platform || !platform.isNative) {
+      openDialog({ title: 'Recordatorios', body: 'Los recordatorios solo funcionan en la app instalada en el móvil.' });
+      return;
+    }
+    if (!state.remindersEnabled) {
+      const granted = await platform.requestReminderPermission();
+      if (!granted) {
+        openDialog({ title: 'Sin permiso de notificaciones', body: 'Activa las notificaciones de Galenia en los ajustes del móvil para recibir recordatorios.' });
+        return;
+      }
+      state.remindersEnabled = true;
+    } else {
+      state.remindersEnabled = false;
+      await platform.replaceReminders([]);
+    }
+    await saveState();
+    render();
+    return;
+  }
   if (action === 'leave-family') {
     openDialog({
       title: 'Salir de esta familia',
@@ -1380,7 +1404,7 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'erase-all-data') {
-    requireAdminAuth('Borrar todos los datos', 'Esta acción eliminará los perfiles, citas y copias en el dispositivo y la copia remota configurada', () => {
+    requireAdminAuth('Borrar todos los datos', 'Esta acción eliminará los perfiles, citas y copias en el dispositivo y la familia abierta de este dispositivo', () => {
       openDialog({
         title: 'Confirmar borrado definitivo',
         body: 'Se eliminarán los datos médicos de este dispositivo. Si existe una copia remota de una configuración anterior, se intentará borrar y se te avisará si no se puede confirmar. El borrado local no se puede deshacer.',
@@ -1395,23 +1419,6 @@ document.addEventListener('click', async (e) => {
               cloudStatus = ' Bóveda familiar remota eliminada correctamente.';
             } catch (error) {
               cloudStatus = ` No se pudo confirmar el borrado de la bóveda familiar: ${error.message}`;
-            }
-          } else if (state.cloudEndpoint && state.cloudAnonKey) {
-            try {
-              const fullHash = await refreshFamilyHash();
-              const delUrl = `${state.cloudEndpoint.replace(/\/$/, '')}/rest/v1/galenia_families?family_hash=eq.${fullHash}`;
-              const res = await fetch(delUrl, {
-                method: 'DELETE',
-                headers: {
-                  'apikey': state.cloudAnonKey,
-                  'Authorization': `Bearer ${state.cloudAnonKey}`
-                }
-              });
-              cloudStatus = res.ok
-                ? ' Copia remota eliminada correctamente.'
-                : ' No se pudo confirmar el borrado en la nube.';
-            } catch (err) {
-              cloudStatus = ' Sin conexión para confirmar borrado en nube.';
             }
           }
           const localStorageCleared = [
@@ -1496,7 +1503,16 @@ document.addEventListener('input', (e) => {
   }
   if (el.id === 'cloudPassphraseInput') { ui.cloudPassphrase = el.value; return; }
   if (el.id === 'wizCustomSpecInput') { ui.otherCustomText = el.value; ui.wizardData.specialty = el.value; return; }
-  if (el.id === 'wizHospitalInput') { ui.wizardData.hospital = el.value; return; }
+  if (el.id === 'wizHospitalInput') {
+    ui.wizardData.hospital = el.value;
+    const match = (state.savedCenters || []).find(c => c.name.toLowerCase() === el.value.trim().toLowerCase());
+    if (match && match.phone) {
+      ui.wizardData.phone = match.phone;
+      const phoneEl = document.getElementById('wizPhoneInput');
+      if (phoneEl) phoneEl.value = match.phone;
+    }
+    return;
+  }
   if (el.id === 'wizPhoneInput') { ui.wizardData.phone = el.value; return; }
   if (el.id === 'wizRoomInput') { ui.wizardData.room = el.value; return; }
   if (el.id === 'wizDoctorInput') { ui.wizardData.doctor = el.value; return; }
@@ -1589,6 +1605,46 @@ document.addEventListener('change', async (e) => {
   }
   if (el.id === 'wizDateInput') { ui.wizardData.date = el.value; render(); return; }
   if (el.id === 'wizTimeSelect') { ui.wizardData.time = el.value; return; }
+  if (el.id === 'wizRepeatSelect') {
+    const d = ui.wizardData;
+    const prev = d.repeat || {};
+    const endMode = prev.endMode || 'y1';
+    if (el.value === '0') {
+      d.repeat = null;
+    } else if (el.value === 'month') {
+      d.repeat = { every: 'month', weekdays: [], endMode, until: prev.until || '' };
+    } else {
+      const [y, m, dd] = d.date.split('-').map(Number);
+      const weekday = ((new Date(Date.UTC(y, m - 1, dd)).getUTCDay() + 6) % 7) + 1;
+      d.repeat = { every: Number(el.value), weekdays: [weekday], endMode, until: prev.until || '' };
+    }
+    render();
+    return;
+  }
+  if (el.id === 'wizRepeatEnd' && ui.wizardData.repeat) {
+    const rep = ui.wizardData.repeat;
+    rep.endMode = el.value;
+    if (el.value === 'date' && !rep.until) {
+      const [y, m, dd] = ui.wizardData.date.split('-').map(Number);
+      rep.until = new Date(Date.UTC(y + 1, m - 1, dd)).toISOString().slice(0, 10);
+    }
+    render();
+    return;
+  }
+  if (el.id === 'wizRepeatUntil' && ui.wizardData.repeat) {
+    ui.wizardData.repeat.until = el.value;
+    return;
+  }
+  if (el.dataset.roomIdx !== undefined) {
+    const r = state.savedRooms[Number(el.dataset.roomIdx)];
+    if (r) { r.room = el.value; scheduleDebouncedSave(); }
+    return;
+  }
+  if (el.dataset.doctorIdx !== undefined) {
+    const x = state.savedDoctors[Number(el.dataset.doctorIdx)];
+    if (x) { x.doctor = el.value; scheduleDebouncedSave(); }
+    return;
+  }
   if (el.id === 'vacDoneInput') {
     const l = document.getElementById('vacDoneLabel');
     if (l) l.textContent = el.value ? formatShortDate(el.value) : '—';
@@ -1780,6 +1836,26 @@ document.addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('cloudInviteEmailInput')?.value || '';
     await runCloudAction(() => createCloudInvite(email));
+    return;
+  }
+
+  if (e.target.id === 'cloudJoinForm') {
+    e.preventDefault();
+    const code = document.getElementById('cloudJoinCodeInput')?.value || '';
+    await runCloudAction(() => joinCloudFamilyWithCode(code));
+    return;
+  }
+
+  if (e.target.id === 'cloudChangePassphraseForm') {
+    e.preventDefault();
+    const first = document.getElementById('cloudChangePassInput')?.value || '';
+    const second = document.getElementById('cloudChangePassConfirmInput')?.value || '';
+    if (first !== second) {
+      ui.cloudError = 'Las dos frases no coinciden.';
+      render();
+      return;
+    }
+    await runCloudAction(() => changeFamilyPassphrase(first));
     return;
   }
 

@@ -3,6 +3,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Calendar } from '@capacitor/calendar';
 import { BiometricAuth } from '@aparajita/capacitor-biometric-auth';
+import { LocalNotifications } from '@capacitor/local-notifications';
 
 const isNative = Capacitor.isNativePlatform();
 
@@ -112,6 +113,34 @@ async function authenticateBiometry(options = {}) {
   return true;
 }
 
+
+const REMINDER_TAG = 'galenia-reminder';
+
+async function requestReminderPermission() {
+  if (!isNative) throw new Error('Los recordatorios solo están disponibles en la app instalada.');
+  const result = await LocalNotifications.requestPermissions();
+  return result.display === 'granted';
+}
+
+// Sustituye todos los recordatorios de Galenia por la lista nueva (cancela los anteriores).
+async function replaceReminders(items) {
+  if (!isNative) return false;
+  const pending = await LocalNotifications.getPending();
+  const ours = pending.notifications.filter(n => n.extra && n.extra.tag === REMINDER_TAG);
+  if (ours.length) await LocalNotifications.cancel({ notifications: ours.map(n => ({ id: n.id })) });
+  if (!items.length) return true;
+  await LocalNotifications.schedule({
+    notifications: items.map(item => ({
+      id: item.id,
+      title: item.title,
+      body: item.body,
+      schedule: { at: item.at, allowWhileIdle: true },
+      extra: { tag: REMINDER_TAG }
+    }))
+  });
+  return true;
+}
+
 window.GaleniaPlatform = Object.freeze({
   isNative,
   shareFile,
@@ -123,5 +152,7 @@ window.GaleniaPlatform = Object.freeze({
   findCalendarEvents,
   deleteCalendarEvent,
   checkBiometry,
-  authenticateBiometry
+  authenticateBiometry,
+  requestReminderPermission,
+  replaceReminders
 });

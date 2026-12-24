@@ -437,6 +437,17 @@ function renderApptCard(a) {
   `;
 }
 
+function suggestDoctorView(d) {
+  const m = (state.savedDoctors || []).find(x => x.personId === d.personId && x.specialty === d.specialty);
+  return m ? m.doctor : '';
+}
+
+function suggestRoomView(d) {
+  const key = String(d.hospital || '').trim().toLowerCase();
+  const m = (state.savedRooms || []).find(x => x.hospital.toLowerCase() === key && x.specialty === d.specialty);
+  return m ? m.room : '';
+}
+
 /* Vista 1: Mis citas */
 function renderCitasView() {
   if (!state.members.length) {
@@ -498,6 +509,14 @@ function renderCitasView() {
   );
 
   const selectedMember = ui.filterPerson !== 'all' ? getMember(ui.filterPerson) : null;
+
+  // Listado de 8 citas por persona y pestaña; «Ver más» añade 8 más.
+  const limitKey = `${ui.statusTab}|${ui.filterPerson}`;
+  if (ui.apptListKey !== limitKey) {
+    ui.apptListKey = limitKey;
+    ui.apptListLimit = 8;
+  }
+  const visibleList = list.slice(0, ui.apptListLimit);
 
   return `
     <div class="stack-md view-animate">
@@ -561,7 +580,7 @@ function renderCitasView() {
           ${ui.expandedMedicalId === selectedMember.id ? `
             <div class="sm-text sensitive stack-xs" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
               <div class="row-between">
-                <span><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
+                <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
                 <div class="row-wrap">
                   <button type="button" class="btn btn-secondary btn-xs" data-action="open-cip-person" data-person="${selectedMember.id}">Mostrar grande</button>
                   ${selectedMember.healthCard ? `<button type="button" class="btn btn-secondary btn-xs" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}">Copiar</button>` : ''}
@@ -588,7 +607,9 @@ function renderCitasView() {
       </div>
 
       <div class="stack-sm">
-        ${list.length ? list.map(renderApptCard).join('') : `
+        ${list.length ? visibleList.map(renderApptCard).join('') + (list.length > visibleList.length ? `
+          <button type="button" class="btn btn-secondary btn-block" data-action="appt-more">Ver más (${list.length - visibleList.length} más)</button>
+        ` : '') : `
           <div class="card" style="text-align:center;padding:28px 16px;">
             <div class="bold">No hay citas en esta vista</div>
             <div class="sm-text muted" style="margin:4px 0 14px;">Pulsa Apuntar para registrar una nueva consulta médica.</div>
@@ -634,7 +655,7 @@ function renderApptDetail() {
               <div class="row-wrap" style="margin-top:4px;">
                 <span class="person-avatar xs" style="--person-color:${p.color}">${esc(p.name[0])}</span>
                 <span class="bold sm-text">${esc(p.name)}</span>
-                ${p.healthCard ? `<button type="button" class="companion-chip" data-action="open-cip-person" data-person="${p.id}">Tarjeta: ${esc(p.healthCard)}</button>` : ''}
+                ${p.healthCard ? `<button type="button" class="companion-chip sensitive" data-action="open-cip-person" data-person="${p.id}">Tarjeta: ${esc(p.healthCard)}</button>` : ''}
               </div>
             </div>
           </div>
@@ -742,11 +763,10 @@ function renderApptDetail() {
             ${a.done ? 'Reabrir cita' : 'Marcar como hecha ✓'}
           </button>
           ${!readOnly ? `
-            <button type="button" class="btn btn-danger-soft btn-sm" data-action="delete-appt" data-id="${a.id}">
-              Eliminar cita
-            </button>
+            <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-appt" data-id="${a.id}">Eliminar solo esta cita</button>
           ` : ''}
         </div>
+        ${!readOnly ? deleteScopeButtonsHTML(a) : ''}
       </div>
     </div>
   `;
@@ -817,6 +837,7 @@ function renderWizardView() {
           <div class="step-bar ${ui.wizardStep >= 2 ? 'on' : ''}"></div>
           <div class="step-bar ${ui.wizardStep >= 3 ? 'on' : ''}"></div>
         </div>
+        ${ui.wizardStep >= 2 ? wizHeaderSummaryHTML(d) : ''}
       </div>
 
       ${ui.wizardStep === 1 ? `
@@ -900,6 +921,44 @@ function renderWizardView() {
               </select>
             </div>
           </div>
+          ${!ui.wizardEditId ? `
+            <div class="stack-sm">
+              <label class="field-label" for="wizRepeatSelect">¿Se repite?</label>
+              <select id="wizRepeatSelect" class="select-box">
+                <option value="0" ${!d.repeat ? 'selected' : ''}>No, cita única</option>
+                <option value="1" ${d.repeat && d.repeat.every === 1 ? 'selected' : ''}>Cada semana</option>
+                <option value="2" ${d.repeat && d.repeat.every === 2 ? 'selected' : ''}>Cada 2 semanas</option>
+                <option value="4" ${d.repeat && d.repeat.every === 4 ? 'selected' : ''}>Cada 4 semanas</option>
+                <option value="month" ${d.repeat && d.repeat.every === 'month' ? 'selected' : ''}>Cada mes (mismo día)</option>
+              </select>
+              ${d.repeat && d.repeat.every !== 'month' ? `
+                <label class="field-label">Días de la semana (puedes elegir varios, p. ej. lunes y martes)</label>
+                <div class="row-wrap" role="group" aria-label="Días de la semana">
+                  ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((label, i) => `
+                    <button type="button" class="fpill ${d.repeat.weekdays.includes(i + 1) ? 'on' : ''}" data-action="wiz-repeat-day" data-day="${i + 1}">${label}</button>
+                  `).join('')}
+                </div>
+              ` : ''}
+              ${d.repeat ? `
+                <div class="datetime-row">
+                  <div class="field">
+                    <label class="field-label" for="wizRepeatEnd">Termina</label>
+                    <select id="wizRepeatEnd" class="select-box">
+                      <option value="y1" ${(d.repeat.endMode || 'y1') === 'y1' ? 'selected' : ''}>Dentro de 1 año (recomendado)</option>
+                      <option value="y2" ${d.repeat.endMode === 'y2' ? 'selected' : ''}>Dentro de 2 años</option>
+                      <option value="date" ${d.repeat.endMode === 'date' ? 'selected' : ''}>Hasta una fecha</option>
+                    </select>
+                  </div>
+                  ${d.repeat.endMode === 'date' ? `
+                    <div class="field">
+                      <label class="field-label" for="wizRepeatUntil">Fecha de fin</label>
+                      <input id="wizRepeatUntil" class="input-box" type="date" value="${esc(d.repeat.until || '')}" />
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
 
           <div class="field">
             <span class="field-label">Preparación previa</span>
@@ -914,7 +973,8 @@ function renderWizardView() {
 
           <div class="field">
             <label class="field-label" for="wizHospitalInput">Hospital o Centro médico</label>
-            <input id="wizHospitalInput" class="input-box" type="text" placeholder="Hospital Universitario, Centro de salud..." value="${esc(d.hospital)}" />
+            <input id="wizHospitalInput" class="input-box" type="text" list="savedCentersList" autocomplete="off" placeholder="Hospital Universitario, Centro de salud..." value="${esc(d.hospital)}" />
+            <datalist id="savedCentersList">${(state.savedCenters || []).map(c => `<option value="${esc(c.name)}"></option>`).join('')}</datalist>
           </div>
 
           <div class="datetime-row">
@@ -924,13 +984,13 @@ function renderWizardView() {
             </div>
             <div class="field">
               <label class="field-label" for="wizRoomInput">Planta o consulta</label>
-              <input id="wizRoomInput" class="input-box" type="text" placeholder="Ej. Planta 2 · Consulta 14" value="${esc(d.room)}" />
+              <input id="wizRoomInput" class="input-box" type="text" placeholder="Ej. Planta 2 · Consulta 14" value="${esc(d.room || suggestRoomView(d))}" />
             </div>
           </div>
 
           <div class="field">
             <label class="field-label" for="wizDoctorInput">Doctor/a</label>
-            <input id="wizDoctorInput" class="input-box" type="text" placeholder="Nombre del médico o especialista" value="${esc(d.doctor)}" />
+            <input id="wizDoctorInput" class="input-box" type="text" placeholder="Nombre del médico o especialista" value="${esc(d.doctor || suggestDoctorView(d))}" />
           </div>
 
           <div class="field">
@@ -947,6 +1007,7 @@ function renderWizardView() {
 
       ${ui.wizardStep === 3 ? `
         <div class="card stack-md">
+          ${wizSummaryHTML(d)}
           <div class="stack-sm">
             <span class="field-label">${ICONS.file} Para llevar y trámites</span>
             <div class="check-row">
@@ -1004,6 +1065,75 @@ function renderWizardView() {
   `;
 }
 
+/* Borrado desde una cita: solo esta, todas de esa especialidad de esa persona, o todas las de la persona */
+function deleteScopeButtonsHTML(a) {
+  const person = state.members.find(m => m.id === a.personId);
+  if (!person) return '';
+  const mine = state.appointments.filter(x => x.personId === a.personId);
+  const sameSpec = a.specialty ? mine.filter(x => x.specialty === a.specialty) : [];
+  return `
+    <div class="stack-sm" style="margin-top:10px;">
+      ${sameSpec.length > 1 ? `
+        <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-person-appts" data-person="${person.id}" data-spec="${esc(a.specialty)}">Eliminar todas las de ${esc(a.specialty)} de ${esc(person.name)} (${sameSpec.length})</button>
+      ` : ''}
+      <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-person-appts" data-person="${person.id}">Eliminar todas las citas de ${esc(person.name)} (${mine.length})</button>
+    </div>
+  `;
+}
+
+/* Tarjeta fija bajo los pasos 2 y 3: quién, con quién y especialidad. Al pulsarla vuelve al paso 1 para cambiarlo. */
+function wizHeaderSummaryHTML(d) {
+  const person = state.members.find(m => m.id === d.personId);
+  const companion = d.companionId && d.companionId !== 'solo' ? state.members.find(m => m.id === d.companionId) : null;
+  const doctor = d.doctor || suggestDoctorView(d);
+  const avatar = (m) => `<span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>`;
+  return `
+    <button type="button" data-action="wiz-step" data-step="1" aria-label="Cambiar paciente, acompañante o especialidad"
+      style="display:flex;width:100%;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:var(--radius-card);background:var(--surface);border:1px solid var(--border);color:inherit;text-align:left;cursor:pointer;">
+      ${person ? avatar(person) : ''}
+      <span style="min-width:0;flex:1;display:flex;flex-direction:column;gap:2px;">
+        <span class="sm-text bold">${esc(person ? person.name : '—')}${companion ? ` <span class="muted" style="font-weight:500;">con ${esc(companion.name)}</span>` : ' <span class="muted" style="font-weight:500;">· va solo/a</span>'}</span>
+        <span class="xs-text muted">${d.specialty ? esc(d.specialty) : 'Sin especialidad'}${doctor ? ` · ${esc(doctor)}` : ''}</span>
+      </span>
+      <span class="xs-text bold" style="color:var(--accent, var(--primary, inherit));white-space:nowrap;">Cambiar ›</span>
+    </button>
+  `;
+}
+
+/* Resumen de la cita en el paso 3: quién, con quién y cuándo, con botones para cambiarlo */
+function wizSummaryHTML(d) {
+  const person = state.members.find(m => m.id === d.personId);
+  const companion = d.companionId && d.companionId !== 'solo' ? state.members.find(m => m.id === d.companionId) : null;
+  const rep = d.repeat;
+  const everyLabel = rep ? (rep.every === 'month' ? 'cada mes' : rep.every === 1 ? 'cada semana' : `cada ${rep.every} semanas`) : '';
+  const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const daysText = rep && rep.every !== 'month' && rep.weekdays && rep.weekdays.length ? ` (${rep.weekdays.map(n => dayNames[n - 1]).join(', ')})` : '';
+  const endText = !rep ? '' : rep.endMode === 'date' && rep.until ? `hasta ${formatShortDate(rep.until)}` : rep.endMode === 'y2' ? 'durante 2 años' : 'durante 1 año';
+  const rows = [
+    ['Paciente', person ? person.name : '—', 1],
+    ['Acompaña', companion ? companion.name : 'Va solo/a', 1],
+    ['Especialidad', d.specialty || '—', 1],
+    ['Médico/a', d.doctor || suggestDoctorView(d) || '—', 2],
+    ['Centro y planta', [d.hospital, d.room || suggestRoomView(d)].filter(Boolean).join(' · ') || '—', 2],
+    ['Fecha y hora', `${formatShortDate(d.date)} · ${d.time} h`, 2],
+    ['Repetición', rep ? `${everyLabel}${daysText}, ${endText}` : 'Cita única', 2]
+  ];
+  return `
+    <div class="stack-sm" style="background:var(--surface-2, transparent);border-radius:12px;padding:12px;">
+      <div class="row-between">
+        <span class="field-label">Resumen de la cita</span>
+      </div>
+      ${rows.map(([label, value, step]) => `
+        <div class="row-between xs-text" style="gap:8px;">
+          <span class="muted" style="min-width:110px;">${label}</span>
+          <span class="bold" style="flex:1;text-align:left;">${esc(value)}</span>
+          <button type="button" class="btn btn-xs" data-action="wiz-step" data-step="${step}">Cambiar</button>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
 /* Vista 3: Medicación y Vacunas */
 function renderMedicacionView() {
   if (!state.members.length) {
@@ -1034,7 +1164,7 @@ function renderMedicacionView() {
           <input name="medName" class="input-box" type="text" placeholder="Medicamento y dosis (ej. Ibuprofeno 600)" required aria-label="Nombre del medicamento" />
           <div class="row-between">
             <input name="medSched" class="input-box" type="text" placeholder="Pauta (ej. 1 cada 8h)" aria-label="Pauta horaria" />
-            <button type="submit" class="btn btn-primary btn-sm">+ Guardar</button>
+            <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Guardar</button>
           </div>
         </form>
       ` : ''}
@@ -1239,6 +1369,52 @@ function renderCloudAccessPanel() {
        ` : ''}
 
        ${state.activeFamilyId && ui.cloudUnlocked ? `<div class="xs-text muted">Sincronizar ahora sube tus cambios cifrados y trae los de otros dispositivos. Actualizar familias vuelve a leer tus familias. Salir de la familia retira tu acceso.</div>` : ''}
+      ${state.activeFamilyId && ui.cloudUnlocked ? `
+        <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+          <div class="row-between">
+            <span class="bold xs-text">Miembros de la familia</span>
+            <button type="button" class="btn btn-secondary btn-xs" data-action="cloud-refresh-members" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar</button>
+          </div>
+          ${ui.cloudMembers.length ? ui.cloudMembers.map(m => `
+            <div class="row-between xs-text">
+              <span>${esc(m.member_email || 'Sin correo')} · ${m.member_role === 'owner' ? 'administrador' : 'miembro'}</span>
+              ${ui.cloudActiveRole === 'owner' && m.member_role !== 'owner' ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-family-member" data-user="${esc(m.member_user_id)}" ${ui.cloudBusy ? 'disabled' : ''}>Quitar</button>` : ''}
+            </div>
+          `).join('') : '<div class="xs-text muted">Pulsa «Actualizar» para ver los miembros.</div>'}
+          ${ui.cloudActiveRole === 'owner' && ui.cloudInvites.length ? `
+            <div class="bold xs-text">Invitaciones pendientes</div>
+            ${ui.cloudInvites.map(i => `
+              <div class="row-between xs-text">
+                <span>${esc(i.invited_email)} · caduca ${esc(new Date(i.expires_at).toLocaleDateString('es-ES'))}</span>
+                <button type="button" class="btn btn-secondary btn-xs" data-action="cancel-family-invite" data-invite="${esc(i.id)}" ${ui.cloudBusy ? 'disabled' : ''}>Cancelar</button>
+              </div>
+            `).join('')}
+          ` : ''}
+          <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la frase de cifrado si ya no debe leer la familia.</div>
+        </div>
+        ${ui.cloudActiveRole === 'owner' ? `
+          <div class="stack-xs" style="padding-top:10px;border-top:1px solid var(--border);">
+            <span class="bold xs-text">Código de familia para unirse</span>
+            <div class="xs-text muted">Quien tenga este código puede unirse a la familia, pero necesita la frase de cifrado para abrirla.</div>
+            ${ui.cloudLastJoinCode ? `
+              <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastJoinCode)}</code>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.cloudLastJoinCode)}">Copiar código</button>
+            ` : ''}
+            <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-generate-join-code" ${ui.cloudBusy ? 'disabled' : ''} style="align-self:flex-start;">${ui.cloudLastJoinCode ? 'Generar código nuevo' : 'Generar código'}</button>
+          </div>
+        ` : ''}
+        ${ui.cloudActiveRole === 'owner' ? `
+          <form id="cloudChangePassphraseForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+            <details>
+              <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
+              <div class="xs-text muted">Los datos se recifran con la frase nueva. Los demás miembros tendrán que abrir la familia con ella.</div>
+              <input id="cloudChangePassInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Frase nueva (mínimo 16 caracteres)" required />
+              <input id="cloudChangePassConfirmInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Repite la frase nueva" required />
+              <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar frase</button>
+            </details>
+          </form>
+        ` : ''}
+      ` : ''}
       ${ui.cloudFamilies.length ? `
          <form id="cloudUnlockForm" class="stack-sm">
            <div class="field">
@@ -1263,7 +1439,7 @@ function renderCloudAccessPanel() {
          <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
        `}
 
-       <details class="cloud-collapse" style="padding-top:10px;border-top:1px solid var(--border);" ${state.activeFamilyId ? '' : 'open'}>
+       <details class="cloud-collapse" data-section="createFamily" style="padding-top:10px;border-top:1px solid var(--border);" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
        <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
        <div class="xs-text muted">Crea un espacio nuevo y vacío, cifrado con su propia frase. No copia los datos de la familia abierta.</div>
        <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;">
@@ -1290,8 +1466,20 @@ function renderCloudAccessPanel() {
        </form>
        </details>
 
-       <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-         <div class="bold xs-text">Aceptar invitación</div>
+       <details class="cloud-collapse" data-section="join" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.join ? 'open' : ''}>
+       <summary class="bold xs-text" style="cursor:pointer;">Unirse con código de familia</summary>
+       <form id="cloudJoinForm" class="stack-sm" style="padding-top:10px;">
+         <div class="field">
+           <label class="field-label" for="cloudJoinCodeInput">Código de familia (16 caracteres)</label>
+           <input id="cloudJoinCodeInput" class="input-box" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+         </div>
+         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Unirme a la familia</button>
+       </form>
+       </details>
+
+       <details class="cloud-collapse" data-section="accept" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.accept ? 'open' : ''}>
+       <summary class="bold xs-text" style="cursor:pointer;">Aceptar invitación</summary>
+       <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;">
          <div class="field">
            <label class="field-label" for="cloudInviteTokenInput">Código de invitación recibido por correo o mensaje</label>
            <input id="cloudInviteTokenInput" class="input-box" type="text" inputmode="text" autocomplete="off" required />
@@ -1299,10 +1487,12 @@ function renderCloudAccessPanel() {
          <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Aceptar invitación</button>
          <div class="xs-text muted">Debes iniciar sesión con el correo al que se envió la invitación. Después, necesitarás la frase de cifrado que te comparta el administrador.</div>
        </form>
+       </details>
 
        ${state.activeFamilyId && ui.cloudUnlocked && ui.cloudActiveRole === 'owner' ? `
-         <form id="cloudInviteForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-           <div class="bold xs-text">Invitar a esta familia</div>
+         <details class="cloud-collapse" data-section="invite" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.invite ? 'open' : ''}>
+         <summary class="bold xs-text" style="cursor:pointer;">Invitar a esta familia</summary>
+         <form id="cloudInviteForm" class="stack-sm" style="padding-top:10px;">
            <div class="field">
              <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
              <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
@@ -1316,6 +1506,7 @@ function renderCloudAccessPanel() {
              </div>
            ` : ''}
          </form>
+         </details>
        ` : ''}
      ` : ''}
 
@@ -1362,6 +1553,48 @@ function renderAjustesView() {
       </div>
 
       ${renderCloudAccessPanel()}
+
+      <!-- Recordatorios de cita (solo app instalada) -->
+      <div class="card" style="padding:12px 15px;">
+        <div class="row-between" style="gap:10px;">
+          <div style="min-width:0;">
+            <div class="bold sm-text">Recordatorios de cita</div>
+            <div class="xs-text muted">Aviso el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación.</div>
+          </div>
+          <button type="button" class="btn ${state.remindersEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-reminders">${state.remindersEnabled ? 'Desactivar' : 'Activar'}</button>
+        </div>
+      </div>
+
+      <!-- Centros, plantas y médicos guardados (editables por si hubo un error) -->
+      <details class="cloud-collapse card" data-section="centers" style="padding:12px;" ${ui.cloudSections.centers ? 'open' : ''}>
+        <summary class="bold sm-text" style="cursor:pointer;">Centros, plantas y médicos guardados</summary>
+        <div class="stack-md" style="padding-top:10px;">
+          <div class="xs-text muted">Galenia recuerda la planta de cada especialidad en cada hospital y el médico de cada persona. Puedes corregirlos aquí. Se comparten con tu familia dentro del cifrado; la tarjeta sanitaria no sale nunca de este dispositivo.</div>
+          <div class="bold xs-text">Plantas por hospital y especialidad</div>
+          ${(state.savedRooms || []).length ? (state.savedRooms || []).map((r, idx) => `
+            <div class="row-between xs-text" style="gap:8px;">
+              <span style="min-width:0;">${esc(r.hospital)} · ${esc(r.specialty)}</span>
+              <div class="row-wrap">
+                <input id="savedRoom_${idx}" class="input-box" type="text" value="${esc(r.room)}" data-room-idx="${idx}" aria-label="Planta de ${esc(r.specialty)} en ${esc(r.hospital)}" style="width:150px;" />
+                <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-room" data-idx="${idx}">Quitar</button>
+              </div>
+            </div>
+          `).join('') : '<div class="xs-text muted">Aún no hay plantas guardadas. Se guardan al crear citas.</div>'}
+          <div class="bold xs-text">Médicos por persona y especialidad</div>
+          ${(state.savedDoctors || []).length ? (state.savedDoctors || []).map((x, idx) => {
+            const person = state.members.find(m => m.id === x.personId);
+            return `
+              <div class="row-between xs-text" style="gap:8px;">
+                <span style="min-width:0;">${esc(person ? person.name : 'Familiar')} · ${esc(x.specialty)}</span>
+                <div class="row-wrap">
+                  <input id="savedDoctor_${idx}" class="input-box" type="text" value="${esc(x.doctor)}" data-doctor-idx="${idx}" aria-label="Médico de ${esc(x.specialty)}" style="width:150px;" />
+                  <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-doctor" data-idx="${idx}">Quitar</button>
+                </div>
+              </div>
+            `;
+          }).join('') : '<div class="xs-text muted">Aún no hay médicos guardados.</div>'}
+        </div>
+      </details>
 
       <!-- 1. Familiares y fichas médicas -->
       <div class="card stack-md">
@@ -1449,7 +1682,7 @@ function renderAjustesView() {
               </div>
               <input id="newMemberEmailInput" class="input-box sensitive" type="email" autocomplete="email" placeholder="Correo para invitaciones (opcional)" value="${esc(ui.newMemberEmail)}" aria-label="Correo electrónico del nuevo familiar" />
               <div class="datetime-row">
-                <input id="newMemberCardInput" class="input-box" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
+                <input id="newMemberCardInput" class="input-box sensitive" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
                 <input id="newMemberAllergiesInput" class="input-box" type="text" placeholder="Alergias (ej. Ninguna)" value="${esc(ui.newMemberAllergies)}" aria-label="Alergias" />
               </div>
               <div class="member-add-actions">
@@ -1675,39 +1908,6 @@ function renderAjustesView() {
               <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="erase-all-data">
                 Borrar todos los datos
               </button>
-            </div>
-          </div>
-        ` : ''}
-      </div>
-
-      <!-- 3. Código local y almacenamiento del dispositivo -->
-      <div class="card stack-md">
-        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accKeyOpen" aria-expanded="${ui.accKeyOpen}">
-          <div class="row-wrap">
-            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.key}</span>
-            <div>
-              <div class="bold sm-text">Código local y datos del dispositivo</div>
-              <div class="xs-text muted">Código local: <strong>${esc(state.familyCode)}</strong> · No concede acceso a una familia compartida</div>
-            </div>
-          </div>
-          <span class="accordion-chevron ${ui.accKeyOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
-        </button>
-
-        ${ui.accKeyOpen ? `
-          <div class="stack-md" style="padding-top:10px;border-top:1px solid var(--border);">
-            <div class="field">
-              <label class="field-label" for="familyCodeEditInput">
-                <span>Código familiar (${FAMILY_CODE_MIN}–${FAMILY_CODE_MAX} caracteres)</span>
-                <span id="settingsCodeCounter" class="xs-text">${codeLen}/${FAMILY_CODE_MAX} · Mín. ${FAMILY_CODE_MIN}</span>
-              </label>
-              <div class="row-between">
-                <input id="familyCodeEditInput" class="input-box bold" type="text" minlength="${FAMILY_CODE_MIN}" maxlength="${FAMILY_CODE_MAX}" value="${esc(state.familyCode)}" style="letter-spacing:0.05em;text-transform:uppercase;" />
-                <button type="button" class="btn btn-primary btn-sm" data-action="save-family-code">Guardar</button>
-              </div>
-            </div>
-
-            <div class="cloud-consent-box xs-text">
-              El código local no separa familias ni autentica a nadie. Para compartir datos entre dispositivos, inicia sesión y abre la familia correspondiente en «Cuenta y sincronización familiar». Usa una frase de cifrado distinta por familia; no se guarda ni se puede recuperar.
             </div>
           </div>
         ` : ''}
