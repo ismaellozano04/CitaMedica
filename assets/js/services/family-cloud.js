@@ -256,6 +256,60 @@
       await client.auth.signOut();
     }
 
+    async function listMembers(familyId) {
+      requireClient();
+      const { data, error } = await client.rpc('list_family_members', { p_family_id: familyId });
+      if (error) throw error;
+      return data || [];
+    }
+
+    async function listPendingInvites(familyId) {
+      requireClient();
+      const { data, error } = await client
+        .from('family_invites')
+        .select('id, invited_email, expires_at')
+        .eq('family_id', familyId)
+        .is('accepted_at', null)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    }
+
+    async function removeMember(familyId, userId) {
+      requireClient();
+      const { error } = await client.rpc('remove_family_member', {
+        p_family_id: familyId,
+        p_user_id: userId
+      });
+      if (error) throw error;
+    }
+
+    async function cancelInvite(inviteId) {
+      requireClient();
+      const { error } = await client.rpc('cancel_family_invite', { p_invite_id: inviteId });
+      if (error) throw error;
+    }
+
+    // Recifra el estado completo con la nueva frase. Los demás miembros deberán abrir la familia con ella.
+    async function changePassphrase(newPassphrase, state) {
+      requireActiveFamily();
+      if (role !== 'owner') throw new Error('Solo quien creó la familia puede cambiar la frase de cifrado.');
+      const cleanPassphrase = newPassphrase.trim();
+      if (cleanPassphrase.length < 16) {
+        throw new Error('Usa una frase de cifrado de al menos 16 caracteres.');
+      }
+      const cipherPayload = await encrypt(packState(state), cleanPassphrase);
+      const { data, error } = await client.rpc('save_family_vault', {
+        p_family_id: activeFamilyId,
+        p_cipher_payload: cipherPayload,
+        p_expected_revision: revision
+      });
+      if (error) throw error;
+      revision = Number(data);
+      activePassphrase = cleanPassphrase;
+      return revision;
+    }
+
     return Object.freeze({
       listFamilies,
       createFamily,
@@ -270,7 +324,12 @@
       deleteActiveFamily,
       leaveActiveFamily,
       recordConsent,
-      deleteAccount
+      deleteAccount,
+      listMembers,
+      listPendingInvites,
+      removeMember,
+      cancelInvite,
+      changePassphrase
     });
   }
 

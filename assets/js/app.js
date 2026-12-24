@@ -17,7 +17,7 @@
   const familyCloud = window.GaleniaModules.familyCloud.createFamilyCloud(supabaseBridge?.client, security);
   const {
     APP_VERSION, STORAGE_KEY, CIPHER_KEY, META_KEY,
-    CHANNEL_NAME, FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, DEBOUNCE_SAVE_MS,
+    CHANNEL_NAME, FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_PASS_MIN, BACKUP_PASS_MIN, DEBOUNCE_SAVE_MS,
     PRIVACY_VERSION, TERMS_VERSION,
     MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS, CORE_SPECIALTIES, EXTRA_SPECIALTIES,
     TIME_SLOTS, MONTHS_ES, DAYS_SHORT, ICONS
@@ -41,7 +41,6 @@
       let pendingDialogCancelFn = null;
       let pendingAdminActionFn = null;
       const modalReturnFocus = new Map();
-      let pendingCloudSyncConsent = null;
       let drawerReturnFocus = null;
       let appLockTimer = null;
       let calendarSyncInProgress = false;
@@ -88,33 +87,9 @@
         return overlays.length ? overlays[overlays.length - 1] : null;
       }
 
-      function storedCloudSyncConsentMatches(endpoint) {
-        const meta = loadMeta();
-        return !!meta.cloudSyncConsentAcceptedAt
-          && meta.cloudSyncConsentEndpoint === endpoint;
-      }
 
-      function hasCloudSyncConsentFor(endpoint) {
-        return !!pendingCloudSyncConsent && pendingCloudSyncConsent.endpoint === endpoint
-          || storedCloudSyncConsentMatches(endpoint);
-      }
 
-      function stageCloudSyncConsent(endpoint) {
-        pendingCloudSyncConsent = {
-          acceptedAt: new Date().toISOString(),
-          endpoint
-        };
-      }
 
-      function revokeCloudSyncConsent() {
-        pendingCloudSyncConsent = null;
-        const meta = loadMeta();
-        return saveMeta({
-          ...meta,
-          cloudSyncConsentAcceptedAt: '',
-          cloudSyncConsentEndpoint: ''
-        });
-      }
 
       /* Custom Modal Dialogs (no native alert() or confirm()) */
       function openDialog({ title, body, confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false, onConfirm = null, onCancel = null }) {
@@ -243,9 +218,6 @@
           adminPinSalt: '',
           adminRecoveryHash: '',
           adminRecoverySalt: '',
-          cloudSyncEnabled: false,
-          cloudEndpoint: '',
-          cloudAnonKey: '',
           activeFamilyId: '',
           activeFamilyName: '',
           updatedAt: Date.now(),
@@ -276,7 +248,6 @@
               merged.appLockEnabled = !!meta.appLockEnabled;
               merged.biometricEnabled = !!meta.biometricEnabled;
               if (typeof parsed.loggedIn === 'boolean') merged.loggedIn = parsed.loggedIn;
-              if (!CLOUD_SYNC_AVAILABLE || !storedCloudSyncConsentMatches(merged.cloudEndpoint)) merged.cloudSyncEnabled = false;
               return merged;
             }
           }
@@ -338,6 +309,8 @@
         backupConfirmPassphrase: '',
         cloudPassphrase: '',
         cloudShowPassphrase: false,
+        cloudMembers: [],
+        cloudInvites: [],
         cloudConfigured: !!supabaseBridge?.configured,
         cloudConfigError: supabaseBridge?.configurationError || '',
         cloudUser: null,
@@ -664,6 +637,38 @@
         ui.cloudActiveRole = '';
       }
 
+      async function refreshFamilyMembers() {
+        if (!ui.cloudUnlocked || !state.activeFamilyId) {
+          ui.cloudMembers = [];
+          ui.cloudInvites = [];
+          return;
+        }
+        ui.cloudMembers = await familyCloud.listMembers(state.activeFamilyId);
+        ui.cloudInvites = ui.cloudActiveRole === 'owner' ? await familyCloud.listPendingInvites(state.activeFamilyId) : [];
+      }
+
+      async function removeCloudMember(userId) {
+        if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede quitar miembros.');
+        await familyCloud.removeMember(state.activeFamilyId, userId);
+        await refreshFamilyMembers();
+        ui.cloudMessage = 'Miembro retirado. Lo que ya tenga descargado en su dispositivo no se borra: cambia la frase de cifrado para que no pueda leer cambios nuevos.';
+      }
+
+      async function cancelCloudInvite(inviteId) {
+        await familyCloud.cancelInvite(inviteId);
+        await refreshFamilyMembers();
+        ui.cloudMessage = 'Invitación cancelada.';
+      }
+
+      async function changeFamilyPassphrase(newPassphrase) {
+        await familyCloud.changePassphrase(newPassphrase, state);
+        familyDirty = false;
+        ui.cloudPassphrase = newPassphrase.trim();
+        ui.cloudShowPassphrase = false;
+        ui.syncStatusText = `Sincronizado · revisión ${familyCloud.getActiveFamily().revision}`;
+        ui.cloudMessage = 'Frase de cifrado cambiada. Comparte la frase nueva solo con quien deba seguir dentro.';
+      }
+
       async function createCloudInvite(email) {
         if (!state.activeFamilyId || !ui.cloudUnlocked) throw new Error('Abre primero la familia que quieres compartir.');
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede invitar a personas.');
@@ -865,7 +870,6 @@
               if (parsed && Array.isArray(parsed.members)) {
                 state = Object.assign(defaultState(), parsed);
                 state.appLockEnabled = !!loadMeta().appLockEnabled;
-                if (!CLOUD_SYNC_AVAILABLE || !storedCloudSyncConsentMatches(state.cloudEndpoint)) state.cloudSyncEnabled = false;
                 state.gdprAccepted = true;
                 if (typeof parsed.loggedIn === 'boolean') {
                   state.loggedIn = parsed.loggedIn;
@@ -919,38 +923,6 @@
         }
       }
 
-      /* Multi-tab & Cloud E2EE Sync */
-      let liveChannel = null;
-      const clientInstanceId = 'dev-' + Math.random().toString(36).slice(2, 9);
-
-      try {
-        if ('BroadcastChannel' in window) {
-          liveChannel = new BroadcastChannel(CHANNEL_NAME);
-          liveChannel.onmessage = (ev) => {
-            if (!ev || !ev.data || ev.data.sender === clientInstanceId) return;
-            if (ev.data.familyCode === state.familyCode && ev.data.payload) {
-              handleIncomingRemoteState(ev.data.payload, 'Actualizado desde otra pestaña');
-            }
-          };
-        }
-      } catch (e) {}
-
-      window.addEventListener('beforeinstallprompt', (e) => {
-        e.preventDefault();
-        ui.deferredInstallPrompt = e;
-        render();
-      });
-
-      function handleIncomingRemoteState(remote, toastMsg) {
-        if (!CLOUD_SYNC_AVAILABLE || !state.cloudSyncEnabled || !storedCloudSyncConsentMatches(state.cloudEndpoint)) return;
-        if (hasUnsyncedLocalChanges || saveDebounceTimer) {
-          ui.conflictRemoteState = remote;
-          renderPreservingFocus();
-          return;
-        }
-        applyRemoteState(remote, toastMsg);
-      }
-
       async function applyRemoteState(remote, toastMsg) {
         const keepOnboarded = state.onboarded;
         const keepGdpr = state.gdprAccepted;
@@ -959,7 +931,6 @@
         const keepFont = state.fontScale;
         state = Object.assign(defaultState(), remote);
         state.appLockEnabled = keepAppLockEnabled;
-        if (!CLOUD_SYNC_AVAILABLE || !storedCloudSyncConsentMatches(state.cloudEndpoint)) state.cloudSyncEnabled = false;
         state.onboarded = keepOnboarded;
         state.gdprAccepted = keepGdpr;
         state.darkMode = keepDark;
@@ -997,155 +968,7 @@
         return (ui.cloudPassphrase || '').trim();
       }
 
-      async function pushCloudE2EE() {
-        if (!CLOUD_SYNC_AVAILABLE || !state.cloudSyncEnabled) {
-          ui.syncStatusText = ui.deviceEncrypted ? 'Cifrado en dispositivo' : 'Local';
-          return;
-        }
-        const fullHash = await refreshFamilyHash();
-        const cloudPass = getCloudPassphrase();
-        if (!state.cloudSyncEnabled || !ui.isOnline || !storedCloudSyncConsentMatches(state.cloudEndpoint)) {
-          ui.syncStatusText = ui.deviceEncrypted ? 'Cifrado en dispositivo' : 'Local';
-          return;
-        }
-        const syncState = Object.assign({}, state);
-        delete syncState.appLockEnabled;
-        try {
-          if (liveChannel) {
-            liveChannel.postMessage({
-              sender: clientInstanceId,
-              familyCode: state.familyCode,
-              familyHash: fullHash,
-              payload: syncState
-            });
-          }
-        } catch (e) {}
 
-        if (state.cloudEndpoint && state.cloudAnonKey && cloudPass.length >= CLOUD_PASS_MIN && window.crypto && window.crypto.subtle) {
-          try {
-            ui.syncStatusText = 'Sincronizando...';
-            const sharedSecret = state.familyCode + ':' + cloudPass;
-            const cipherEnvelope = await encryptPayload(JSON.stringify(syncState), sharedSecret);
-            const url = `${state.cloudEndpoint.replace(/\/$/, '')}/rest/v1/galenia_families?on_conflict=family_hash`;
-            const res = await fetch(url, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'apikey': state.cloudAnonKey,
-                'Authorization': `Bearer ${state.cloudAnonKey}`,
-                'Prefer': 'resolution=merge-duplicates'
-              },
-              body: JSON.stringify({
-                family_hash: fullHash,
-                cipher_payload: cipherEnvelope,
-                updated_at: new Date(state.updatedAt || Date.now()).toISOString()
-              })
-            });
-            if (res.ok) {
-              lastKnownRemoteUpdatedAt = state.updatedAt || Date.now();
-              ui.syncStatusText = 'Nube cifrada';
-            } else {
-              ui.syncStatusText = 'Error de nube';
-            }
-          } catch (e) {
-            ui.syncStatusText = ui.deviceEncrypted ? 'Cifrado en dispositivo' : 'Local';
-          }
-        } else {
-          ui.syncStatusText = ui.deviceEncrypted ? 'Cifrado en dispositivo' : 'Local';
-        }
-      }
-
-      async function pullCloudE2EE(manual) {
-        if (!CLOUD_SYNC_AVAILABLE) {
-          if (manual) {
-            openDialog({
-              title: 'Sincronización desactivada',
-              body: 'La sincronización remota está temporalmente desactivada en esta versión. Tus datos permanecen en este dispositivo.'
-            });
-          }
-          return;
-        }
-        const fullHash = await refreshFamilyHash();
-        const cloudPass = getCloudPassphrase();
-        if (!state.cloudSyncEnabled || !storedCloudSyncConsentMatches(state.cloudEndpoint) || !ui.isOnline || cloudPass.length < CLOUD_PASS_MIN) {
-          if (manual) {
-            openDialog({
-              title: 'Sincronización no disponible',
-              body: `Activa la sincronización con tu consentimiento, configura el servidor y usa una frase de cifrado de al menos ${CLOUD_PASS_MIN} caracteres con conexión a internet.`
-            });
-          }
-          return;
-        }
-        if (state.cloudEndpoint && state.cloudAnonKey && window.crypto && window.crypto.subtle) {
-          try {
-            if (manual) {
-              ui.syncStatusText = 'Comprobando...';
-              renderPreservingFocus();
-            }
-            const metaUrl = `${state.cloudEndpoint.replace(/\/$/, '')}/rest/v1/galenia_families?family_hash=eq.${fullHash}&select=updated_at`;
-            const metaRes = await fetch(metaUrl, {
-              headers: {
-                'apikey': state.cloudAnonKey,
-                'Authorization': `Bearer ${state.cloudAnonKey}`
-              }
-            });
-            if (!metaRes.ok) {
-              ui.syncStatusText = 'Error de nube';
-              if (manual) renderPreservingFocus();
-              return;
-            }
-            const metaRows = await metaRes.json();
-            if (!metaRows || !metaRows[0]) {
-              ui.syncStatusText = 'Nube cifrada';
-              if (manual) showSyncToast('Sincronización al día');
-              return;
-            }
-            const remoteTs = Date.parse(metaRows[0].updated_at || '') || 0;
-            if (!manual && remoteTs <= Math.max(state.updatedAt || 0, lastKnownRemoteUpdatedAt)) {
-              return;
-            }
-
-            const url = `${state.cloudEndpoint.replace(/\/$/, '')}/rest/v1/galenia_families?family_hash=eq.${fullHash}&select=cipher_payload,updated_at`;
-            const res = await fetch(url, {
-              headers: {
-                'apikey': state.cloudAnonKey,
-                'Authorization': `Bearer ${state.cloudAnonKey}`
-              }
-            });
-            if (res.ok) {
-              const rows = await res.json();
-              if (rows && rows[0] && rows[0].cipher_payload) {
-                const sharedSecret = state.familyCode + ':' + cloudPass;
-                const plain = await decryptPayload(rows[0].cipher_payload, sharedSecret);
-                const remote = JSON.parse(plain);
-                if ((remote.updatedAt || 0) > (state.updatedAt || 0)) {
-                  handleIncomingRemoteState(remote, 'Datos actualizados desde la nube');
-                } else if (manual) {
-                  showSyncToast('Ya tienes la última versión');
-                }
-              }
-              ui.syncStatusText = 'Nube cifrada';
-            }
-          } catch (e) {
-            ui.syncStatusText = ui.deviceEncrypted ? 'Cifrado en dispositivo' : 'Local';
-            if (manual) {
-              openDialog({
-                title: 'Error de conexión o descifrado',
-                body: 'No se pudo conectar o descifrar desde el servidor configurado. Comprueba la URL HTTPS, la clave pública y la frase de paso.'
-              });
-            }
-          }
-        } else if (manual) {
-          showSyncToast('Cifrado de dispositivo activo');
-        }
-        if (manual) renderPreservingFocus();
-      }
-
-      setInterval(() => {
-        if (CLOUD_SYNC_AVAILABLE && state.loggedIn && state.cloudSyncEnabled && storedCloudSyncConsentMatches(state.cloudEndpoint) && state.cloudEndpoint && getCloudPassphrase().length >= CLOUD_PASS_MIN && ui.isOnline) {
-          pullCloudE2EE(false);
-        }
-      }, 20000);
 
       setInterval(pollFamilyCloud, 20000);
 
@@ -1160,7 +983,6 @@
 
       window.addEventListener('online', () => {
         ui.isOnline = true;
-        pushCloudE2EE();
         scheduleFamilyCloudSync();
         renderPreservingFocus();
       });
@@ -1273,10 +1095,6 @@
           unreadableError.code = LOCAL_SAVE_BLOCKED_CODE;
           throw unreadableError;
         }
-        if (!CLOUD_SYNC_AVAILABLE) state.cloudSyncEnabled = false;
-        if (state.cloudSyncEnabled && !hasCloudSyncConsentFor(state.cloudEndpoint)) {
-          state.cloudSyncEnabled = false;
-        }
         state.updatedAt = Date.now();
         memoryFallback = state;
         const existingMeta = loadMeta();
@@ -1308,28 +1126,9 @@
         if (!safeRemoveStorage(STORAGE_KEY)) {
           blockUnencryptedLocalSave(new Error('No se pudo eliminar la copia anterior sin cifrar.'));
         }
-        if (pendingCloudSyncConsent) {
-          const meta = loadMeta();
-          const accepted = pendingCloudSyncConsent;
-          if (!saveMeta({
-            ...meta,
-            cloudSyncConsentAcceptedAt: accepted.acceptedAt,
-            cloudSyncConsentEndpoint: accepted.endpoint
-          })) {
-            pendingCloudSyncConsent = null;
-            state.cloudSyncEnabled = false;
-            openDialog({
-              title: 'No se guardó el consentimiento',
-              body: 'El almacenamiento del navegador no permitió guardar tu autorización. La sincronización permanece desactivada.'
-            });
-            throw new Error('No se pudo guardar el consentimiento de sincronización.');
-          }
-          pendingCloudSyncConsent = null;
-        }
         ui.deviceEncrypted = true;
         ui.storageWarning = '';
         hasUnsyncedLocalChanges = false;
-        await pushCloudE2EE();
         scheduleFamilyCloudSync();
         return true;
       }
@@ -1712,8 +1511,6 @@
         delete exportState.adminPinSalt;
         delete exportState.adminRecoveryHash;
         delete exportState.adminRecoverySalt;
-        delete exportState.cloudAnonKey;
-        delete exportState.cloudEndpoint;
         exportState.members = (exportState.members || []).map(stripHealthCard);
 
         const exportDocument = {
@@ -2377,17 +2174,17 @@
         actions: {
           addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
-          areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
-          pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
-          acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
+          areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
+          randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
+          acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
           leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
           renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-          enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+          enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
           runBidirectionalCalendarSync, syncAppointmentToCalendar,
-          stageCloudSyncConsent, resetAppLockTimer,
+          resetAppLockTimer,
           showSyncToast, startWizard, toggleDrawer
         },
         get pendingDialogConfirmFn() { return pendingDialogConfirmFn; },

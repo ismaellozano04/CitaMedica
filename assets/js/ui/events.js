@@ -4,7 +4,7 @@
       const { ui } = context;
       const {
         STORAGE_KEY, CIPHER_KEY, META_KEY, FAMILY_CODE_MIN, FAMILY_CODE_MAX,
-        CLOUD_SYNC_AVAILABLE, CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS,
+        CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS,
         PRIVACY_VERSION, TERMS_VERSION
       } = context.config;
       const {
@@ -12,12 +12,12 @@
         closePrivacyPolicy,
         defaultState, downloadICS, flushPendingSave, formatShortDate, generateRecoveryCode,
         areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt, verifySecretHash,
-        openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, pullCloudE2EE,
-        pushCloudE2EE, randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
+        openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
+        randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-        revokeCloudSyncConsent, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
-        stageCloudSyncConsent, resetAppLockTimer,
-        acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily,
+        safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+        resetAppLockTimer,
+        acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
@@ -72,6 +72,7 @@
         renderPreservingFocus();
         try {
           await action();
+          if (ui.cloudUnlocked && state.activeFamilyId) await refreshFamilyMembers().catch(() => {});
         } catch (error) {
           const errorMessage = error.message || 'No se pudo completar la operación de Supabase.';
           const rateLimitDetails = `${error.code || ''} ${errorMessage}`.toLowerCase();
@@ -216,6 +217,19 @@ document.addEventListener('click', async (e) => {
   }
   if (action === 'cloud-sync-now') {
     await runCloudAction(syncActiveFamilyNow);
+    return;
+  }
+  if (action === 'cloud-refresh-members') {
+    await runCloudAction(refreshFamilyMembers);
+    return;
+  }
+  if (action === 'remove-family-member') {
+    if (!window.confirm('¿Quitar a esta persona de la familia?')) return;
+    await runCloudAction(() => removeCloudMember(target.dataset.user));
+    return;
+  }
+  if (action === 'cancel-family-invite') {
+    await runCloudAction(() => cancelCloudInvite(target.dataset.invite));
     return;
   }
   if (action === 'cloud-toggle-passphrase-view') {
@@ -830,87 +844,6 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  if (action === 'toggle-cloud-sync') {
-    requireAdminAuth('Desactivar sincronización', 'Autoriza con el PIN de administrador', async () => {
-      state.cloudSyncEnabled = false;
-      const consentRevoked = revokeCloudSyncConsent();
-      addAudit('Consentimiento de sincronización retirado');
-      await saveState();
-      render();
-      if (!consentRevoked) {
-        openDialog({
-          title: 'Sincronización desactivada',
-          body: 'No se pudo confirmar el borrado del consentimiento en el almacenamiento del navegador. La sincronización está pausada en esta sesión; comprueba el almacenamiento del dispositivo antes de volver a activarla.'
-        });
-      }
-    });
-    return;
-  }
-
-  if (action === 'save-cloud-config') {
-    if (!CLOUD_SYNC_AVAILABLE) {
-      openDialog({
-        title: 'Sincronización desactivada',
-        body: 'La sincronización remota está temporalmente desactivada en esta versión.'
-      });
-      return;
-    }
-    const passInp = document.getElementById('cloudPassphraseInput');
-    const ep = document.getElementById('cloudEndpointInput');
-    const ak = document.getElementById('cloudAnonKeyInput');
-    const consent = document.getElementById('cloudSyncConsentInput');
-    const passVal = (passInp ? passInp.value : ui.cloudPassphrase).trim();
-    const epVal = ep ? ep.value.trim().replace(/\/+$/, '') : '';
-    const akVal = ak ? ak.value.trim() : '';
-    if (passVal.length < CLOUD_PASS_MIN) {
-      openDialog({
-        title: 'Frase de cifrado demasiado corta',
-        body: `Para proteger los datos en un servidor en la nube necesitas una frase de paso de al menos ${CLOUD_PASS_MIN} caracteres.`
-      });
-      return;
-    }
-    let endpointUrl;
-    try {
-      endpointUrl = new URL(epVal);
-    } catch (error) {
-      endpointUrl = null;
-    }
-    if (!endpointUrl || endpointUrl.protocol !== 'https:' || !akVal) {
-      openDialog({
-        title: 'Revisa la conexión',
-        body: 'Introduce la URL HTTPS del servidor que has elegido y su clave pública de cliente. Verifica también en qué región y con qué proveedor se alojan los datos.'
-      });
-      return;
-    }
-    if (!consent || !consent.checked) {
-      openDialog({
-        title: 'Hace falta tu autorización',
-        body: 'La sincronización es opcional e independiente del uso local. Lee la información, marca la casilla de autorización y vuelve a activar la conexión si quieres enviar datos cifrados al servidor configurado.'
-      });
-      return;
-    }
-    requireAdminAuth('Autorizar sincronización opcional', 'Autoriza con el PIN de administrador para guardar la conexión', async () => {
-      ui.cloudPassphrase = passVal;
-      state.cloudEndpoint = epVal;
-      state.cloudAnonKey = akVal;
-      state.cloudSyncEnabled = true;
-      stageCloudSyncConsent(epVal);
-      addAudit('Consentimiento de sincronización opcional aceptado');
-      addAudit('Conexión de sincronización configurada');
-      await saveState();
-      showSyncToast('Sincronización activada · datos cifrados');
-      render();
-    });
-    return;
-  }
-
-  if (action === 'sync-now') {
-    await flushPendingSave();
-    await pushCloudE2EE();
-    await pullCloudE2EE(true);
-    return;
-  }
-
   if (action === 'save-family-code') {
     const inp = document.getElementById('familyCodeEditInput');
     const cleanCode = inp ? inp.value.trim().toUpperCase() : '';
@@ -1380,7 +1313,7 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'erase-all-data') {
-    requireAdminAuth('Borrar todos los datos', 'Esta acción eliminará los perfiles, citas y copias en el dispositivo y la copia remota configurada', () => {
+    requireAdminAuth('Borrar todos los datos', 'Esta acción eliminará los perfiles, citas y copias en el dispositivo y la familia abierta de este dispositivo', () => {
       openDialog({
         title: 'Confirmar borrado definitivo',
         body: 'Se eliminarán los datos médicos de este dispositivo. Si existe una copia remota de una configuración anterior, se intentará borrar y se te avisará si no se puede confirmar. El borrado local no se puede deshacer.',
@@ -1395,23 +1328,6 @@ document.addEventListener('click', async (e) => {
               cloudStatus = ' Bóveda familiar remota eliminada correctamente.';
             } catch (error) {
               cloudStatus = ` No se pudo confirmar el borrado de la bóveda familiar: ${error.message}`;
-            }
-          } else if (state.cloudEndpoint && state.cloudAnonKey) {
-            try {
-              const fullHash = await refreshFamilyHash();
-              const delUrl = `${state.cloudEndpoint.replace(/\/$/, '')}/rest/v1/galenia_families?family_hash=eq.${fullHash}`;
-              const res = await fetch(delUrl, {
-                method: 'DELETE',
-                headers: {
-                  'apikey': state.cloudAnonKey,
-                  'Authorization': `Bearer ${state.cloudAnonKey}`
-                }
-              });
-              cloudStatus = res.ok
-                ? ' Copia remota eliminada correctamente.'
-                : ' No se pudo confirmar el borrado en la nube.';
-            } catch (err) {
-              cloudStatus = ' Sin conexión para confirmar borrado en nube.';
             }
           }
           const localStorageCleared = [
@@ -1780,6 +1696,19 @@ document.addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('cloudInviteEmailInput')?.value || '';
     await runCloudAction(() => createCloudInvite(email));
+    return;
+  }
+
+  if (e.target.id === 'cloudChangePassphraseForm') {
+    e.preventDefault();
+    const first = document.getElementById('cloudChangePassInput')?.value || '';
+    const second = document.getElementById('cloudChangePassConfirmInput')?.value || '';
+    if (first !== second) {
+      ui.cloudError = 'Las dos frases no coinciden.';
+      render();
+      return;
+    }
+    await runCloudAction(() => changeFamilyPassphrase(first));
     return;
   }
 

@@ -1239,6 +1239,41 @@ function renderCloudAccessPanel() {
        ` : ''}
 
        ${state.activeFamilyId && ui.cloudUnlocked ? `<div class="xs-text muted">Sincronizar ahora sube tus cambios cifrados y trae los de otros dispositivos. Actualizar familias vuelve a leer tus familias. Salir de la familia retira tu acceso.</div>` : ''}
+      ${state.activeFamilyId && ui.cloudUnlocked ? `
+        <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+          <div class="row-between">
+            <span class="bold xs-text">Miembros de la familia</span>
+            <button type="button" class="btn btn-secondary btn-xs" data-action="cloud-refresh-members" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar</button>
+          </div>
+          ${ui.cloudMembers.length ? ui.cloudMembers.map(m => `
+            <div class="row-between xs-text">
+              <span>${esc(m.member_email || 'Sin correo')} · ${m.member_role === 'owner' ? 'administrador' : 'miembro'}</span>
+              ${ui.cloudActiveRole === 'owner' && m.member_role !== 'owner' ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-family-member" data-user="${esc(m.member_user_id)}" ${ui.cloudBusy ? 'disabled' : ''}>Quitar</button>` : ''}
+            </div>
+          `).join('') : '<div class="xs-text muted">Pulsa «Actualizar» para ver los miembros.</div>'}
+          ${ui.cloudActiveRole === 'owner' && ui.cloudInvites.length ? `
+            <div class="bold xs-text">Invitaciones pendientes</div>
+            ${ui.cloudInvites.map(i => `
+              <div class="row-between xs-text">
+                <span>${esc(i.invited_email)} · caduca ${esc(new Date(i.expires_at).toLocaleDateString('es-ES'))}</span>
+                <button type="button" class="btn btn-secondary btn-xs" data-action="cancel-family-invite" data-invite="${esc(i.id)}" ${ui.cloudBusy ? 'disabled' : ''}>Cancelar</button>
+              </div>
+            `).join('')}
+          ` : ''}
+          <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la frase de cifrado si ya no debe leer la familia.</div>
+        </div>
+        ${ui.cloudActiveRole === 'owner' ? `
+          <form id="cloudChangePassphraseForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+            <details>
+              <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
+              <div class="xs-text muted">Los datos se recifran con la frase nueva. Los demás miembros tendrán que abrir la familia con ella.</div>
+              <input id="cloudChangePassInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Frase nueva (mínimo 16 caracteres)" required />
+              <input id="cloudChangePassConfirmInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Repite la frase nueva" required />
+              <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar frase</button>
+            </details>
+          </form>
+        ` : ''}
+      ` : ''}
       ${ui.cloudFamilies.length ? `
          <form id="cloudUnlockForm" class="stack-sm">
            <div class="field">
