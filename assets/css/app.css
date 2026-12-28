@@ -1205,8 +1205,7 @@
     .policy-link {
       color: var(--primary);
       font-weight: 700;
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      text-decoration: none;
     }
     .policy-link:hover { color: var(--primary-hover); }
     .privacy-policy h2 { margin: 0; font-size: 1.2rem; }

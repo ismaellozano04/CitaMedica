@@ -153,7 +153,7 @@ function renderDrawer() {
       <span class="drawer-item-left">${ICONS.logout} Salir al inicio</span>
     </button>
     <div class="xs-text muted" style="text-align:center;padding:6px 8px;">
-      ${ui.isOnline ? (ui.syncStatusText && ui.syncStatusText !== 'Local' ? ui.syncStatusText : localSyncLabel()) : 'Modo sin conexión'} · ${APP_VERSION}
+      Galenia · ${APP_VERSION}
     </div>
   `;
 }
@@ -1244,7 +1244,7 @@ function renderMedicacionView() {
               </div>
             </div>
 
-            <button type="submit" class="btn btn-secondary btn-block">+ Añadir vacuna</button>
+            <button type="submit" class="btn btn-primary btn-block">+ Añadir vacuna</button>
           </form>
         ` : ''}
 
