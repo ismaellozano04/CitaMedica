@@ -96,7 +96,7 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Datos que gestiona</h3>
-        <p>La app puede guardar nombres, correos de contacto, códigos familiares, datos de salud (como tarjeta sanitaria, alergias y notas), citas, medicación, vacunas, preferencias y un registro de actividad.</p>
+        <p>La app puede guardar nombres, correos de contacto, códigos familiares, datos de salud (como tarjeta sanitaria, alergias y notas), citas, medicación, vacunas y preferencias.</p>      
       </section>
 
       <section>
@@ -701,7 +701,7 @@ function renderApptDetail() {
 
       <div class="card stack-md">
         <div class="stack-sm">
-          <div class="bold sm-text">${ICONS.file} Para llevar y trámites</div>
+          <div class="bold sm-text" style="display:flex; align-items:center; gap:8px;">${ICONS.file} Para llevar y trámites</div>
           <div class="check-row">
             <button type="button" class="check-left" data-action="toggle-detail-justificante" data-id="${a.id}" aria-pressed="${!!a.justificanteDone}">
               <span class="check-box ${a.justificanteDone ? 'checked' : ''}">${a.justificanteDone ? ICONS.check : ''}</span>
@@ -810,9 +810,14 @@ function renderWizardView() {
           <button type="button" class="btn btn-secondary btn-sm" data-action="download-ics" data-id="${a.id}">${ICONS.calendar} Calendario</button>
         </div>
 
-        <button type="button" class="btn btn-primary btn-block" data-action="finish-confirm">
-          Listo, ver Mis citas
-        </button>
+        <div class="datetime-row">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="pause-confirm">
+            ${ui.confirmPaused ? 'En pausa' : 'Pausar cuenta atrás'}
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="finish-confirm">
+            Listo, ver Mis citas
+          </button>
+        </div>
       </div>
     `;
   }
@@ -1004,7 +1009,7 @@ function renderWizardView() {
         <div class="card stack-md">
           ${wizSummaryHTML(d)}
           <div class="stack-sm">
-            <span class="field-label">${ICONS.file} Para llevar y trámites</span>
+            <span class="field-label" style="justify-content:flex-start; gap:8px;">${ICONS.file} Para llevar y trámites</span>
             <div class="check-row">
               <button type="button" class="check-left" data-action="wiz-toggle-justificante" aria-pressed="${!!d.needJustificante}">
                 <span class="check-box ${d.needJustificante ? 'checked' : ''}">${d.needJustificante ? ICONS.check : ''}</span>
@@ -1020,7 +1025,7 @@ function renderWizardView() {
                   <span class="check-box ${doc.checked ? 'checked' : ''}">${doc.checked ? ICONS.check : ''}</span>
                   <span>${esc(doc.text)}</span>
                 </button>
-                <button type="button" class="btn btn-xs muted" data-action="wiz-del-doc" data-idx="${idx}">Quitar</button>
+                <button type="button" class="btn btn-xs muted" data-action="wiz-del-doc" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
               </div>
             `).join('')}
             <div class="row-between">
@@ -1030,14 +1035,14 @@ function renderWizardView() {
           </div>
 
           <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-            <span class="field-label">Preguntas para mi médico</span>
+            <span class="field-label" style="justify-content:flex-start; gap:8px;">Preguntas para mi médico</span>
             ${d.questions.map((q, idx) => `
               <div class="check-row">
                 <button type="button" class="check-left" data-action="wiz-toggle-q" data-idx="${idx}" aria-pressed="${!!q.checked}">
                   <span class="check-box ${q.checked ? 'checked' : ''}">${q.checked ? ICONS.check : ''}</span>
                   <span>${esc(q.text)}</span>
                 </button>
-                <button type="button" class="btn btn-xs muted" data-action="wiz-del-q" data-idx="${idx}">Quitar</button>
+                <button type="button" class="btn btn-xs muted" data-action="wiz-del-q" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
               </div>
             `).join('')}
             <div class="row-between">
@@ -1197,7 +1202,7 @@ function renderMedicacionView() {
                 <div class="row-wrap">
                   <button type="button" class="btn btn-secondary btn-sm" data-action="med-box" data-id="${med.id}" data-delta="-1" aria-label="Restar una caja">-1</button>
                   <button type="button" class="btn btn-secondary btn-sm" data-action="med-box" data-id="${med.id}" data-delta="1" aria-label="Sumar una caja">+1</button>
-                  ${!readOnly ? `<button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-med" data-id="${med.id}">Quitar</button>` : ''}
+                  ${!readOnly ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="del-med" data-id="${med.id}" aria-label="Quitar">${ICONS.close}</button>` : ''}
                 </div>
               </div>
             `).join('') : '<div class="xs-text muted">Sin medicación registrada.</div>'}
@@ -1255,7 +1260,7 @@ function renderMedicacionView() {
                     <div class="xs-text muted">Puesta: ${formatShortDate(v.dateDone)}${v.nextDate ? ` · Próxima: ${formatShortDate(v.nextDate)}` : ''}</div>
                   </div>
                 </div>
-                ${!readOnly ? `<button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-vac" data-id="${v.id}">Quitar</button>` : ''}
+                ${!readOnly ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="del-vac" data-id="${v.id}" aria-label="Quitar">${ICONS.close}</button>` : ''}
               </div>
             `;
           }).join('') : '<div class="xs-text muted">Sin vacunas registradas.</div>'}
@@ -1431,7 +1436,7 @@ function renderCloudAccessPanel(forceOpen = false) {
                    ${cloudRolePillHTML(m.member_role)}
                  </div>
                </div>
-               ${isOwner && m.member_role !== 'owner' ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-family-member" data-user="${esc(m.member_user_id)}" ${ui.cloudBusy ? 'disabled' : ''}>Quitar</button>` : ''}
+               ${isOwner && m.member_role !== 'owner' ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-family-member" data-user="${esc(m.member_user_id)}" ${ui.cloudBusy ? 'disabled' : ''} aria-label="Quitar">${ICONS.close}</button>` : ''}
              </div>
            `).join('') : '<div class="xs-text muted">Pulsa «Actualizar» para ver los miembros.</div>'}
            ${isOwner && ui.cloudInvites.length ? `
@@ -1442,7 +1447,7 @@ function renderCloudAccessPanel(forceOpen = false) {
                    <div class="bold xs-text cloud-email">${esc(i.invited_email)}</div>
                    <div class="xs-text muted">Miembro · caduca ${esc(new Date(i.expires_at).toLocaleDateString('es-ES'))}</div>
                  </div>
-                 <button type="button" class="btn btn-secondary btn-xs" data-action="cancel-family-invite" data-invite="${esc(i.id)}" ${ui.cloudBusy ? 'disabled' : ''}>Cancelar</button>
+                 <button type="button" class="btn btn-secondary btn-xs" data-action="cancel-family-invite" data-invite="${esc(i.id)}" ${ui.cloudBusy ? 'disabled' : ''} aria-label="Cancelar">${ICONS.close}</button>
                </div>
              `).join('')}
            ` : ''}
@@ -1616,7 +1621,7 @@ function renderCloudGate() {
 function renderAjustesView() {
   if (!ui.newMemberColorChosen) {
     ui.newMemberColor = MEMBER_COLORS.find(option =>
-!state.members.some(member => areColorsSimilar(option.hex, member.color))
+      !state.members.some(member => areColorsSimilar(option.hex, member.color))
     )?.hex
       || MEMBER_COLORS[0].hex;
   }
@@ -1651,39 +1656,74 @@ function renderAjustesView() {
         ${ui.accCentersOpen ? `
           <div class="stack-md" style="padding-top:10px;">
           <div class="xs-text muted">Galenia recuerda los centros, la planta de cada especialidad y el médico de cada persona. Puedes corregirlos aquí. Se comparten con tu familia dentro del cifrado; la tarjeta sanitaria no sale nunca de este dispositivo.</div>
-          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.hospital} Centros</div>
+          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.mapPin} Centros</div>
           ${(state.savedCenters || []).length ? (state.savedCenters || []).map((c, idx) => `
             <div class="center-row">
               <div class="center-fields">
                 <input id="savedCenterName_${idx}" class="input-box" type="text" value="${esc(c.name)}" data-center-idx="${idx}" data-center-field="name" aria-label="Nombre del centro" />
                 <input id="savedCenterPhone_${idx}" class="input-box" type="tel" inputmode="tel" value="${esc(c.phone || '')}" data-center-idx="${idx}" data-center-field="phone" placeholder="Teléfono" aria-label="Teléfono de ${esc(c.name)}" />
               </div>
-              <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-center" data-idx="${idx}">Quitar</button>
+              <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-center" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
             </div>
           `).join('') : '<div class="xs-text muted">Aún no hay centros guardados. Se guardan al crear citas.</div>'}
-          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.hospital} Plantas por hospital y especialidad</div>
+          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.layers} Plantas por hospital y especialidad</div>
           ${(state.savedRooms || []).length ? (state.savedRooms || []).map((r, idx) => `
             <div class="row-between xs-text" style="gap:8px;">
               <span style="min-width:0;">${esc(r.hospital)} · ${esc(r.specialty)}</span>
               <div class="row-wrap">
                 <input id="savedRoom_${idx}" class="input-box" type="text" value="${esc(r.room)}" data-room-idx="${idx}" aria-label="Planta de ${esc(r.specialty)} en ${esc(r.hospital)}" style="width:150px;" />
-                <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-room" data-idx="${idx}">Quitar</button>
+                <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-room" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
               </div>
             </div>
           `).join('') : '<div class="xs-text muted">Aún no hay plantas guardadas. Se guardan al crear citas.</div>'}
           <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.stethoscope} Médicos por persona y especialidad</div>
-          ${(state.savedDoctors || []).length ? (state.savedDoctors || []).map((x, idx) => {
-            const person = state.members.find(m => m.id === x.personId);
-            return `
-              <div class="row-between xs-text" style="gap:8px;">
-                <span style="min-width:0;">${esc(person ? person.name : 'Familiar')} · ${esc(x.specialty)}</span>
-                <div class="row-wrap">
-                  <input id="savedDoctor_${idx}" class="input-box" type="text" value="${esc(x.doctor)}" data-doctor-idx="${idx}" aria-label="Médico de ${esc(x.specialty)}" style="width:150px;" />
-                  <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-doctor" data-idx="${idx}">Quitar</button>
+          ${(state.savedDoctors || []).length ? (() => {
+            const byPerson = new Map();
+            (state.savedDoctors || []).forEach((x, idx) => {
+              const list = byPerson.get(x.personId) || [];
+              list.push({ ...x, idx });
+              byPerson.set(x.personId, list);
+            });
+            return Array.from(byPerson.entries()).map(([personId, items]) => {
+              const person = state.members.find(m => m.id === personId) || { id: personId, name: 'Familiar', color: '#2563EB' };
+              const isOpen = ui.expandedDoctorPersonId === personId;
+              const limit = (ui.doctorListLimits && ui.doctorListLimits[personId]) || 3;
+              const visible = items.slice(0, limit);
+              const remaining = items.length - visible.length;
+              return `
+                <div class="member-edit-card">
+                  <div class="member-edit-card-header">
+                    <button type="button" class="member-card-toggle" data-action="toggle-doctor-person" data-person="${esc(personId)}" aria-expanded="${isOpen}">
+                      <span class="person-avatar sm" style="--person-color:${person.color}">${esc(person.name[0])}</span>
+                      <span class="member-card-name">${esc(person.name)} <span class="xs-text muted" style="font-weight:500;">(${items.length})</span></span>
+                      <span class="accordion-chevron ${isOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+                    </button>
+                  </div>
+                  ${isOpen ? `
+                    <div class="stack-xs" style="padding-top:6px;">
+                      ${visible.map(item => `
+                        <div class="doctor-item-row">
+                          <div class="doctor-item-fields">
+                            <div class="doctor-spec-pill sm-text">
+                              <span class="spec-badge">${esc((item.specialty || 'C')[0].toUpperCase())}</span>
+                              <span class="doctor-spec-name">${esc(item.specialty)}</span>
+                            </div>
+                            <input id="savedDoctor_${item.idx}" class="input-box" type="text" value="${esc(item.doctor)}" data-doctor-idx="${item.idx}" aria-label="Médico de ${esc(item.specialty)}" />
+                          </div>
+                          <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-doctor" data-idx="${item.idx}" aria-label="Quitar">${ICONS.close}</button>
+                        </div>
+                      `).join('')}
+                      ${remaining > 0 ? `
+                        <button type="button" class="btn btn-secondary btn-xs btn-block" style="margin-top:6px;" data-action="doctor-more" data-person="${esc(personId)}">
+                          Ver más... (${remaining} más)
+                        </button>
+                      ` : ''}
+                    </div>
+                  ` : ''}
                 </div>
-              </div>
-            `;
-          }).join('') : '<div class="xs-text muted">Aún no hay médicos guardados.</div>'}
+              `;
+            }).join('');
+          })() : '<div class="xs-text muted">Aún no hay médicos guardados.</div>'}
         </div>
         ` : ''}
       </div>
@@ -1712,7 +1752,7 @@ function renderAjustesView() {
                     <span class="member-card-name">${esc(m.name)}</span>
                     <span class="accordion-chevron ${ui.expandedMemberId === m.id ? 'open' : ''}">${ICONS.chevronDown}</span>
                   </button>
-                  <button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-member" data-idx="${idx}">Quitar</button>
+                  <button type="button" class="btn btn-danger-soft btn-xs" data-action="del-member" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
                 </div>
 
                 <div id="memberDetails_${idx}" class="member-edit-details stack-sm" ${ui.expandedMemberId === m.id ? '' : 'hidden'}>
@@ -1991,17 +2031,33 @@ function renderAjustesView() {
               ` : ''}
             </div>
 
-            ${state.auditLog && state.auditLog.length ? `
-              <div class="stack-xs" style="padding-top:8px;border-top:1px solid var(--border);">
-                <span class="field-label">Registro reciente de actividad</span>
-                ${state.auditLog.slice(0, 4).map(item => `
-                  <div class="row-between xs-text muted">
-                    <span>${esc(item.text)}</span>
-                    <span>${esc(item.at)}</span>
-                  </div>
-                `).join('')}
+            <div class="stack-xs" style="padding-top:10px;border-top:1px solid var(--border);">
+              <span class="field-label">Estado actual de seguridad</span>
+              <div class="row-between xs-text">
+                <span class="muted">Almacén local</span>
+                <strong style="color:var(--primary);">${ui.deviceEncrypted ? 'Cifrado en dispositivo' : 'Local'}</strong>
               </div>
-            ` : ''}
+              <div class="row-between xs-text">
+                <span class="muted">PIN de administrador</span>
+                <strong>${hasAdminPin ? 'Activo (6 dígitos)' : 'No configurado'}</strong>
+              </div>
+              <div class="row-between xs-text">
+                <span class="muted">Bloqueo de acceso</span>
+                <strong>${state.appLockEnabled ? 'Activo' : 'Desactivado'}</strong>
+              </div>
+              <div class="row-between xs-text">
+                <span class="muted">Face ID / huella</span>
+                <strong>${state.biometricEnabled ? 'Activo' : 'Desactivado'}</strong>
+              </div>
+              <div class="row-between xs-text">
+                <span class="muted">Modo lectura sencillo</span>
+                <strong>${state.simpleReadOnlyMode ? 'Activo' : 'Desactivado'}</strong>
+              </div>
+              <div class="row-between xs-text">
+                <span class="muted">Sincronización familiar</span>
+                <strong>${state.activeFamilyId && ui.cloudUnlocked ? 'Conectada (cifrada)' : 'Solo en este dispositivo'}</strong>
+              </div>
+            </div>
 
             <div style="padding-top:8px;border-top:1px solid var(--border);">
               <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="erase-all-data">
@@ -2052,7 +2108,7 @@ function renderAjustesView() {
                         <span class="sm-text">${esc(s)}</span>
                         ${exists
                           ? `<span class="xs-text muted bold">Ya disponible</span>`
-                          : `<button type="button" class="btn btn-secondary btn-xs" data-action="add-suggested-spec" data-spec="${esc(s)}">+ Añadir</button>`
+                          : `<button type="button" class="btn btn-primary btn-xs" data-action="add-suggested-spec" data-spec="${esc(s)}">+ Añadir</button>`
                         }
                       </div>
                     `;
@@ -2093,14 +2149,21 @@ function renderAjustesView() {
       <!-- Recordatorios de cita (solo app instalada) -->
       <div class="card" style="padding:12px 15px;">
         <div class="row-between" style="gap:10px;">
-          <div style="min-width:0;">
-            <div class="bold sm-text">Recordatorios de cita</div>
-            <div class="xs-text muted">Aviso el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación.</div>
+          <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+            <span class="spec-badge" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </span>
+            <div style="min-width:0;">
+              <div class="bold sm-text">Recordatorios de cita</div>
+              <div class="xs-text muted">Aviso el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación.</div>
+            </div>
           </div>
           <button type="button" class="btn ${state.remindersEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-reminders">${state.remindersEnabled ? 'Desactivar' : 'Activar'}</button>
         </div>
       </div>
-
 
       <!-- Salir al inicio (sin marco extra) -->
       <button type="button" class="btn btn-secondary btn-block" data-action="logout">
@@ -2113,13 +2176,14 @@ function renderAjustesView() {
 /* Dock flotante inferior de 4 pestañas */
 function renderDock() {
   const badgeCount = state.appointments.filter(a => !a.done).length;
+  const badgeText = badgeCount > 99 ? '99+' : String(badgeCount);
   return `
     <div class="bottom-dock-wrap no-print">
       <nav class="bottom-dock" aria-label="Navegación principal">
         <button type="button" class="dock-btn ${ui.tab === 'citas' ? 'on' : ''}" data-action="switch-tab" data-tab="citas" ${ui.tab === 'citas' ? 'aria-current="page"' : ''}>
           <span class="dock-icon-wrap">
             ${ICONS.calendar}
-            ${badgeCount > 0 ? `<span class="dock-badge">${badgeCount}</span>` : ''}
+            ${badgeCount > 0 ? `<span class="dock-badge">${badgeText}</span>` : ''}
           </span>
           <span>Mis citas</span>
         </button>

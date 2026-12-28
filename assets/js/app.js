@@ -266,10 +266,13 @@
         statusTab: 'proximas',
         searchQuery: '',
         expandedMedicalId: null,
+        expandedDoctorPersonId: null,
+        doctorListLimits: {},
         selectedApptId: null,
         cipMemberId: '',
         confirmApptId: null,
-        confirmSeconds: 15,
+        confirmSeconds: 10,
+        confirmPaused: false,
         confirmTimer: null,
         confirmFrame: null,
         confirmStartedAt: null,
@@ -1664,19 +1667,19 @@
         }
 
         ui.confirmApptId = d.id;
-        ui.confirmSeconds = 15;
+        ui.confirmSeconds = 10;
         if (ui.confirmTimer) clearInterval(ui.confirmTimer);
         if (ui.confirmFrame) cancelAnimationFrame(ui.confirmFrame);
         ui.confirmStartedAt = performance.now();
 
         const updateConfirmCountdown = (now) => {
           const elapsed = now - ui.confirmStartedAt;
-          const remaining = Math.max(0, 15000 - elapsed);
+          const remaining = Math.max(0, 10000 - elapsed);
           const seconds = Math.ceil(remaining / 1000);
           const bar = document.getElementById('confirmBarFill');
           const lbl = document.getElementById('confirmSecLabel');
 
-          if (bar) bar.style.width = `${(remaining / 15000) * 100}%`;
+          if (bar) bar.style.width = `${(remaining / 10000) * 100}%`;
           if (lbl && seconds !== ui.confirmSeconds) {
             ui.confirmSeconds = seconds;
             lbl.textContent = `${seconds}s`;
@@ -1685,7 +1688,7 @@
           if (remaining <= 0) {
             ui.confirmFrame = null;
             ui.confirmApptId = null;
-            ui.confirmSeconds = 15;
+            ui.confirmSeconds = 10;
             ui.tab = 'citas';
             render();
             return;

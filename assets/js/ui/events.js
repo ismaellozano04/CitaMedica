@@ -1,4 +1,3 @@
-
 // Cada paso empieza arriba, después del render (así no hay que subir a mano).
 function scrollWizardTop() {
   const go = () => {
@@ -21,7 +20,7 @@ function scrollWizardTop() {
         PRIVACY_VERSION, TERMS_VERSION
       } = context.config;
       const {
-        addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
+        applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
         closePrivacyPolicy,
         defaultState, downloadICS, flushPendingSave, formatShortDate, generateRecoveryCode,
         areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt, verifySecretHash,
@@ -38,6 +37,9 @@ function scrollWizardTop() {
         enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, runBidirectionalCalendarSync, syncAppointmentToCalendar,
         showSyncToast, startWizard, toggleDrawer
       } = context.actions;
+      const addAudit = () => {
+        if (context.getState()) context.getState().auditLog = [];
+      };
       const state = new Proxy(Object.create(null), {
         get: (_, property) => context.getState()[property],
         set: (_, property, value) => { context.getState()[property] = value; return true; },
@@ -231,7 +233,7 @@ document.addEventListener('click', async (e) => {
   }
   if (action === 'cloud-sign-out') {
     openDialog({
-      title: 'Cerrar sesión de Supabase',
+      title: 'Cerrar sesión de Galenia',
       body: 'Se sincronizarán primero los cambios pendientes. Después se retirarán de este dispositivo los datos de la familia abierta; la copia cifrada de Supabase no se borrará.',
       confirmLabel: 'Cerrar sesión',
       onConfirm: () => runCloudAction(signOutCloudAccount)
@@ -258,8 +260,17 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (action === 'remove-family-member') {
-    if (!window.confirm('¿Quitar a esta persona de la familia?')) return;
-    await runCloudAction(() => removeCloudMember(target.dataset.user));
+    const userId = target.dataset.user;
+    openDialog({
+      title: 'Quitar miembro de la familia',
+      body: '¿Seguro que quieres quitar a esta persona de la familia? Perderá acceso a los cambios futuros, pero lo que ya tenga descargado en su dispositivo no se borrará.',
+      confirmLabel: 'Sí, quitar',
+      cancelLabel: 'Cancelar',
+      danger: true,
+      onConfirm: async () => {
+        await runCloudAction(() => removeCloudMember(userId));
+      }
+    });
     return;
   }
   if (action === 'cloud-generate-join-code') {
@@ -589,6 +600,8 @@ document.addEventListener('click', async (e) => {
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.selectedApptId = null;
     ui.confirmApptId = null;
+    ui.confirmSeconds = 10;
+    ui.confirmPaused = false;
     ui.loginError = '';
     state.loggedIn = false;
     await saveState();
@@ -675,6 +688,8 @@ document.addEventListener('click', async (e) => {
     await flushPendingSave();
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
+    ui.confirmSeconds = 10;
+    ui.confirmPaused = false;
     const tab = target.dataset.tab;
     if (tab === 'apuntar' && state.simpleReadOnlyMode) {
       requireAdminAuth('Modo lectura sencillo activo', 'Introduce el PIN de administrador para apuntar una nueva cita', () => {
@@ -855,10 +870,22 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'pause-confirm') {
+    ui.confirmPaused = true;
+    if (ui.confirmFrame) {
+      cancelAnimationFrame(ui.confirmFrame);
+      ui.confirmFrame = null;
+    }
+    render();
+    return;
+  }
+
   if (action === 'finish-confirm') {
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.confirmApptId = null;
+    ui.confirmSeconds = 10;
+    ui.confirmPaused = false;
     ui.tab = 'citas';
     render();
     return;
@@ -1183,11 +1210,16 @@ document.addEventListener('click', async (e) => {
     const idx = Number(target.dataset.idx);
     const member = state.members[idx];
     if (!member) return;
+    const apptsCount = state.appointments.filter(a => a.personId === member.id).length;
+    const extraMsg = apptsCount > 0
+      ? ` Tiene ${apptsCount} ${apptsCount === 1 ? 'cita registrada' : 'citas registradas'}.`
+      : '';
     requireAdminAuth(`Quitar a ${member.name}`, 'Esta acción eliminará su ficha médica de la familia', () => {
       openDialog({
         title: `Confirmar eliminación de ${member.name}`,
-        body: `¿Seguro que quieres quitar a ${member.name} de la lista familiar?`,
+        body: `¿Seguro que quieres quitar a ${member.name} de la lista familiar?${extraMsg} Esta acción no se puede deshacer.`,
         confirmLabel: 'Quitar familiar',
+        cancelLabel: 'Cancelar',
         danger: true,
         onConfirm: async () => {
           state.members.splice(idx, 1);
@@ -1389,20 +1421,74 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (action === 'remove-center') {
-    state.savedCenters.splice(Number(target.dataset.idx), 1);
-    await saveState();
-    render();
+    const idx = Number(target.dataset.idx);
+    const center = state.savedCenters[idx];
+    if (!center) return;
+    openDialog({
+      title: `Quitar ${center.name}`,
+      body: `¿Seguro que quieres quitar el centro «${center.name}» de la lista guardada? Las citas ya creadas no se borrarán.`,
+      confirmLabel: 'Quitar centro',
+      cancelLabel: 'Cancelar',
+      danger: true,
+      onConfirm: async () => {
+        state.savedCenters.splice(idx, 1);
+        addAudit(`Centro eliminado: ${center.name}`);
+        await saveState();
+        render();
+      }
+    });
     return;
   }
+
   if (action === 'remove-room') {
-    state.savedRooms.splice(Number(target.dataset.idx), 1);
-    await saveState();
+    const idx = Number(target.dataset.idx);
+    const room = state.savedRooms[idx];
+    if (!room) return;
+    openDialog({
+      title: 'Quitar planta o consulta',
+      body: `¿Seguro que quieres quitar «${room.room}» (${room.hospital} · ${room.specialty}) de la lista guardada?`,
+      confirmLabel: 'Quitar planta',
+      cancelLabel: 'Cancelar',
+      danger: true,
+      onConfirm: async () => {
+        state.savedRooms.splice(idx, 1);
+        addAudit(`Planta eliminada: ${room.hospital} · ${room.specialty}`);
+        await saveState();
+        render();
+      }
+    });
+    return;
+  }
+
+  if (action === 'remove-doctor') {
+    const idx = Number(target.dataset.idx);
+    const doc = state.savedDoctors[idx];
+    if (!doc) return;
+    openDialog({
+      title: `Quitar a ${doc.doctor}`,
+      body: `¿Seguro que quieres quitar a «${doc.doctor}» (${doc.specialty}) de la lista guardada? Las citas ya creadas no se borrarán.`,
+      confirmLabel: 'Quitar médico',
+      cancelLabel: 'Cancelar',
+      danger: true,
+      onConfirm: async () => {
+        state.savedDoctors.splice(idx, 1);
+        addAudit(`Médico eliminado: ${doc.doctor} (${doc.specialty})`);
+        await saveState();
+        render();
+      }
+    });
+    return;
+  }
+  if (action === 'toggle-doctor-person') {
+    const pid = target.dataset.person;
+    ui.expandedDoctorPersonId = ui.expandedDoctorPersonId === pid ? null : pid;
     render();
     return;
   }
-  if (action === 'remove-doctor') {
-    state.savedDoctors.splice(Number(target.dataset.idx), 1);
-    await saveState();
+  if (action === 'doctor-more') {
+    const pid = target.dataset.person;
+    if (!ui.doctorListLimits) ui.doctorListLimits = {};
+    ui.doctorListLimits[pid] = (ui.doctorListLimits[pid] || 3) + 3;
     render();
     return;
   }
