@@ -1229,3 +1229,151 @@
       .modal-backdrop { position: static; background: none; padding: 0; display: block !important; }
       .modal-card { box-shadow: none; border: 1px solid #CCC; max-height: none; }
     }
+/* ---- Panel de cuenta y familia (rediseño v1.0.0) ---- */
+.cloud-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.cloud-panel-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.cloud-panel-head p {
+  margin: 5px 0 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-muted, #5b6470);
+}
+.cloud-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-elevated, transparent);
+}
+.cloud-block-open {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+}
+.cloud-form {
+  gap: 14px;
+}
+.cloud-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cloud-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cloud-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--primary);
+}
+.cloud-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.cloud-subtitle {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-muted, #5b6470);
+  margin-top: 4px;
+}
+.cloud-email {
+  overflow-wrap: anywhere;
+}
+.cloud-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cloud-subblock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.cloud-code {
+  display: block;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+  background: var(--surface, transparent);
+}
+.cloud-status {
+  padding: 2px 4px;
+}
+.member-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.member-row:last-of-type {
+  border-bottom: 0;
+}
+.member-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.member-main > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+.member-avatar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: #fff;
+  background: var(--primary);
+}
+.role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.role-pill-owner {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+}
+.role-pill-member {
+  color: var(--text-muted, #5b6470);
+  background: transparent;
+  border: 1px solid var(--border);
+}
+.cloud-panel details.stack-details > summary {
+  padding: 2px 0;
+}

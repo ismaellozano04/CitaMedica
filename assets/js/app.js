@@ -501,6 +501,7 @@
         ui.syncStatusText = 'Local';
         state.activeFamilyId = '';
         state.activeFamilyName = '';
+        state.familyKeys = {};
         state.members = [];
         state.appointments = [];
         state.meds = [];
@@ -514,6 +515,42 @@
           applyingFamilySnapshot = false;
         }
         ui.cloudMessage = 'Sesión cerrada y datos familiares retirados de este dispositivo.';
+      }
+
+      // Frases de cifrado de las familias abiertas en este dispositivo. Viven dentro del estado local,
+      // que ya va cifrado con la clave del dispositivo; nunca se suben a Supabase ni se exportan.
+      function storedFamilyKey(familyId) {
+        return familyId && state.familyKeys ? (state.familyKeys[familyId] || '') : '';
+      }
+
+      function rememberFamilyKey(familyId, passphrase) {
+        if (!familyId || !passphrase) return;
+        state.familyKeys = Object.assign({}, state.familyKeys || {}, { [familyId]: passphrase });
+      }
+
+      function forgetFamilyKey(familyId) {
+        if (!familyId || !state.familyKeys || !state.familyKeys[familyId]) return;
+        const next = Object.assign({}, state.familyKeys);
+        delete next[familyId];
+        state.familyKeys = next;
+      }
+
+      // Abre sola la familia guardada en este dispositivo, sin pedir la frase otra vez.
+      async function autoOpenStoredFamily() {
+        if (ui.cloudAutoOpening || ui.cloudAutoOpenFailed || ui.cloudUnlocked) return;
+        const key = storedFamilyKey(state.activeFamilyId);
+        if (!ui.cloudUser || !key) return;
+        ui.cloudAutoOpening = true;
+        try {
+          if (!ui.cloudFamilies.length) await refreshCloudFamilies();
+          await openCloudFamily(state.activeFamilyId, key);
+        } catch (error) {
+          ui.cloudAutoOpenFailed = true;
+          ui.cloudError = error.message || 'No se pudo abrir la familia guardada.';
+        } finally {
+          ui.cloudAutoOpening = false;
+          renderPreservingFocus();
+        }
       }
 
       async function createCloudFamily(name, passphrase) {
@@ -550,6 +587,7 @@
         ui.cloudSelectedFamilyId = family.id;
         ui.cloudActiveRole = family.role;
         ui.cloudPassphrase = passphrase;
+        rememberFamilyKey(family.id, passphrase);
         ui.cloudUnlocked = true;
         ui.cloudPassphraseInput = '';
         ui.selectedApptId = null;
@@ -587,6 +625,8 @@
         ui.cloudSelectedFamilyId = familyId;
         ui.cloudActiveRole = selected.role;
         ui.cloudPassphrase = passphrase;
+        rememberFamilyKey(familyId, passphrase);
+        ui.cloudAutoOpenFailed = false;
         ui.cloudPassphraseInput = '';
         ui.cloudUnlocked = true;
         ui.cloudError = '';
@@ -615,6 +655,7 @@
 
       // Quita de este dispositivo los datos de una familia que ya no es tuya (al salir o al ser eliminada).
       function clearFamilyContentLocally() {
+        forgetFamilyKey(state.activeFamilyId);
         state.members = [];
         state.appointments = [];
         state.meds = [];
@@ -693,6 +734,7 @@
         await familyCloud.changePassphrase(newPassphrase, state);
         familyDirty = false;
         ui.cloudPassphrase = newPassphrase.trim();
+        rememberFamilyKey(state.activeFamilyId, newPassphrase.trim());
         ui.cloudShowPassphrase = false;
         ui.syncStatusText = `Sincronizado · revisión ${familyCloud.getActiveFamily().revision}`;
         ui.cloudMessage = 'Frase de cifrado cambiada. Comparte la frase nueva solo con quien deba seguir dentro.';
@@ -824,6 +866,7 @@
         ui.cloudShowPassphrase = false;
         ui.cloudLastJoinCode = '';
         ui.cloudActiveRole = '';
+        ui.cloudAutoOpenFailed = false;
       }
 
       async function pollFamilyCloud() {
@@ -2349,6 +2392,7 @@
             return;
           }
           if (state.activeFamilyId && (!ui.cloudUser || !ui.cloudUnlocked)) {
+            if (ui.cloudUser) autoOpenStoredFamily();
             root.innerHTML = renderCloudGate();
             return;
           }

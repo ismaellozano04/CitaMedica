@@ -238,6 +238,13 @@ document.addEventListener('click', async (e) => {
     });
     return;
   }
+  if (action === 'cloud-retry-open') {
+    ui.cloudAutoOpenFailed = false;
+    ui.cloudError = '';
+    render();
+    return;
+  }
+
   if (action === 'cloud-refresh-families') {
     await runCloudAction(refreshCloudFamilies);
     return;
@@ -1333,6 +1340,7 @@ document.addEventListener('click', async (e) => {
       delete exportObj.adminRecoveryHash;
       delete exportObj.adminRecoverySalt;
       delete exportObj.appLockEnabled;
+      delete exportObj.familyKeys;
       let payload;
       try {
         payload = await encryptPayload(JSON.stringify(exportObj), passphrase);
@@ -1616,6 +1624,7 @@ document.addEventListener('change', async (e) => {
   const el = e.target;
   if (el.id === 'cloudFamilySelect') {
     ui.cloudSelectedFamilyId = el.value;
+    render();
     return;
   }
   if (el.dataset.action === 'pick-member-custom-color') {
@@ -1864,7 +1873,12 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'cloudUnlockForm') {
     e.preventDefault();
     const familyId = document.getElementById('cloudFamilySelect')?.value || '';
-    const passphrase = document.getElementById('cloudUnlockPassphraseInput')?.value || '';
+    const passphrase = document.getElementById('cloudUnlockPassphraseInput')?.value || (state.familyKeys || {})[familyId] || '';
+    if (!passphrase) {
+      ui.cloudError = 'Escribe la frase de cifrado de esta familia.';
+      render();
+      return;
+    }
     const hasLocalData = !state.activeFamilyId && (
       state.members.length || state.appointments.length || state.meds.length || state.vaccines.length
     );

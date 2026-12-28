@@ -1268,20 +1268,28 @@ function renderMedicacionView() {
   `;
 }
 
+function cloudRolePillHTML(role) {
+ const isOwner = role === 'owner';
+ return `<span class="role-pill ${isOwner ? 'role-pill-owner' : 'role-pill-member'}">${isOwner ? 'Administrador' : 'Miembro'}</span>`;
+}
+
 function renderCloudAccessPanel() {
  const activeFamily = state.activeFamilyId
    ? ui.cloudFamilies.find(family => family.id === state.activeFamilyId)
    : null;
  const cannotCreateFamily = !!state.activeFamilyId && !ui.cloudUnlocked;
  const cloudEmailCooldown = ui.cloudEmailCooldownUntil > Date.now();
+ const familyKeys = state.familyKeys || {};
+ const selectedHasKey = !!ui.cloudSelectedFamilyId && !!familyKeys[ui.cloudSelectedFamilyId];
+ const familyOpen = !!state.activeFamilyId && ui.cloudUnlocked;
+ const familyName = state.activeFamilyName || activeFamily?.name || 'Familia';
+ const isOwner = ui.cloudActiveRole === 'owner';
  return `
-   <section class="card stack-md" aria-labelledby="familyCloudTitle">
-     <div>
-       <h2 id="familyCloudTitle" class="bold sm-text" style="margin:0;">Cuenta y sincronización familiar</h2>
-       <div class="xs-text muted" style="margin-top:5px;line-height:1.45;">
-         Cada persona inicia sesión con su propio correo. La familia solo se comparte con miembros invitados; su bóveda se cifra en el dispositivo antes de subirla.
-       </div>
-     </div>
+   <section class="card cloud-panel" aria-labelledby="familyCloudTitle">
+     <header class="cloud-panel-head">
+       <h2 id="familyCloudTitle">Cuenta y familia</h2>
+       <p>Cada persona entra con su correo. Los datos de la familia se cifran en este dispositivo antes de subirlos.</p>
+     </header>
 
      ${!ui.cloudConfigured ? `
        <div class="conflict-banner" role="status">
@@ -1291,7 +1299,8 @@ function renderCloudAccessPanel() {
      ` : ''}
 
      ${ui.cloudConfigured && ui.cloudPasswordRecovery ? `
-       <form id="cloudPasswordRecoveryForm" class="stack-sm">
+       <form id="cloudPasswordRecoveryForm" class="cloud-block cloud-form">
+         <div class="cloud-title">Nueva contraseña</div>
          <div class="xs-text muted">Elige una contraseña nueva para tu cuenta. Debe tener al menos 12 caracteres.</div>
          <div class="field">
            <label class="field-label" for="cloudRecoveryPasswordInput">Nueva contraseña</label>
@@ -1307,7 +1316,7 @@ function renderCloudAccessPanel() {
              <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-password" data-password-target="cloudRecoveryPasswordConfirmInput" aria-label="Mostrar contraseña" title="Mostrar contraseña" aria-controls="cloudRecoveryPasswordConfirmInput" aria-pressed="false">${ICONS.eye}</button>
            </div>
          </div>
-         <button type="submit" class="btn btn-primary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Guardar contraseña nueva</button>
+         <button type="submit" class="btn btn-primary btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Guardar contraseña nueva</button>
        </form>
      ` : ''}
 
@@ -1318,7 +1327,7 @@ function renderCloudAccessPanel() {
        <div class="row-wrap xs-text muted" style="align-items:center;gap:10px;" role="separator" aria-label="o con correo">
          <span style="flex:1;height:1px;background:var(--border);"></span><span>o con correo</span><span style="flex:1;height:1px;background:var(--border);"></span>
        </div>
-       <form id="cloudAuthForm" class="stack-sm">
+       <form id="cloudAuthForm" class="cloud-block cloud-form">
          <div class="field">
            <label class="field-label" for="cloudAccountEmailInput">Correo de tu cuenta</label>
            <input id="cloudAccountEmailInput" class="input-box" type="email" autocomplete="email" required />
@@ -1331,7 +1340,7 @@ function renderCloudAccessPanel() {
            </div>
          </div>
          <button type="button" class="policy-link xs-text" style="align-self:flex-start;" data-action="cloud-reset-password" ${ui.cloudBusy || cloudEmailCooldown ? 'disabled' : ''}>¿Olvidaste la contraseña?</button>
-         <div class="row-wrap">
+         <div class="cloud-actions">
            <button type="submit" class="btn btn-primary btn-sm" data-cloud-auth="signin" ${ui.cloudBusy ? 'disabled' : ''}>Iniciar sesión</button>
            <button type="submit" class="btn btn-secondary btn-sm" data-cloud-auth="signup" ${ui.cloudBusy || cloudEmailCooldown ? 'disabled' : ''}>Crear cuenta</button>
          </div>
@@ -1341,112 +1350,127 @@ function renderCloudAccessPanel() {
      ` : ''}
 
      ${ui.cloudConfigured && ui.cloudUser ? `
-       <div class="row-between">
-         ${(() => {
-           const meta = ui.cloudUser.user_metadata || {};
-           const displayName = meta.full_name || meta.name || ui.cloudUser.email || 'Cuenta autenticada';
-           const avatar = meta.avatar_url || meta.picture || '';
-           return `<div class="row-wrap" style="align-items:center;gap:10px;">
-             ${avatar
-               ? `<img src="${esc(avatar)}" alt="" width="36" height="36" referrerpolicy="no-referrer" style="border-radius:50%;" />`
-               : `<span class="person-avatar sm" style="--person-color:var(--primary);">${esc(displayName[0] || '?')}</span>`}
-             <div>
-               <div class="bold sm-text">${esc(displayName)}</div>
-               <div class="xs-text muted">${esc(ui.cloudUser.email || '')}</div>
-             </div>
-           </div>`;
-         })()}
-         <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
+       <div class="cloud-block">
+         <div class="cloud-block-head">
+           ${(() => {
+             const meta = ui.cloudUser.user_metadata || {};
+             const displayName = meta.full_name || meta.name || ui.cloudUser.email || 'Cuenta autenticada';
+             const avatar = meta.avatar_url || meta.picture || '';
+             return `<div class="member-main">
+               ${avatar
+                 ? `<img src="${esc(avatar)}" alt="" width="40" height="40" referrerpolicy="no-referrer" style="border-radius:50%;" />`
+                 : `<span class="person-avatar" style="--person-color:var(--primary);">${esc(displayName[0] || '?')}</span>`}
+               <div style="min-width:0;">
+                 <div class="bold sm-text">${esc(displayName)}</div>
+                 <div class="xs-text muted cloud-email">${esc(ui.cloudUser.email || '')}</div>
+               </div>
+             </div>`;
+           })()}
+           <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
+         </div>
+         <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
        </div>
-       <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
 
-       ${state.activeFamilyId && ui.cloudUnlocked ? `
-<div class="stack-xs" style="padding-top:12px;border-top:1px solid var(--border);">
-          <div class="bold sm-text">Familia abierta</div>
-          <div class="xs-text muted">Lo que ves aquí solo afecta a la familia abierta.</div>
-        </div>
-                 <div class="xs-text">
-           Familia abierta: <strong>${esc(state.activeFamilyName || activeFamily?.name || 'Familia')}</strong>
-           · ${ui.cloudActiveRole === 'owner' ? 'administrador' : 'miembro'}
-         </div>
-         ${ui.cloudPassphrase ? `
-           <div class="stack-xs">
-             <label class="check-row xs-text" style="cursor:pointer;">
-               <input type="checkbox" data-action="cloud-toggle-passphrase-view" ${ui.cloudShowPassphrase ? 'checked' : ''} />
-               <span>Mostrar frase de cifrado (pide el PIN de administrador)</span>
-             </label>
-             ${ui.cloudShowPassphrase ? `<code class="xs-text" style="overflow-wrap:anywhere;padding:10px;border:1px solid var(--border);border-radius:10px;">${esc(ui.cloudPassphrase)}</code>` : ''}
-             <div class="xs-text muted">Galenia no guarda la frase de cifrado ni puede recuperarla: sin ella no se abren los datos de la familia.</div>
+       ${familyOpen ? `
+         <div class="cloud-block cloud-block-open">
+           <div class="cloud-block-head">
+             <div style="min-width:0;">
+               <div class="cloud-kicker">Familia abierta</div>
+               <div class="cloud-title">${esc(familyName)}</div>
+             </div>
+             ${cloudRolePillHTML(ui.cloudActiveRole)}
            </div>
-         ` : ''}
-         <div class="row-wrap">
-           <button type="button" class="btn btn-primary btn-sm" data-action="cloud-sync-now" ${ui.cloudBusy ? 'disabled' : ''}>Sincronizar ahora</button>
-           <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-refresh-families" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar familias</button>
-              ${ui.cloudActiveRole === 'member' ? `
-                <button type="button" class="btn btn-danger-soft btn-sm" data-action="leave-family">Salir de esta familia</button>
-              ` : ''}
+
+           <div class="cloud-actions">
+             <button type="button" class="btn btn-primary btn-sm" data-action="cloud-sync-now" ${ui.cloudBusy ? 'disabled' : ''}>Sincronizar ahora</button>
+             <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-refresh-families" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar familias</button>
+             ${ui.cloudActiveRole === 'member' ? `
+               <button type="button" class="btn btn-danger-soft btn-sm" data-action="leave-family">Salir de esta familia</button>
+             ` : ''}
+           </div>
+           <div class="xs-text muted">Sincronizar sube tus cambios cifrados y trae los de otros dispositivos. Salir de la familia retira tu acceso y sus datos de este dispositivo.</div>
+
+           ${ui.cloudPassphrase ? `
+             <div class="cloud-subblock">
+               <label class="check-row xs-text" style="cursor:pointer;">
+                 <input type="checkbox" data-action="cloud-toggle-passphrase-view" ${ui.cloudShowPassphrase ? 'checked' : ''} />
+                 <span>Mostrar frase de cifrado (pide el PIN de administrador)</span>
+               </label>
+               ${ui.cloudShowPassphrase ? `<code class="cloud-code">${esc(ui.cloudPassphrase)}</code>` : ''}
+               <div class="xs-text muted">Se guarda cifrada en este dispositivo para no pedirla cada vez. Galenia no puede recuperarla: guárdala en un lugar seguro.</div>
+             </div>
+           ` : ''}
          </div>
+
+         <div class="cloud-block">
+           <div class="cloud-block-head">
+             <div class="cloud-title">Miembros</div>
+             <button type="button" class="btn btn-secondary btn-xs" data-action="cloud-refresh-members" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar</button>
+           </div>
+           ${ui.cloudMembers.length ? ui.cloudMembers.map(m => `
+             <div class="member-row">
+               <div class="member-main">
+                 <span class="member-avatar" aria-hidden="true">${esc((m.member_email || '?')[0].toUpperCase())}</span>
+                 <div style="min-width:0;">
+                   <div class="bold xs-text cloud-email">${esc(m.member_email || 'Sin correo')}</div>
+                   ${cloudRolePillHTML(m.member_role)}
+                 </div>
+               </div>
+               ${isOwner && m.member_role !== 'owner' ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-family-member" data-user="${esc(m.member_user_id)}" ${ui.cloudBusy ? 'disabled' : ''}>Quitar</button>` : ''}
+             </div>
+           `).join('') : '<div class="xs-text muted">Pulsa «Actualizar» para ver los miembros.</div>'}
+           ${isOwner && ui.cloudInvites.length ? `
+             <div class="cloud-subtitle">Invitaciones pendientes</div>
+             ${ui.cloudInvites.map(i => `
+               <div class="member-row">
+                 <div style="min-width:0;">
+                   <div class="bold xs-text cloud-email">${esc(i.invited_email)}</div>
+                   <div class="xs-text muted">Miembro · caduca ${esc(new Date(i.expires_at).toLocaleDateString('es-ES'))}</div>
+                 </div>
+                 <button type="button" class="btn btn-secondary btn-xs" data-action="cancel-family-invite" data-invite="${esc(i.id)}" ${ui.cloudBusy ? 'disabled' : ''}>Cancelar</button>
+               </div>
+             `).join('')}
+           ` : ''}
+           <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la frase de cifrado si ya no debe leer la familia.</div>
+         </div>
+
+         ${isOwner ? `
+           <div class="cloud-block">
+             <div class="cloud-title">Código para unirse</div>
+             <div class="xs-text muted">Quien tenga este código puede unirse, pero necesita la frase de cifrado para abrir la familia.</div>
+             ${ui.cloudLastJoinCode ? `
+               <code class="cloud-code">${esc(ui.cloudLastJoinCode)}</code>
+               <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudLastJoinCode)}">Copiar código</button>
+             ` : ''}
+             <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-generate-join-code" ${ui.cloudBusy ? 'disabled' : ''}>${ui.cloudLastJoinCode ? 'Generar código nuevo' : 'Generar código'}</button>
+           </div>
+
+           <form id="cloudChangePassphraseForm" class="cloud-block cloud-form">
+             <div class="cloud-title">Seguridad</div>
+             <div class="xs-text muted">Cambiar la frase cifra otra vez los datos. Úsalo si alguien ya no debe leer la familia.</div>
+             <details class="stack-details">
+               <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
+               <div class="xs-text muted">Los demás miembros tendrán que abrir la familia con la frase nueva.</div>
+               <div class="field">
+                 <label class="field-label" for="cloudChangePassInput">Frase nueva (mínimo 16 caracteres)</label>
+                 <input id="cloudChangePassInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+               </div>
+               <div class="field">
+                 <label class="field-label" for="cloudChangePassConfirmInput">Repite la frase nueva</label>
+                 <input id="cloudChangePassConfirmInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+               </div>
+               <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar frase</button>
+             </details>
+           </form>
+         ` : ''}
        ` : ''}
 
-       ${state.activeFamilyId && ui.cloudUnlocked ? `<div class="xs-text muted">Sincronizar ahora sube tus cambios cifrados y trae los de otros dispositivos. Actualizar familias vuelve a leer tus familias. Salir de la familia retira tu acceso.</div>` : ''}
-      ${state.activeFamilyId && ui.cloudUnlocked ? `
-        <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-          <div class="row-between">
-            <span class="bold xs-text">Miembros de la familia</span>
-            <button type="button" class="btn btn-secondary btn-xs" data-action="cloud-refresh-members" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar</button>
-          </div>
-          ${ui.cloudMembers.length ? ui.cloudMembers.map(m => `
-            <div class="row-between xs-text">
-              <span>${esc(m.member_email || 'Sin correo')} · ${m.member_role === 'owner' ? 'administrador' : 'miembro'}</span>
-              ${ui.cloudActiveRole === 'owner' && m.member_role !== 'owner' ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-family-member" data-user="${esc(m.member_user_id)}" ${ui.cloudBusy ? 'disabled' : ''}>Quitar</button>` : ''}
-            </div>
-          `).join('') : '<div class="xs-text muted">Pulsa «Actualizar» para ver los miembros.</div>'}
-          ${ui.cloudActiveRole === 'owner' && ui.cloudInvites.length ? `
-            <div class="bold xs-text">Invitaciones pendientes</div>
-            ${ui.cloudInvites.map(i => `
-              <div class="row-between xs-text">
-                <span>${esc(i.invited_email)} · caduca ${esc(new Date(i.expires_at).toLocaleDateString('es-ES'))}</span>
-                <button type="button" class="btn btn-secondary btn-xs" data-action="cancel-family-invite" data-invite="${esc(i.id)}" ${ui.cloudBusy ? 'disabled' : ''}>Cancelar</button>
-              </div>
-            `).join('')}
-          ` : ''}
-          <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la frase de cifrado si ya no debe leer la familia.</div>
-        </div>
-        ${ui.cloudActiveRole === 'owner' ? `
-          <div class="stack-xs" style="padding-top:10px;border-top:1px solid var(--border);">
-            <span class="bold xs-text">Código de familia para unirse</span>
-            <div class="xs-text muted">Quien tenga este código puede unirse a la familia, pero necesita la frase de cifrado para abrirla.</div>
-            ${ui.cloudLastJoinCode ? `
-              <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastJoinCode)}</code>
-              <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.cloudLastJoinCode)}">Copiar código</button>
-            ` : ''}
-            <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-generate-join-code" ${ui.cloudBusy ? 'disabled' : ''} style="align-self:flex-start;">${ui.cloudLastJoinCode ? 'Generar código nuevo' : 'Generar código'}</button>
-          </div>
-        ` : ''}
-        ${ui.cloudActiveRole === 'owner' ? `
-          <div class="stack-xs" style="padding-top:12px;border-top:1px solid var(--border);">
-          <div class="bold sm-text">Seguridad</div>
-          <div class="xs-text muted">Cambiar la frase cifra otra vez los datos. Úsalo si alguien ya no debe leer la familia.</div>
-        </div>
-        <form id="cloudChangePassphraseForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-            <details class="stack-details">
-              <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
-              <div class="xs-text muted">Los datos se recifran con la frase nueva. Los demás miembros tendrán que abrir la familia con ella.</div>
-              <input id="cloudChangePassInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Frase nueva (mínimo 16 caracteres)" required />
-              <input id="cloudChangePassConfirmInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Repite la frase nueva" required />
-              <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar frase</button>
-            </details>
-          </form>
-        ` : ''}
-      ` : ''}
-      ${ui.cloudFamilies.length ? `
-         <div class="stack-xs" style="padding-top:12px;border-top:1px solid var(--border);">
-          <div class="bold sm-text">Mis familias</div>
-          <div class="xs-text muted">Una cuenta puede pertenecer a varias familias. Cada una se abre con su propia frase de cifrado.</div>
-        </div>
-        <form id="cloudUnlockForm" class="stack-sm">
+       ${ui.cloudFamilies.length ? `
+         <form id="cloudUnlockForm" class="cloud-block cloud-form">
+           <div class="cloud-title">Mis familias</div>
+           <div class="xs-text muted">Una cuenta puede pertenecer a varias familias. Cada una se abre con su propia frase.</div>
            <div class="field">
-             <label class="field-label" for="cloudFamilySelect">Familia a abrir</label>
+             <label class="field-label" for="cloudFamilySelect">Familia</label>
              <select id="cloudFamilySelect" class="input-box" required>
                ${ui.cloudFamilies.map(family => `
                  <option value="${esc(family.id)}" ${family.id === ui.cloudSelectedFamilyId ? 'selected' : ''}>
@@ -1455,97 +1479,104 @@ function renderCloudAccessPanel() {
                `).join('')}
              </select>
            </div>
-           <div class="field">
-             <label class="field-label" for="cloudUnlockPassphraseInput">Frase de cifrado de esta familia</label>
-             <input id="cloudUnlockPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="current-password" required />
-           </div>
-           <button type="submit" class="btn btn-primary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Abrir / cambiar de familia</button>
-          <div class="xs-text muted">Descarga los datos de la familia elegida en este dispositivo. Necesitas su frase de cifrado.</div>
-           <div class="xs-text muted">La frase no se envía a Supabase ni se guarda. Cada familia tiene su propia frase; compártela con sus miembros por otro canal seguro.</div>
+           ${selectedHasKey ? `
+             <div class="xs-text muted">Esta familia ya está guardada cifrada en este dispositivo: se abre sin frase.</div>
+           ` : `
+             <div class="field">
+               <label class="field-label" for="cloudUnlockPassphraseInput">Frase de cifrado de esta familia</label>
+               <input id="cloudUnlockPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="current-password" required />
+             </div>
+             <div class="xs-text muted">Solo la pides la primera vez en este dispositivo. No se envía a Supabase.</div>
+           `}
+           <button type="submit" class="btn btn-primary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>${selectedHasKey ? 'Abrir familia' : 'Abrir con la frase'}</button>
          </form>
        ` : `
-         <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
+         <div class="cloud-block">
+           <div class="cloud-title">Sin familias todavía</div>
+           <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
+         </div>
        `}
 
-       <div class="stack-xs" style="padding-top:12px;border-top:1px solid var(--border);">
-          <div class="bold sm-text">Añadir familia</div>
-          <div class="xs-text muted">Crear una nueva, unirte con un código o aceptar una invitación.</div>
-        </div>
-        <details class="cloud-collapse stack-details" data-section="createFamily" style="padding-top:10px;border-top:1px solid var(--border);" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
-       <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
-       <div class="xs-text muted">Crea un espacio nuevo y vacío, cifrado con su propia frase. No copia los datos de la familia abierta.</div>
-       <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;">
-         ${cannotCreateFamily ? '<div class="xs-text muted">Abre la familia guardada en este dispositivo o cierra la sesión antes de crear otra.</div>' : ''}
-         <div class="field">
-           <label class="field-label" for="cloudFamilyNameInput">Nombre del espacio familiar</label>
-           <input id="cloudFamilyNameInput" class="input-box" type="text" maxlength="80" required />
-         </div>
-         <div class="field">
-           <label class="field-label" for="cloudNewFamilyPassphraseInput">Frase de cifrado nueva (mínimo 16 caracteres)</label>
-           <input id="cloudNewFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
-         </div>
-         <div class="field">
-           <label class="field-label" for="cloudConfirmFamilyPassphraseInput">Repite la frase de cifrado</label>
-           <input id="cloudConfirmFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
-         </div>
-         <label class="check-row xs-text">
-           <input id="cloudCreateConsentInput" type="checkbox" required />
-           <span>${state.activeFamilyId
-             ? 'Confirmo que quiero crear un espacio nuevo vacío; no se copiarán los datos de la familia abierta.'
-             : 'Confirmo que quiero subir a Supabase los datos locales actuales, cifrados con esta frase.'}</span>
-         </label>
-         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy || cannotCreateFamily ? 'disabled' : ''}>${state.activeFamilyId ? 'Crear familia vacía' : 'Crear familia y sincronizar estos datos'}</button>
-       </form>
-       </details>
+       <div class="cloud-block cloud-form">
+         <div class="cloud-title">Añadir familia</div>
+         <div class="xs-text muted">Crear una nueva, unirte con un código o aceptar una invitación.</div>
 
-       <details class="cloud-collapse stack-details" data-section="join" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.join ? 'open' : ''}>
-       <summary class="bold xs-text" style="cursor:pointer;">Unirse con código de familia</summary>
-       <form id="cloudJoinForm" class="stack-sm" style="padding-top:10px;">
-         <div class="field">
-           <label class="field-label" for="cloudJoinCodeInput">Código de familia (16 caracteres)</label>
-           <input id="cloudJoinCodeInput" class="input-box" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
-         </div>
-         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Unirme a la familia</button>
-       </form>
-       </details>
-
-       <details class="cloud-collapse stack-details" data-section="accept" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.accept ? 'open' : ''}>
-       <summary class="bold xs-text" style="cursor:pointer;">Aceptar invitación</summary>
-       <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;">
-         <div class="field">
-           <label class="field-label" for="cloudInviteTokenInput">Código de invitación recibido por correo o mensaje</label>
-           <input id="cloudInviteTokenInput" class="input-box" type="text" inputmode="text" autocomplete="off" required />
-         </div>
-         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Aceptar invitación</button>
-         <div class="xs-text muted">Debes iniciar sesión con el correo al que se envió la invitación. Después, necesitarás la frase de cifrado que te comparta el administrador.</div>
-       </form>
-       </details>
-
-       ${state.activeFamilyId && ui.cloudUnlocked && ui.cloudActiveRole === 'owner' ? `
-         <details class="cloud-collapse stack-details" data-section="invite" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.invite ? 'open' : ''}>
-         <summary class="bold xs-text" style="cursor:pointer;">Invitar a esta familia</summary>
-         <form id="cloudInviteForm" class="stack-sm" style="padding-top:10px;">
-           <div class="field">
-             <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
-             <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
-           </div>
-           <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
-           <div class="xs-text muted">Se abre tu aplicación de correo con la invitación lista para enviar. La frase de cifrado nunca va en el correo: compártela aparte.</div>
-          ${ui.cloudLastInviteToken ? `
-            <button type="button" class="btn btn-primary btn-sm" data-action="open-invite-mail" style="align-self:flex-start;">Abrir correo con la invitación</button>
-          ` : ''}
-           ${ui.cloudLastInviteToken ? `
-             <div class="card stack-xs" style="background:var(--surface-elevated);">
-               <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastInviteToken)}</code>
-               <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.cloudLastInviteToken)}">Copiar código de invitación</button>
+         <details class="cloud-collapse stack-details" data-section="createFamily" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
+           <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
+           <form id="cloudCreateFamilyForm" class="cloud-form" style="margin-top:12px;">
+             ${cannotCreateFamily ? '<div class="xs-text muted">Abre la familia guardada en este dispositivo o cierra la sesión antes de crear otra.</div>' : ''}
+             <div class="field">
+               <label class="field-label" for="cloudFamilyNameInput">Nombre del espacio familiar</label>
+               <input id="cloudFamilyNameInput" class="input-box" type="text" maxlength="80" required />
              </div>
-           ` : ''}
-         </form>
+             <div class="field">
+               <label class="field-label" for="cloudNewFamilyPassphraseInput">Frase de cifrado nueva (mínimo 16 caracteres)</label>
+               <input id="cloudNewFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+             </div>
+             <div class="field">
+               <label class="field-label" for="cloudConfirmFamilyPassphraseInput">Repite la frase de cifrado</label>
+               <input id="cloudConfirmFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+             </div>
+             <label class="check-row xs-text">
+               <input id="cloudCreateConsentInput" type="checkbox" required />
+               <span>${state.activeFamilyId
+                 ? 'Confirmo que quiero crear un espacio nuevo vacío; no se copiarán los datos de la familia abierta.'
+                 : 'Confirmo que quiero subir a Supabase los datos locales actuales, cifrados con esta frase.'}</span>
+             </label>
+             <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy || cannotCreateFamily ? 'disabled' : ''}>${state.activeFamilyId ? 'Crear familia vacía' : 'Crear familia y sincronizar estos datos'}</button>
+           </form>
          </details>
+
+         <details class="cloud-collapse stack-details" data-section="join" ${ui.cloudSections.join ? 'open' : ''}>
+           <summary class="bold xs-text" style="cursor:pointer;">Unirse con código de familia</summary>
+           <form id="cloudJoinForm" class="cloud-form" style="margin-top:12px;">
+             <div class="field">
+               <label class="field-label" for="cloudJoinCodeInput">Código de familia (16 caracteres)</label>
+               <input id="cloudJoinCodeInput" class="input-box" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+             </div>
+             <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Unirme a la familia</button>
+           </form>
+         </details>
+
+         <details class="cloud-collapse stack-details" data-section="accept" ${ui.cloudSections.accept ? 'open' : ''}>
+           <summary class="bold xs-text" style="cursor:pointer;">Aceptar invitación</summary>
+           <form id="cloudAcceptInviteForm" class="cloud-form" style="margin-top:12px;">
+             <div class="field">
+               <label class="field-label" for="cloudInviteTokenInput">Código de invitación recibido por correo o mensaje</label>
+               <input id="cloudInviteTokenInput" class="input-box" type="text" inputmode="text" autocomplete="off" required />
+             </div>
+             <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Aceptar invitación</button>
+             <div class="xs-text muted">Debes entrar con el correo al que se envió la invitación. Después necesitarás la frase de cifrado que te comparta el administrador.</div>
+           </form>
+         </details>
+       </div>
+
+       ${familyOpen && isOwner ? `
+         <div class="cloud-block cloud-form">
+           <div class="cloud-title">Invitar a esta familia</div>
+           <details class="cloud-collapse stack-details" data-section="invite" ${ui.cloudSections.invite ? 'open' : ''}>
+             <summary class="bold xs-text" style="cursor:pointer;">Nueva invitación</summary>
+             <form id="cloudInviteForm" class="cloud-form" style="margin-top:12px;">
+               <div class="field">
+                 <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
+                 <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
+               </div>
+               <div class="xs-text muted">Se invita como <strong>miembro</strong>. La frase de cifrado nunca va en el correo: compártela aparte.</div>
+               <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
+               ${ui.cloudLastInviteToken ? `
+                 <button type="button" class="btn btn-primary btn-sm btn-block" data-action="open-invite-mail">Abrir correo con la invitación</button>
+                 <div class="cloud-block cloud-subblock">
+                   <code class="cloud-code">${esc(ui.cloudLastInviteToken)}</code>
+                   <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudLastInviteToken)}">Copiar código de invitación</button>
+                 </div>
+               ` : ''}
+             </form>
+           </details>
+         </div>
        ` : ''}
      ` : ''}
 
-     ${ui.cloudMessage ? `<div class="xs-text" role="status">${esc(ui.cloudMessage)}</div>` : ''}
+     ${ui.cloudMessage ? `<div class="xs-text cloud-status" role="status">${esc(ui.cloudMessage)}</div>` : ''}
      ${ui.cloudError && ui.cloudError !== ui.cloudConfigError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.cloudError)}</span></div>` : ''}
    </section>
  `;
@@ -1556,8 +1587,13 @@ function renderCloudGate() {
    <div class="app-shell" style="max-width:640px;margin:0 auto;padding-top:24px;">
      <main id="appMain" tabindex="-1" class="stack-md">
        <div class="stack-xs">
-         <h1 style="margin:0;font-size:1.35rem;">Desbloquea el espacio familiar</h1>
-         <p class="sm-text muted" style="margin:0;">Los datos familiares no se muestran hasta iniciar sesión y abrir una familia con su frase de cifrado.</p>
+         <h1 style="margin:0;font-size:1.35rem;">${ui.cloudAutoOpening ? 'Abriendo tu familia…' : 'Tu espacio familiar'}</h1>
+         <p class="sm-text muted" style="margin:0;">${state.familyKeys?.[state.activeFamilyId]
+           ? 'Se abre sola con la frase guardada cifrada en este dispositivo.'
+           : 'Esta familia aún no está abierta en este dispositivo. Introduce su frase de cifrado una sola vez.'}</p>
+         ${ui.cloudAutoOpenFailed && state.familyKeys?.[state.activeFamilyId] ? `
+           <button type="button" class="btn btn-primary btn-sm" data-action="cloud-retry-open" style="align-self:flex-start;">Reintentar</button>
+         ` : ''}
        </div>
        ${renderCloudAccessPanel()}
      </main>
