@@ -1485,3 +1485,32 @@
   background: color-mix(in srgb, var(--primary) 8%, var(--surface));
   border-color: var(--primary);
 }
+
+/* ---- Panel de familia: campos y botones secundarios bien visibles dentro de los bloques ---- */
+.cloud-panel .input-box,
+.cloud-panel select.input-box {
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--border-strong);
+}
+.cloud-panel .input-box:focus {
+  border-color: var(--primary);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+.cloud-panel .btn-secondary {
+  background: #2F3D39;
+  color: #FFFFFF;
+  border: 1.5px solid #2F3D39;
+  font-weight: 700;
+}
+.cloud-panel .btn-secondary:hover {
+  background: #3E4F4A;
+  border-color: #3E4F4A;
+}
+.cloud-panel .btn-secondary:disabled {
+  opacity: 0.55;
+}
+.cloud-panel details.stack-details > summary {
+  font-weight: 700;
+}
