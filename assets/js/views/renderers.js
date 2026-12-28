@@ -1637,6 +1637,8 @@ function renderAjustesView() {
         <span id="liveSaveIndicator" class="xs-text bold" style="color:var(--primary);">${esc(ui.saveStatusText)}</span>
       </div>
 
+      ${renderCloudAccessPanel()}
+
       <!-- Centros, plantas y médicos guardados (mismo diseño que el resto de secciones) -->
       <div class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accCentersOpen" aria-expanded="${ui.accCentersOpen}">
@@ -2102,7 +2104,6 @@ function renderAjustesView() {
         </div>
       </div>
 
-      ${renderCloudAccessPanel()}
 
       <!-- Salir al inicio (sin marco extra) -->
       <button type="button" class="btn btn-secondary btn-block" data-action="logout">
