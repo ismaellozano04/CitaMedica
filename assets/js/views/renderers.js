@@ -1648,8 +1648,7 @@ function renderAjustesView() {
             <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.hospital}</span>
             <div>
               <div class="bold sm-text">Centros, plantas y médicos</div>
-              <div class="xs-text muted">${(state.savedCenters || []).length} centros · ${(state.savedRooms || []).length} plantas · ${(state.savedDoctors || []).length} médicos</div>
-            </div>
+              <div class="xs-text muted">${(state.savedCenters || []).length} ${(state.savedCenters || []).length === 1 ? 'centro' : 'centros'} · ${(state.savedRooms || []).length} ${(state.savedRooms || []).length === 1 ? 'planta' : 'plantas'} · ${(state.savedDoctors || []).length} ${(state.savedDoctors || []).length === 1 ? 'médico' : 'médicos'}</div>            </div>
           </div>
           <span class="accordion-chevron ${ui.accCentersOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
         </button>
