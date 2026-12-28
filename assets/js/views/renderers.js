@@ -1361,7 +1361,11 @@ function renderCloudAccessPanel() {
        <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
 
        ${state.activeFamilyId && ui.cloudUnlocked ? `
-         <div class="xs-text">
+<div class="stack-xs" style="padding-top:12px;border-top:1px solid var(--border);">
+          <div class="bold sm-text">Familia abierta</div>
+          <div class="xs-text muted">Lo que ves aquí solo afecta a la familia abierta.</div>
+        </div>
+                 <div class="xs-text">
            Familia abierta: <strong>${esc(state.activeFamilyName || activeFamily?.name || 'Familia')}</strong>
            · ${ui.cloudActiveRole === 'owner' ? 'administrador' : 'miembro'}
          </div>
@@ -1417,7 +1421,11 @@ function renderCloudAccessPanel() {
           </div>
         ` : ''}
         ${ui.cloudActiveRole === 'owner' ? `
-          <form id="cloudChangePassphraseForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
+          <div class="stack-xs" style="padding-top:12px;border-top:1px solid var(--border);">
+          <div class="bold sm-text">Seguridad</div>
+          <div class="xs-text muted">Cambiar la frase cifra otra vez los datos. Úsalo si alguien ya no debe leer la familia.</div>
+        </div>
+        <form id="cloudChangePassphraseForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
             <details>
               <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
               <div class="xs-text muted">Los datos se recifran con la frase nueva. Los demás miembros tendrán que abrir la familia con ella.</div>
@@ -1429,7 +1437,11 @@ function renderCloudAccessPanel() {
         ` : ''}
       ` : ''}
       ${ui.cloudFamilies.length ? `
-         <form id="cloudUnlockForm" class="stack-sm">
+         <div class="stack-xs" style="padding-top:12px;border-top:1px solid var(--border);">
+          <div class="bold sm-text">Mis familias</div>
+          <div class="xs-text muted">Una cuenta puede pertenecer a varias familias. Cada una se abre con su propia frase de cifrado.</div>
+        </div>
+        <form id="cloudUnlockForm" class="stack-sm">
            <div class="field">
              <label class="field-label" for="cloudFamilySelect">Familia a abrir</label>
              <select id="cloudFamilySelect" class="input-box" required>
@@ -1452,7 +1464,11 @@ function renderCloudAccessPanel() {
          <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
        `}
 
-       <details class="cloud-collapse" data-section="createFamily" style="padding-top:10px;border-top:1px solid var(--border);" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
+       <div class="stack-xs" style="padding-top:12px;border-top:1px solid var(--border);">
+          <div class="bold sm-text">Añadir familia</div>
+          <div class="xs-text muted">Crear una nueva, unirte con un código o aceptar una invitación.</div>
+        </div>
+        <details class="cloud-collapse" data-section="createFamily" style="padding-top:10px;border-top:1px solid var(--border);" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
        <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
        <div class="xs-text muted">Crea un espacio nuevo y vacío, cifrado con su propia frase. No copia los datos de la familia abierta.</div>
        <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;">
