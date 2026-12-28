@@ -1125,10 +1125,10 @@ function wizSummaryHTML(d) {
         <span class="field-label">Resumen de la cita</span>
       </div>
       ${rows.map(([label, value, step]) => `
-        <div class="row-between xs-text" style="gap:8px;">
-          <span class="muted" style="min-width:110px;">${label}</span>
-          <span class="bold" style="flex:1;text-align:left;">${esc(value)}</span>
-          <button type="button" class="btn btn-xs" data-action="wiz-step" data-step="${step}">Cambiar</button>
+        <div style="display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
+          <span class="muted xs-text">${label}</span>
+          <span class="bold xs-text" style="min-width:0;overflow-wrap:anywhere;">${esc(value)}</span>
+          <button type="button" class="btn btn-xs" data-action="wiz-step" data-step="${step}" style="padding:4px 8px;">Cambiar</button>
         </div>
       `).join('')}
     </div>
