@@ -1388,6 +1388,12 @@ document.addEventListener('click', async (e) => {
     });
     return;
   }
+  if (action === 'remove-center') {
+    state.savedCenters.splice(Number(target.dataset.idx), 1);
+    await saveState();
+    render();
+    return;
+  }
   if (action === 'remove-room') {
     state.savedRooms.splice(Number(target.dataset.idx), 1);
     await saveState();
@@ -1699,6 +1705,16 @@ document.addEventListener('change', async (e) => {
   }
   if (el.id === 'wizRepeatUntil' && ui.wizardData.repeat) {
     ui.wizardData.repeat.until = el.value;
+    return;
+  }
+  if (el.dataset.centerIdx !== undefined) {
+    const c = state.savedCenters[Number(el.dataset.centerIdx)];
+    if (c) {
+      const value = el.value.trim();
+      if (el.dataset.centerField === 'name' && value) c.name = value;
+      if (el.dataset.centerField === 'phone') c.phone = value;
+      scheduleDebouncedSave();
+    }
     return;
   }
   if (el.dataset.roomIdx !== undefined) {

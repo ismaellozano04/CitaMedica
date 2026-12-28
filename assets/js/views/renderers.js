@@ -1570,27 +1570,22 @@ function renderCloudAccessPanel(forceOpen = false) {
        </div>
 
        ${familyOpen && isOwner ? `
-         <div class="cloud-block cloud-form">
+         <form id="cloudInviteForm" class="cloud-block cloud-form">
            <div class="cloud-title">Invitar a esta familia</div>
-           <details class="cloud-collapse stack-details" data-section="invite" ${ui.cloudSections.invite ? 'open' : ''}>
-             <summary class="bold xs-text" style="cursor:pointer;">Nueva invitación</summary>
-             <form id="cloudInviteForm" class="cloud-form" style="margin-top:12px;">
-               <div class="field">
-                 <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
-                 <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
-               </div>
-               <div class="xs-text muted">Se invita como <strong>miembro</strong>. La frase de cifrado nunca va en el correo: compártela aparte.</div>
-               <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
-               ${ui.cloudLastInviteToken ? `
-                 <button type="button" class="btn btn-primary btn-sm btn-block" data-action="open-invite-mail">Abrir correo con la invitación</button>
-                 <div class="cloud-block cloud-subblock">
-                   <code class="cloud-code">${esc(ui.cloudLastInviteToken)}</code>
-                   <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudLastInviteToken)}">Copiar código de invitación</button>
-                 </div>
-               ` : ''}
-             </form>
-           </details>
-         </div>
+           <div class="field">
+             <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
+             <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" placeholder="correo@ejemplo.com" required />
+           </div>
+           <div class="xs-text muted">Se invita como <strong>miembro</strong>. La frase de cifrado nunca va en el correo: compártela aparte.</div>
+           <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
+           ${ui.cloudLastInviteToken ? `
+             <button type="button" class="btn btn-primary btn-sm btn-block" data-action="open-invite-mail">Abrir correo con la invitación</button>
+             <div class="cloud-subblock">
+               <code class="cloud-code">${esc(ui.cloudLastInviteToken)}</code>
+               <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudLastInviteToken)}">Copiar código de invitación</button>
+             </div>
+           ` : ''}
+         </form>
        ` : ''}
      ` : ''}
 
@@ -1642,8 +1637,6 @@ function renderAjustesView() {
         <span id="liveSaveIndicator" class="xs-text bold" style="color:var(--primary);">${esc(ui.saveStatusText)}</span>
       </div>
 
-      ${renderCloudAccessPanel()}
-
       <!-- Recordatorios de cita (solo app instalada) -->
       <div class="card" style="padding:12px 15px;">
         <div class="row-between" style="gap:10px;">
@@ -1654,6 +1647,8 @@ function renderAjustesView() {
           <button type="button" class="btn ${state.remindersEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-reminders">${state.remindersEnabled ? 'Desactivar' : 'Activar'}</button>
         </div>
       </div>
+
+      ${renderCloudAccessPanel()}
 
       <!-- Centros, plantas y médicos guardados (mismo diseño que el resto de secciones) -->
       <div class="card stack-md">
@@ -1669,7 +1664,17 @@ function renderAjustesView() {
         </button>
         ${ui.accCentersOpen ? `
           <div class="stack-md" style="padding-top:10px;">
-          <div class="xs-text muted">Galenia recuerda la planta de cada especialidad en cada hospital y el médico de cada persona. Puedes corregirlos aquí. Se comparten con tu familia dentro del cifrado; la tarjeta sanitaria no sale nunca de este dispositivo.</div>
+          <div class="xs-text muted">Galenia recuerda los centros, la planta de cada especialidad y el médico de cada persona. Puedes corregirlos aquí. Se comparten con tu familia dentro del cifrado; la tarjeta sanitaria no sale nunca de este dispositivo.</div>
+          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.hospital} Centros</div>
+          ${(state.savedCenters || []).length ? (state.savedCenters || []).map((c, idx) => `
+            <div class="center-row">
+              <div class="center-fields">
+                <input id="savedCenterName_${idx}" class="input-box" type="text" value="${esc(c.name)}" data-center-idx="${idx}" data-center-field="name" aria-label="Nombre del centro" />
+                <input id="savedCenterPhone_${idx}" class="input-box" type="tel" inputmode="tel" value="${esc(c.phone || '')}" data-center-idx="${idx}" data-center-field="phone" placeholder="Teléfono" aria-label="Teléfono de ${esc(c.name)}" />
+              </div>
+              <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-center" data-idx="${idx}">Quitar</button>
+            </div>
+          `).join('') : '<div class="xs-text muted">Aún no hay centros guardados. Se guardan al crear citas.</div>'}
           <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.hospital} Plantas por hospital y especialidad</div>
           ${(state.savedRooms || []).length ? (state.savedRooms || []).map((r, idx) => `
             <div class="row-between xs-text" style="gap:8px;">

@@ -1426,3 +1426,50 @@
   width: 32px;
   height: 32px;
 }
+
+/* ---- Inputs y filas de centros (Ajustes) ---- */
+.cloud-panel .input-box,
+.cloud-panel select.input-box {
+  min-height: 46px;
+  padding: 10px 14px;
+  font-size: 0.95rem;
+  border-radius: 12px;
+  box-sizing: border-box;
+  width: 100%;
+}
+.cloud-panel .field-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  margin: 0;
+}
+.cloud-panel .cloud-form .field {
+  gap: 6px;
+}
+.center-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface, transparent);
+}
+.center-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+.center-fields .input-box {
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  border-radius: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 460px) {
+  .center-fields { grid-template-columns: 1fr; }
+}
