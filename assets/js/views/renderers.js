@@ -972,9 +972,10 @@ function renderWizardView() {
           </div>
 
           <div class="field">
-            <label class="field-label" for="wizHospitalInput">Hospital o Centro médico</label>
+            <label class="field-label" for="wizHospitalInput">Hospital o Centro médico <span style="color:var(--danger);">*</span></label>
             <input id="wizHospitalInput" class="input-box" type="text" list="savedCentersList" autocomplete="off" placeholder="Hospital Universitario, Centro de salud..." value="${esc(d.hospital)}" />
             <datalist id="savedCentersList">${(state.savedCenters || []).map(c => `<option value="${esc(c.name)}"></option>`).join('')}</datalist>
+            ${ui.wizHospitalError && !(d.hospital || '').trim() ? '<span class="xs-text" style="color:var(--danger);display:block;margin-top:4px;">Indica el hospital o centro médico para continuar.</span>' : ''}
           </div>
 
           <div class="datetime-row">
@@ -998,7 +999,7 @@ function renderWizardView() {
             <textarea id="wizNotesInput" class="textarea-box" placeholder="Ej. Acudir en ayunas...">${esc(d.notes)}</textarea>
           </div>
 
-          <div class="datetime-row">
+          <div class="datetime-row wiz-actions">
             <button type="button" class="btn btn-secondary" data-action="wiz-step" data-step="1">← Atrás</button>
             <button type="button" class="btn btn-primary" data-action="wiz-step" data-step="3">Siguiente →</button>
           </div>
@@ -1055,7 +1056,7 @@ function renderWizardView() {
             <div class="conflict-banner">${ICONS.alert} <span>${esc(findConflict(d, state.appointments))}</span></div>
           ` : ''}
 
-          <div class="datetime-row">
+          <div class="datetime-row wiz-actions">
             <button type="button" class="btn btn-secondary" data-action="wiz-step" data-step="2">← Atrás</button>
             <button type="button" class="btn btn-primary" data-action="wiz-save">Guardar cita</button>
           </div>

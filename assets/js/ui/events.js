@@ -1,3 +1,16 @@
+
+// Cada paso empieza arriba, después del render (así no hay que subir a mano).
+function scrollWizardTop() {
+  const go = () => {
+    window.scrollTo(0, 0);
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+  };
+  go();
+  requestAnimationFrame(go);
+  setTimeout(go, 60);
+}
 (function (modules) {
   modules.events = Object.freeze({
     register(context) {
@@ -837,11 +850,20 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (action === 'wiz-step') {
-    ui.wizardStep = Number(target.dataset.step);
+    const nextStep = Number(target.dataset.step);
+    // El hospital es obligatorio antes de pasar al paso 3.
+    if (nextStep === 3 && !(ui.wizardData.hospital || '').trim()) {
+      ui.wizHospitalError = true;
+      ui.wizardStep = 2;
+      render();
+      scrollWizardTop();
+      document.getElementById('wizHospitalInput')?.focus();
+      return;
+    }
+    ui.wizHospitalError = false;
+    ui.wizardStep = nextStep;
     render();
-    // Cada paso empieza arriba, para no tener que subir a mano.
-    window.scrollTo(0, 0);
-    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    scrollWizardTop();
     return;
   }
   if (action === 'wiz-toggle-doc') { const i = Number(target.dataset.idx); ui.wizardData.docs[i].checked = !ui.wizardData.docs[i].checked; render(); return; }
@@ -1512,6 +1534,7 @@ document.addEventListener('input', (e) => {
   if (el.id === 'wizCustomSpecInput') { ui.otherCustomText = el.value; ui.wizardData.specialty = el.value; return; }
   if (el.id === 'wizHospitalInput') {
     ui.wizardData.hospital = el.value;
+    if (el.value.trim()) ui.wizHospitalError = false;
     const match = (state.savedCenters || []).find(c => c.name.toLowerCase() === el.value.trim().toLowerCase());
     if (match && match.phone) {
       ui.wizardData.phone = match.phone;

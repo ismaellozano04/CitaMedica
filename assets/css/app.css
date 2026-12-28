@@ -1002,6 +1002,15 @@
     }
     .check-box.checked { background: var(--primary); border-color: var(--primary); color: #FFFFFF; }
 
+    /* Botones del asistente de cita: quedan visibles encima del menú inferior, sin tener que bajar */
+    .wiz-actions {
+      position: sticky;
+      bottom: calc(96px + env(safe-area-inset-bottom));
+      z-index: 6;
+      background: var(--surface);
+      padding: 10px 0 4px;
+    }
+
     /* Single Clean Floating Bottom Dock iOS 27 */
     .bottom-dock-wrap {
       position: fixed;

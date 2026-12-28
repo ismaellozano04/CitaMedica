@@ -1556,6 +1556,15 @@
           state.customSpecialties.push(specClean);
         }
 
+        if (!(d.hospital || '').trim()) {
+          ui.wizHospitalError = true;
+          ui.wizardStep = 2;
+          render();
+          scrollWizardTop();
+          document.getElementById('wizHospitalInput')?.focus();
+          return;
+        }
+
         const person = getMember(d.personId);
         if (!d.doctor || !d.doctor.trim()) d.doctor = suggestDoctor(d.personId, d.specialty) || d.doctor || '';
         if (!d.room || !d.room.trim()) d.room = suggestRoom(d.hospital, d.specialty) || d.room || '';
@@ -1628,17 +1637,20 @@
         const a = state.appointments.find(x => x.id === apptId);
         if (!a) return;
         const p = getMember(a.personId);
-        const comp = a.companionId === 'solo' ? 'Va solo/a' : `Acompaña: ${getMember(a.companionId).name}`;
+        const companion = a.companionId && a.companionId !== 'solo' ? getMember(a.companionId) : null;
         const prep = getPrepInfo(a.prep);
+        const where = [a.hospital, a.room].filter(Boolean).join(' · ');
         const lines = [
           `*Recordatorio de cita médica*`,
-          `Familiar: *${p.name}*`,
-          `Consulta: *${a.specialty}*`,
+          `Familiar: *${p ? p.name : 'Familiar'}*`,
+          `Consulta: *${a.specialty || 'Consulta médica'}*`,
           `Fecha: *${formatShortDate(a.date)}* a las *${a.time} h*`,
-          a.hospital ? `Centro: ${a.hospital}` : '',
-          prep.id !== 'none' ? `Preparación: *${prep.label}*` : '',
-          a.needJustificante ? `Recordatorio: Pedir justificante médico` : '',
-          comp
+          where ? `Centro: ${where}` : '',
+          a.doctor ? `Médico/a: ${a.doctor}` : '',
+          a.phone ? `Teléfono del centro: ${a.phone}` : '',
+          prep && prep.id !== 'none' ? `Preparación: *${prep.label}*` : '',
+          a.needJustificante ? `Recordar pedir justificante médico` : '',
+          companion ? `Acompaña: ${companion.name}` : 'Va solo/a'
         ].filter(Boolean);
         try {
           await shareText(lines.join('\n'), 'Recordatorio de cita médica');
