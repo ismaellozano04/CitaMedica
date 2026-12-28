@@ -1371,8 +1371,11 @@ function renderCloudAccessPanel() {
          </div>
          ${ui.cloudPassphrase ? `
            <div class="stack-xs">
-             <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-passphrase-view" style="align-self:flex-start;">${ui.cloudShowPassphrase ? 'Ocultar frase de cifrado' : 'Mostrar frase de cifrado'}</button>
-             ${ui.cloudShowPassphrase ? `<code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudPassphrase)}</code>` : ''}
+             <label class="check-row xs-text" style="cursor:pointer;">
+               <input type="checkbox" data-action="cloud-toggle-passphrase-view" ${ui.cloudShowPassphrase ? 'checked' : ''} />
+               <span>Mostrar frase de cifrado (pide el PIN de administrador)</span>
+             </label>
+             ${ui.cloudShowPassphrase ? `<code class="xs-text" style="overflow-wrap:anywhere;padding:10px;border:1px solid var(--border);border-radius:10px;">${esc(ui.cloudPassphrase)}</code>` : ''}
              <div class="xs-text muted">Galenia no guarda la frase de cifrado ni puede recuperarla: sin ella no se abren los datos de la familia.</div>
            </div>
          ` : ''}
@@ -1426,7 +1429,7 @@ function renderCloudAccessPanel() {
           <div class="xs-text muted">Cambiar la frase cifra otra vez los datos. Úsalo si alguien ya no debe leer la familia.</div>
         </div>
         <form id="cloudChangePassphraseForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-            <details>
+            <details class="stack-details">
               <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
               <div class="xs-text muted">Los datos se recifran con la frase nueva. Los demás miembros tendrán que abrir la familia con ella.</div>
               <input id="cloudChangePassInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Frase nueva (mínimo 16 caracteres)" required />
@@ -1468,7 +1471,7 @@ function renderCloudAccessPanel() {
           <div class="bold sm-text">Añadir familia</div>
           <div class="xs-text muted">Crear una nueva, unirte con un código o aceptar una invitación.</div>
         </div>
-        <details class="cloud-collapse" data-section="createFamily" style="padding-top:10px;border-top:1px solid var(--border);" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
+        <details class="cloud-collapse stack-details" data-section="createFamily" style="padding-top:10px;border-top:1px solid var(--border);" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
        <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
        <div class="xs-text muted">Crea un espacio nuevo y vacío, cifrado con su propia frase. No copia los datos de la familia abierta.</div>
        <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;">
@@ -1495,7 +1498,7 @@ function renderCloudAccessPanel() {
        </form>
        </details>
 
-       <details class="cloud-collapse" data-section="join" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.join ? 'open' : ''}>
+       <details class="cloud-collapse stack-details" data-section="join" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.join ? 'open' : ''}>
        <summary class="bold xs-text" style="cursor:pointer;">Unirse con código de familia</summary>
        <form id="cloudJoinForm" class="stack-sm" style="padding-top:10px;">
          <div class="field">
@@ -1506,7 +1509,7 @@ function renderCloudAccessPanel() {
        </form>
        </details>
 
-       <details class="cloud-collapse" data-section="accept" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.accept ? 'open' : ''}>
+       <details class="cloud-collapse stack-details" data-section="accept" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.accept ? 'open' : ''}>
        <summary class="bold xs-text" style="cursor:pointer;">Aceptar invitación</summary>
        <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;">
          <div class="field">
@@ -1519,7 +1522,7 @@ function renderCloudAccessPanel() {
        </details>
 
        ${state.activeFamilyId && ui.cloudUnlocked && ui.cloudActiveRole === 'owner' ? `
-         <details class="cloud-collapse" data-section="invite" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.invite ? 'open' : ''}>
+         <details class="cloud-collapse stack-details" data-section="invite" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.invite ? 'open' : ''}>
          <summary class="bold xs-text" style="cursor:pointer;">Invitar a esta familia</summary>
          <form id="cloudInviteForm" class="stack-sm" style="padding-top:10px;">
            <div class="field">
@@ -1527,7 +1530,10 @@ function renderCloudAccessPanel() {
              <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
            </div>
            <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
-           <div class="xs-text muted">Galenia no envía el correo automáticamente todavía. Envía el código generado solo a esa persona y comparte la frase de cifrado por separado.</div>
+           <div class="xs-text muted">Se abre tu aplicación de correo con la invitación lista para enviar. La frase de cifrado nunca va en el correo: compártela aparte.</div>
+          ${ui.cloudLastInviteToken ? `
+            <button type="button" class="btn btn-primary btn-sm" data-action="open-invite-mail" style="align-self:flex-start;">Abrir correo con la invitación</button>
+          ` : ''}
            ${ui.cloudLastInviteToken ? `
              <div class="card stack-xs" style="background:var(--surface-elevated);">
                <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastInviteToken)}</code>

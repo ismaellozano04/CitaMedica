@@ -716,6 +716,7 @@
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede invitar a personas.');
         const token = await familyCloud.createInvite(state.activeFamilyId, email);
         ui.cloudLastInviteToken = token;
+        ui.cloudLastInviteEmail = email.trim().toLowerCase();
         ui.cloudMessage = 'Invitación creada y válida durante 7 días. Envía el código a la persona indicada; la app no envía correos automáticamente.';
       }
 

@@ -264,8 +264,35 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (action === 'cloud-toggle-passphrase-view') {
-    ui.cloudShowPassphrase = !ui.cloudShowPassphrase;
+    if (ui.cloudShowPassphrase) {
+      ui.cloudShowPassphrase = false;
+      render();
+      return;
+    }
+    if (!state.adminPinHash || !state.adminPinSalt) {
+      openDialog({ title: 'Falta el PIN de administrador', body: 'Para ver la frase de cifrado, primero crea un PIN de administrador de 6 dígitos en Ajustes → Seguridad.' });
+      render();
+      return;
+    }
     render();
+    requireAdminAuth('Mostrar frase de cifrado', 'Introduce tu PIN de administrador para ver la frase de esta familia.', () => {
+      ui.cloudShowPassphrase = true;
+      render();
+    });
+    return;
+  }
+  if (action === 'open-invite-mail') {
+    const to = ui.cloudLastInviteEmail || '';
+    const subject = 'Invitación a una familia en Galenia';
+    const body = [
+      'Te invito a unirte a mi familia en Galenia.',
+      '',
+      `Código de invitación: ${ui.cloudLastInviteToken}`,
+      '',
+      'Abre Galenia, inicia sesión con este correo y usa «Aceptar invitación».',
+      'Te enviaré la frase de cifrado por otro medio, no por correo.'
+    ].join('\n');
+    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     return;
   }
 
