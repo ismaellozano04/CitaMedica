@@ -1473,3 +1473,15 @@
 .cloud-panel-body {
   padding-top: 10px;
 }
+
+/* ---- Botones secundarios del panel de familia: borde turquesa, fondo blanco ---- */
+.cloud-panel .btn-secondary {
+  background: var(--surface);
+  color: var(--primary);
+  border: 1.5px solid var(--primary);
+  font-weight: 700;
+}
+.cloud-panel .btn-secondary:hover {
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  border-color: var(--primary);
+}

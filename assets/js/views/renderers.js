@@ -152,9 +152,6 @@ function renderDrawer() {
     <button type="button" class="drawer-item" style="color:var(--danger);" data-action="logout">
       <span class="drawer-item-left">${ICONS.logout} Salir al inicio</span>
     </button>
-    <div class="xs-text muted" style="text-align:center;padding:6px 8px;">
-      Galenia · ${APP_VERSION}
-    </div>
   `;
 }
 
