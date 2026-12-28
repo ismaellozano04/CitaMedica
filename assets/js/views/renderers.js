@@ -939,22 +939,20 @@ function renderWizardView() {
                 </div>
               ` : ''}
               ${d.repeat ? `
-                <div class="datetime-row">
-                  <div class="field">
-                    <label class="field-label" for="wizRepeatEnd">Termina</label>
-                    <select id="wizRepeatEnd" class="select-box">
-                      <option value="y1" ${(d.repeat.endMode || 'y1') === 'y1' ? 'selected' : ''}>Dentro de 1 año (recomendado)</option>
-                      <option value="y2" ${d.repeat.endMode === 'y2' ? 'selected' : ''}>Dentro de 2 años</option>
-                      <option value="date" ${d.repeat.endMode === 'date' ? 'selected' : ''}>Hasta una fecha</option>
-                    </select>
-                  </div>
-                  ${d.repeat.endMode === 'date' ? `
-                    <div class="field">
-                      <label class="field-label" for="wizRepeatUntil">Fecha de fin</label>
-                      <input id="wizRepeatUntil" class="input-box" type="date" value="${esc(d.repeat.until || '')}" />
-                    </div>
-                  ` : ''}
+                <div class="field">
+                  <label class="field-label" for="wizRepeatEnd">Termina</label>
+                  <select id="wizRepeatEnd" class="select-box">
+                    <option value="y1" ${(d.repeat.endMode || 'y1') === 'y1' ? 'selected' : ''}>Dentro de 1 año (recomendado)</option>
+                    <option value="y2" ${d.repeat.endMode === 'y2' ? 'selected' : ''}>Dentro de 2 años</option>
+                    <option value="date" ${d.repeat.endMode === 'date' ? 'selected' : ''}>Hasta una fecha</option>
+                  </select>
                 </div>
+                ${d.repeat.endMode === 'date' ? `
+                  <div class="field">
+                    <label class="field-label" for="wizRepeatUntil">Fecha de fin</label>
+                    <input id="wizRepeatUntil" class="input-box" type="date" value="${esc(d.repeat.until || '')}" style="width:100%;min-width:0;" />
+                  </div>
+                ` : ''}
               ` : ''}
             </div>
           ` : ''}
