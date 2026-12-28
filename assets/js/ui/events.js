@@ -1389,7 +1389,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'leave-family') {
     openDialog({
       title: 'Salir de esta familia',
-      body: 'Tu cuenta dejará de pertenecer a la familia compartida. La bóveda permanecerá disponible para sus demás miembros.',
+      body: 'Tu cuenta dejará de pertenecer a la familia compartida. Sus citas, medicación y vacunas se quitarán de este dispositivo. La familia seguirá disponible para sus demás miembros.',
       confirmLabel: 'Salir de la familia',
       danger: true,
       onConfirm: async () => {

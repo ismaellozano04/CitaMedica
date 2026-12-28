@@ -613,18 +613,36 @@
 
       }
 
+      // Quita de este dispositivo los datos de una familia que ya no es tuya (al salir o al ser eliminada).
+      function clearFamilyContentLocally() {
+        state.members = [];
+        state.appointments = [];
+        state.meds = [];
+        state.vaccines = [];
+        state.customSpecialties = [];
+        state.savedCenters = [];
+        state.savedDoctors = [];
+        state.savedRooms = [];
+        state.auditLog = [];
+        state.activeFamilyId = '';
+        state.activeFamilyName = '';
+        ui.selectedApptId = null;
+        familyDirty = false;
+      }
+
       async function deleteCloudFamily() {
         await familyCloud.deleteActiveFamily();
+        clearFamilyContentLocally();
         ui.cloudUnlocked = false;
         ui.cloudPassphrase = '';
         ui.cloudActiveRole = '';
         ui.cloudFamilies = await familyCloud.listFamilies();
+        await saveState();
       }
 
       async function leaveCloudFamily() {
         await familyCloud.leaveActiveFamily();
-        state.activeFamilyId = '';
-        state.activeFamilyName = '';
+        clearFamilyContentLocally();
         ui.cloudUnlocked = false;
         ui.cloudPassphrase = '';
         ui.cloudActiveRole = '';
