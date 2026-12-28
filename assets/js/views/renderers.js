@@ -1958,10 +1958,15 @@ function renderAjustesView() {
             </div>
 
             <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-              <div>
-                <div class="bold sm-text">Copias de seguridad cifradas</div>
-                <div class="xs-text muted">Elige una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guarda en Galenia; si la olvidas, no se puede recuperar. El PIN de administrador y su clave de recuperación no se incluyen.</div>
-              </div>
+              <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accBackupOpen" aria-expanded="${!!ui.accBackupOpen}">
+                <div style="min-width:0;">
+                  <div class="bold sm-text">Copias de seguridad cifradas</div>
+                  <div class="xs-text muted">Exporta o restaura tus datos con una frase secreta</div>
+                </div>
+                <span class="accordion-chevron ${ui.accBackupOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+              </button>
+              ${ui.accBackupOpen ? `
+              <div class="xs-text muted">Elige una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guarda en Galenia; si la olvidas, no se puede recuperar. El PIN de administrador y su clave de recuperación no se incluyen.</div>
               <div class="backup-phrase-fields">
                 <div class="field">
                   <label class="field-label xs-text" for="backupPassphraseInput">Frase secreta</label>
@@ -1984,6 +1989,7 @@ function renderAjustesView() {
                 </button>
                 <input id="importBackupInput" type="file" accept=".galenia,.json,application/json" aria-label="Seleccionar copia de seguridad" hidden />
               </div>
+              ` : ''}
             </div>
 
             ${state.auditLog && state.auditLog.length ? `

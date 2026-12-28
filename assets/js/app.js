@@ -287,6 +287,7 @@
         accCloudOpen: false,
         accMembersOpen: state.members.length === 0,
         accSecurityOpen: false,
+        accBackupOpen: false,
         accPwaOpen: false,
         newMemberName: '',
         newMemberEmail: '',
