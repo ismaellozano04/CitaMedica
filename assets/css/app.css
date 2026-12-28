@@ -1171,10 +1171,11 @@
       right: 0;
       bottom: 0;
       z-index: 40;
-      padding: 6px 16px calc(6px + env(safe-area-inset-bottom));
-      background: var(--surface);
-      border-top: 1px solid var(--border);
+      padding: 14px 16px calc(6px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, var(--bg) 62%, transparent);
+      pointer-events: none;
     }
+    .app-footer .policy-link { pointer-events: auto; }
     .bottom-dock-wrap { bottom: 34px; }
     .policy-link {
       color: var(--primary);
