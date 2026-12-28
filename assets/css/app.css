@@ -1164,6 +1164,18 @@
       padding-top: 2px;
       text-align: center;
     }
+    /* Pie fijo abajo: versión y política de privacidad */
+    .app-footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      padding: 6px 16px calc(6px + env(safe-area-inset-bottom));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .bottom-dock-wrap { bottom: 34px; }
     .policy-link {
       color: var(--primary);
       font-weight: 700;

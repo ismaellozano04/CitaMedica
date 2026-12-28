@@ -65,7 +65,7 @@
 function renderFooter() {
   return `
     <div class="app-footer xs-text muted">
-      <span>Galenia · ${APP_VERSION} · ${ui.isOnline ? 'En línea' : 'Sin conexión'}</span>
+      <span>Galenia · ${APP_VERSION}</span>
       <button type="button" class="policy-link xs-text" data-action="open-privacy-policy" aria-haspopup="dialog" aria-controls="privacyModal">
         Política de privacidad
       </button>
@@ -343,9 +343,7 @@ function renderHeader() {
         <div class="brand-squircle">${ICONS.heartPulse}</div>
         <div class="brand-text-col">
           <span class="brand-name">Galenia</span>
-          <span class="sync-subtext">
-            <span class="sync-dot ${ui.isOnline ? '' : 'offline'}"></span>
-            ${state.simpleReadOnlyMode ? 'Modo sencillo' : esc(!ui.isOnline ? 'Sin conexión' : (ui.syncStatusText && ui.syncStatusText !== 'Local' ? ui.syncStatusText : localSyncLabel()))}          </span>
+          ${state.simpleReadOnlyMode ? '<span class="sync-subtext">Modo sencillo</span>' : ''}
         </div>
       </div>
 

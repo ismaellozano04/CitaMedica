@@ -1,5 +1,5 @@
 (function (modules) {
-const APP_VERSION = 'v5.9.1';
+const APP_VERSION = 'v1.0.0';
 const STORAGE_KEY = 'galenia_v59_state';
 const CIPHER_KEY = 'galenia_v59_cipher';
 const META_KEY = 'galenia_v59_meta';
