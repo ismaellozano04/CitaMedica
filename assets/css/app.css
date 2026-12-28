@@ -1377,3 +1377,52 @@
 .cloud-panel details.stack-details > summary {
   padding: 2px 0;
 }
+
+/* ---- Panel de cuenta y familia: plegable y compacto ---- */
+.cloud-panel {
+  gap: 12px;
+  padding: 12px 14px;
+}
+.cloud-panel-toggle {
+  padding: 0;
+  min-height: 0;
+}
+.cloud-summary {
+  overflow-wrap: anywhere;
+}
+.cloud-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.cloud-panel .cloud-panel-head h2 {
+  font-size: 1rem;
+}
+.cloud-panel .cloud-block {
+  padding: 12px;
+  gap: 10px;
+}
+.cloud-panel .cloud-form {
+  gap: 12px;
+}
+.cloud-panel .check-row {
+  justify-content: flex-start;
+  min-height: 40px;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface, transparent);
+}
+.cloud-panel .btn-sm {
+  min-height: 40px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+.cloud-panel .btn-block {
+  justify-content: center;
+}
+.cloud-panel .member-avatar {
+  width: 32px;
+  height: 32px;
+}

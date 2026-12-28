@@ -284,6 +284,7 @@
         accKeyOpen: false,
         accSpecsOpen: false,
         accCentersOpen: false,
+        accCloudOpen: false,
         accMembersOpen: state.members.length === 0,
         accSecurityOpen: false,
         accPwaOpen: false,

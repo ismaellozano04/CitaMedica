@@ -1273,7 +1273,7 @@ function cloudRolePillHTML(role) {
  return `<span class="role-pill ${isOwner ? 'role-pill-owner' : 'role-pill-member'}">${isOwner ? 'Administrador' : 'Miembro'}</span>`;
 }
 
-function renderCloudAccessPanel() {
+function renderCloudAccessPanel(forceOpen = false) {
  const activeFamily = state.activeFamilyId
    ? ui.cloudFamilies.find(family => family.id === state.activeFamilyId)
    : null;
@@ -1284,12 +1284,30 @@ function renderCloudAccessPanel() {
  const familyOpen = !!state.activeFamilyId && ui.cloudUnlocked;
  const familyName = state.activeFamilyName || activeFamily?.name || 'Familia';
  const isOwner = ui.cloudActiveRole === 'owner';
+ const panelOpen = forceOpen || !!ui.accCloudOpen;
+ const summaryText = !ui.cloudUser
+   ? 'Inicia sesión para sincronizar tu familia'
+   : (familyOpen ? `${familyName} · ${isOwner ? 'administrador' : 'miembro'}` : (ui.cloudUser.email || 'Sesión iniciada'));
  return `
    <section class="card cloud-panel" aria-labelledby="familyCloudTitle">
-     <header class="cloud-panel-head">
-       <h2 id="familyCloudTitle">Cuenta y familia</h2>
-       <p>Cada persona entra con su correo. Los datos de la familia se cifran en este dispositivo antes de subirlos.</p>
-     </header>
+     ${forceOpen ? `
+       <header class="cloud-panel-head">
+         <h2 id="familyCloudTitle">Cuenta y familia</h2>
+         <p>Cada persona entra con su correo. Los datos de la familia se cifran en este dispositivo antes de subirlos.</p>
+       </header>
+     ` : `
+       <button type="button" class="accordion-header cloud-panel-toggle" data-action="toggle-acc" data-acc="accCloudOpen" aria-expanded="${panelOpen}" aria-controls="cloudPanelBody">
+         <div class="row-wrap" style="min-width:0;">
+           <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.users}</span>
+           <div style="min-width:0;">
+             <div id="familyCloudTitle" class="bold sm-text">Cuenta y familia</div>
+             <div class="xs-text muted cloud-summary">${esc(summaryText)}</div>
+           </div>
+         </div>
+         <span class="accordion-chevron ${panelOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+       </button>
+     `}
+     ${panelOpen ? `<div id="cloudPanelBody" class="cloud-panel-body">
 
      ${!ui.cloudConfigured ? `
        <div class="conflict-banner" role="status">
@@ -1578,6 +1596,7 @@ function renderCloudAccessPanel() {
 
      ${ui.cloudMessage ? `<div class="xs-text cloud-status" role="status">${esc(ui.cloudMessage)}</div>` : ''}
      ${ui.cloudError && ui.cloudError !== ui.cloudConfigError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.cloudError)}</span></div>` : ''}
+     </div>` : ''}
    </section>
  `;
 }
@@ -1595,7 +1614,7 @@ function renderCloudGate() {
            <button type="button" class="btn btn-primary btn-sm" data-action="cloud-retry-open" style="align-self:flex-start;">Reintentar</button>
          ` : ''}
        </div>
-       ${renderCloudAccessPanel()}
+       ${renderCloudAccessPanel(true)}
      </main>
    </div>
  `;
