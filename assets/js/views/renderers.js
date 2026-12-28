@@ -135,9 +135,6 @@ function renderDrawer() {
   const sheet = document.getElementById('drawerSheet');
   const fontLabel = state.fontScale === 'normal' ? 'Normal' : state.fontScale === 'lg' ? 'Grande' : 'Muy grande';
   sheet.innerHTML = `
-    <button type="button" class="drawer-item" data-action="open-cip">
-      <span class="drawer-item-left">${ICONS.cardId} Tarjeta sanitaria</span>
-    </button>
     <div style="height:1px;background:var(--border);margin:4px 8px;"></div>
     <button type="button" class="drawer-item" data-action="cycle-font-drawer">
       <span class="drawer-item-left"><strong style="width:18px;text-align:center;">Aa</strong> Tamaño de letra</span>
@@ -375,6 +372,10 @@ function renderHeader() {
           </button>
         </div>
 
+        <button type="button" class="icon-btn mobile-only" data-action="open-cip" title="Tarjeta sanitaria" aria-label="Tarjeta sanitaria">
+          ${ICONS.cardId}
+          <span class="icon-btn-label">Tarjeta</span>
+        </button>
         <button type="button" class="icon-btn emergency-btn mobile-only" data-action="open-emergency" title="Emergencia 112" aria-label="Emergencia 112">
           ${ICONS.crossShield}
           <span class="icon-btn-label">112</span>
@@ -1160,16 +1161,26 @@ function renderMedicacionView() {
         <form class="card stack-sm" id="addMedForm">
           <div class="bold sm-text">${ICONS.pill} Añadir medicación</div>
           <div class="datetime-row">
-            <select name="medPerson" class="select-box" aria-label="Familiar">
-              ${state.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
-            </select>
-            <input name="medBoxes" class="input-box" type="number" min="0" value="2" placeholder="Cajas" aria-label="Número de cajas" />
+            <div class="field">
+              <label class="field-label" for="medPersonSelect">Familiar</label>
+              <select id="medPersonSelect" name="medPerson" class="select-box">
+                ${state.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="medBoxesInput">Cajas</label>
+              <input id="medBoxesInput" name="medBoxes" class="input-box" type="number" min="0" value="2" />
+            </div>
           </div>
-          <input name="medName" class="input-box" type="text" placeholder="Medicamento y dosis (ej. Ibuprofeno 600)" required aria-label="Nombre del medicamento" />
-          <div class="row-between">
-            <input name="medSched" class="input-box" type="text" placeholder="Pauta (ej. 1 cada 8h)" aria-label="Pauta horaria" />
-            <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Guardar</button>
+          <div class="field">
+            <label class="field-label" for="medNameInput">Medicamento y dosis</label>
+            <input id="medNameInput" name="medName" class="input-box" type="text" placeholder="Ej. Ibuprofeno 600" required />
           </div>
+          <div class="field">
+            <label class="field-label" for="medSchedInput">Pauta</label>
+            <input id="medSchedInput" name="medSched" class="input-box" type="text" placeholder="Ej. 1 cada 8 horas" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">+ Guardar medicación</button>
         </form>
       ` : ''}
 
@@ -1901,7 +1912,7 @@ function renderAjustesView() {
                 <button type="button" class="btn btn-primary btn-sm" data-action="export-encrypted-backup">
                   Exportar copia cifrada
                 </button>
-                <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="select-backup">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="select-backup" style="grid-column:1 / -1;">
                   Restaurar copia (.galenia o JSON antiguo)
                 </button>
                 <input id="importBackupInput" type="file" accept=".galenia,.json,application/json" aria-label="Seleccionar copia de seguridad" hidden />
@@ -1932,9 +1943,12 @@ function renderAjustesView() {
       <!-- 4. Especialidades propias -->
       <div class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accSpecsOpen" aria-expanded="${ui.accSpecsOpen}">
+          <div class="row-wrap">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.list}</span>
           <div>
             <div class="bold sm-text">Especialidades propias</div>
             <div class="xs-text muted">${savedCount} ${savedCount === 1 ? 'guardada' : 'guardadas'} en tu lista rápida</div>
+          </div>
           </div>
           <span class="accordion-chevron ${ui.accSpecsOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
         </button>
