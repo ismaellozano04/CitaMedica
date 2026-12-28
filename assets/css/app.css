@@ -1381,11 +1381,6 @@
 /* ---- Panel de cuenta y familia: plegable y compacto ---- */
 .cloud-panel {
   gap: 12px;
-  padding: 12px 14px;
-}
-.cloud-panel-toggle {
-  padding: 0;
-  min-height: 0;
 }
 .cloud-summary {
   overflow-wrap: anywhere;
@@ -1472,4 +1467,9 @@
 }
 @media (max-width: 460px) {
   .center-fields { grid-template-columns: 1fr; }
+}
+
+/* ---- Cuenta y familia plegada: mismo tamaño que el resto de secciones ---- */
+.cloud-panel-body {
+  padding-top: 10px;
 }

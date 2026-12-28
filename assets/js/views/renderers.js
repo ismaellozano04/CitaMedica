@@ -1289,7 +1289,7 @@ function renderCloudAccessPanel(forceOpen = false) {
    ? 'Inicia sesión para sincronizar tu familia'
    : (familyOpen ? `${familyName} · ${isOwner ? 'administrador' : 'miembro'}` : (ui.cloudUser.email || 'Sesión iniciada'));
  return `
-   <section class="card cloud-panel" aria-labelledby="familyCloudTitle">
+   <section class="card ${forceOpen ? 'cloud-panel' : 'stack-md'}" aria-labelledby="familyCloudTitle">
      ${forceOpen ? `
        <header class="cloud-panel-head">
          <h2 id="familyCloudTitle">Cuenta y familia</h2>
@@ -1636,19 +1636,6 @@ function renderAjustesView() {
         <h1 style="margin:0;font-size:1.3rem;">Ajustes de familia</h1>
         <span id="liveSaveIndicator" class="xs-text bold" style="color:var(--primary);">${esc(ui.saveStatusText)}</span>
       </div>
-
-      <!-- Recordatorios de cita (solo app instalada) -->
-      <div class="card" style="padding:12px 15px;">
-        <div class="row-between" style="gap:10px;">
-          <div style="min-width:0;">
-            <div class="bold sm-text">Recordatorios de cita</div>
-            <div class="xs-text muted">Aviso el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación.</div>
-          </div>
-          <button type="button" class="btn ${state.remindersEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-reminders">${state.remindersEnabled ? 'Desactivar' : 'Activar'}</button>
-        </div>
-      </div>
-
-      ${renderCloudAccessPanel()}
 
       <!-- Centros, plantas y médicos guardados (mismo diseño que el resto de secciones) -->
       <div class="card stack-md">
@@ -2098,12 +2085,23 @@ function renderAjustesView() {
         ` : ''}
       </div>
 
-      <!-- Salir al inicio -->
-      <div class="card stack-sm" style="padding:14px 16px;">
-        <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="logout">
-          ${ICONS.logout} Salir a la pantalla de inicio
-        </button>
+      <!-- Recordatorios de cita (solo app instalada) -->
+      <div class="card" style="padding:12px 15px;">
+        <div class="row-between" style="gap:10px;">
+          <div style="min-width:0;">
+            <div class="bold sm-text">Recordatorios de cita</div>
+            <div class="xs-text muted">Aviso el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación.</div>
+          </div>
+          <button type="button" class="btn ${state.remindersEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-reminders">${state.remindersEnabled ? 'Desactivar' : 'Activar'}</button>
+        </div>
       </div>
+
+      ${renderCloudAccessPanel()}
+
+      <!-- Salir al inicio (sin marco extra) -->
+      <button type="button" class="btn btn-secondary btn-block" data-action="logout">
+        ${ICONS.logout} Salir a la pantalla de inicio
+      </button>
     </div>
   `;
 }
