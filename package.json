@@ -11,14 +11,13 @@
     "cap:open:android": "npm run cap:sync:android && cap open android",
     "cap:open:ios": "npm run cap:sync && cap open ios",
     "test": "node tests/run-tests.js",
-    "assets:generate": "capacitor-assets generate --iconBackgroundColor \"rgb(13,148,136)\" --iconBackgroundColorDark \"rgb(13,148,136)\" --splashBackgroundColor \"rgb(13,148,136)\" --splashBackgroundColorDark \"rgb(13,148,136)\"",
     "android:harden": "node scripts/harden-android.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^10.0.0",
     "@capacitor/android": "^9.0.0",
     "@capacitor/calendar": "^2.0.0",
-    "@capacitor/core": "^9.0.0",
+    "@capacitor/core": "^9.2.1",
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/ios": "^9.0.0",
     "@capacitor/local-notifications": "^9.0.1",
@@ -26,8 +25,7 @@
     "@supabase/supabase-js": "^2.57.0"
   },
   "devDependencies": {
-    "@capacitor/assets": "^4.0.0",
-    "@capacitor/cli": "^9.0.0",
+    "@capacitor/cli": "^9.2.1",
     "esbuild": "^0.25.0"
   }
 }

@@ -65,7 +65,7 @@
 function renderFooter() {
   return `
     <div class="app-footer xs-text muted">
-      <span>Galenia · ${APP_VERSION} · ${ui.isOnline ? 'En línea' : 'Sin conexión'}</span>
+      <span>Galenia · ${APP_VERSION}</span>
       <button type="button" class="policy-link xs-text" data-action="open-privacy-policy" aria-haspopup="dialog" aria-controls="privacyModal">
         Política de privacidad
       </button>
@@ -96,7 +96,7 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Datos que gestiona</h3>
-        <p>La app puede guardar nombres, correos de contacto, códigos familiares, datos de salud (como tarjeta sanitaria, alergias y notas), citas, medicación, vacunas, preferencias y un registro de actividad.</p>
+        <p>La app puede guardar nombres, correos de contacto, códigos familiares, datos de salud (como tarjeta sanitaria, alergias y notas), citas, medicación, vacunas y preferencias.</p>      
       </section>
 
       <section>
@@ -135,9 +135,6 @@ function renderDrawer() {
   const sheet = document.getElementById('drawerSheet');
   const fontLabel = state.fontScale === 'normal' ? 'Normal' : state.fontScale === 'lg' ? 'Grande' : 'Muy grande';
   sheet.innerHTML = `
-    <button type="button" class="drawer-item" data-action="open-cip">
-      <span class="drawer-item-left">${ICONS.cardId} Tarjeta sanitaria</span>
-    </button>
     <div style="height:1px;background:var(--border);margin:4px 8px;"></div>
     <button type="button" class="drawer-item" data-action="cycle-font-drawer">
       <span class="drawer-item-left"><strong style="width:18px;text-align:center;">Aa</strong> Tamaño de letra</span>
@@ -155,9 +152,6 @@ function renderDrawer() {
     <button type="button" class="drawer-item" style="color:var(--danger);" data-action="logout">
       <span class="drawer-item-left">${ICONS.logout} Salir al inicio</span>
     </button>
-    <div class="xs-text muted" style="text-align:center;padding:6px 8px;">
-      ${ui.isOnline ? (ui.syncStatusText && ui.syncStatusText !== 'Local' ? ui.syncStatusText : localSyncLabel()) : 'Modo sin conexión'} · ${APP_VERSION}
-    </div>
   `;
 }
 
@@ -343,9 +337,7 @@ function renderHeader() {
         <div class="brand-squircle">${ICONS.heartPulse}</div>
         <div class="brand-text-col">
           <span class="brand-name">Galenia</span>
-          <span class="sync-subtext">
-            <span class="sync-dot ${ui.isOnline ? '' : 'offline'}"></span>
-            ${state.simpleReadOnlyMode ? 'Modo sencillo' : esc(!ui.isOnline ? 'Sin conexión' : (ui.syncStatusText && ui.syncStatusText !== 'Local' ? ui.syncStatusText : localSyncLabel()))}          </span>
+          ${state.simpleReadOnlyMode ? '<span class="sync-subtext">Modo sencillo</span>' : ''}
         </div>
       </div>
 
@@ -377,6 +369,10 @@ function renderHeader() {
           </button>
         </div>
 
+        <button type="button" class="icon-btn mobile-only" data-action="open-cip" title="Tarjeta sanitaria" aria-label="Tarjeta sanitaria">
+          ${ICONS.cardId}
+          <span class="icon-btn-label">Tarjeta</span>
+        </button>
         <button type="button" class="icon-btn emergency-btn mobile-only" data-action="open-emergency" title="Emergencia 112" aria-label="Emergencia 112">
           ${ICONS.crossShield}
           <span class="icon-btn-label">112</span>
@@ -705,7 +701,7 @@ function renderApptDetail() {
 
       <div class="card stack-md">
         <div class="stack-sm">
-          <div class="bold sm-text">${ICONS.file} Para llevar y trámites</div>
+          <div class="bold sm-text" style="display:flex; align-items:center; gap:8px;">${ICONS.file} Para llevar y trámites</div>
           <div class="check-row">
             <button type="button" class="check-left" data-action="toggle-detail-justificante" data-id="${a.id}" aria-pressed="${!!a.justificanteDone}">
               <span class="check-box ${a.justificanteDone ? 'checked' : ''}">${a.justificanteDone ? ICONS.check : ''}</span>
@@ -814,9 +810,14 @@ function renderWizardView() {
           <button type="button" class="btn btn-secondary btn-sm" data-action="download-ics" data-id="${a.id}">${ICONS.calendar} Calendario</button>
         </div>
 
-        <button type="button" class="btn btn-primary btn-block" data-action="finish-confirm">
-          Listo, ver Mis citas
-        </button>
+        <div class="datetime-row">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="pause-confirm">
+            ${ui.confirmPaused ? 'En pausa' : 'Pausar cuenta atrás'}
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="finish-confirm">
+            Listo, ver Mis citas
+          </button>
+        </div>
       </div>
     `;
   }
@@ -940,22 +941,20 @@ function renderWizardView() {
                 </div>
               ` : ''}
               ${d.repeat ? `
-                <div class="datetime-row">
-                  <div class="field">
-                    <label class="field-label" for="wizRepeatEnd">Termina</label>
-                    <select id="wizRepeatEnd" class="select-box">
-                      <option value="y1" ${(d.repeat.endMode || 'y1') === 'y1' ? 'selected' : ''}>Dentro de 1 año (recomendado)</option>
-                      <option value="y2" ${d.repeat.endMode === 'y2' ? 'selected' : ''}>Dentro de 2 años</option>
-                      <option value="date" ${d.repeat.endMode === 'date' ? 'selected' : ''}>Hasta una fecha</option>
-                    </select>
-                  </div>
-                  ${d.repeat.endMode === 'date' ? `
-                    <div class="field">
-                      <label class="field-label" for="wizRepeatUntil">Fecha de fin</label>
-                      <input id="wizRepeatUntil" class="input-box" type="date" value="${esc(d.repeat.until || '')}" />
-                    </div>
-                  ` : ''}
+                <div class="field">
+                  <label class="field-label" for="wizRepeatEnd">Termina</label>
+                  <select id="wizRepeatEnd" class="select-box">
+                    <option value="y1" ${(d.repeat.endMode || 'y1') === 'y1' ? 'selected' : ''}>Dentro de 1 año (recomendado)</option>
+                    <option value="y2" ${d.repeat.endMode === 'y2' ? 'selected' : ''}>Dentro de 2 años</option>
+                    <option value="date" ${d.repeat.endMode === 'date' ? 'selected' : ''}>Hasta una fecha</option>
+                  </select>
                 </div>
+                ${d.repeat.endMode === 'date' ? `
+                  <div class="field">
+                    <label class="field-label" for="wizRepeatUntil">Fecha de fin</label>
+                    <input id="wizRepeatUntil" class="input-box" type="date" value="${esc(d.repeat.until || '')}" style="width:100%;min-width:0;" />
+                  </div>
+                ` : ''}
               ` : ''}
             </div>
           ` : ''}
@@ -972,9 +971,10 @@ function renderWizardView() {
           </div>
 
           <div class="field">
-            <label class="field-label" for="wizHospitalInput">Hospital o Centro médico</label>
+            <label class="field-label" for="wizHospitalInput">Hospital o Centro médico <span style="color:var(--danger);">*</span></label>
             <input id="wizHospitalInput" class="input-box" type="text" list="savedCentersList" autocomplete="off" placeholder="Hospital Universitario, Centro de salud..." value="${esc(d.hospital)}" />
             <datalist id="savedCentersList">${(state.savedCenters || []).map(c => `<option value="${esc(c.name)}"></option>`).join('')}</datalist>
+            ${ui.wizHospitalError && !(d.hospital || '').trim() ? '<span class="xs-text" style="color:var(--danger);display:block;margin-top:4px;">Indica el hospital o centro médico para continuar.</span>' : ''}
           </div>
 
           <div class="datetime-row">
@@ -998,7 +998,7 @@ function renderWizardView() {
             <textarea id="wizNotesInput" class="textarea-box" placeholder="Ej. Acudir en ayunas...">${esc(d.notes)}</textarea>
           </div>
 
-          <div class="datetime-row">
+          <div class="datetime-row wiz-actions">
             <button type="button" class="btn btn-secondary" data-action="wiz-step" data-step="1">← Atrás</button>
             <button type="button" class="btn btn-primary" data-action="wiz-step" data-step="3">Siguiente →</button>
           </div>
@@ -1009,7 +1009,7 @@ function renderWizardView() {
         <div class="card stack-md">
           ${wizSummaryHTML(d)}
           <div class="stack-sm">
-            <span class="field-label">${ICONS.file} Para llevar y trámites</span>
+            <span class="field-label" style="justify-content:flex-start; gap:8px;">${ICONS.file} Para llevar y trámites</span>
             <div class="check-row">
               <button type="button" class="check-left" data-action="wiz-toggle-justificante" aria-pressed="${!!d.needJustificante}">
                 <span class="check-box ${d.needJustificante ? 'checked' : ''}">${d.needJustificante ? ICONS.check : ''}</span>
@@ -1025,7 +1025,7 @@ function renderWizardView() {
                   <span class="check-box ${doc.checked ? 'checked' : ''}">${doc.checked ? ICONS.check : ''}</span>
                   <span>${esc(doc.text)}</span>
                 </button>
-                <button type="button" class="btn btn-xs muted" data-action="wiz-del-doc" data-idx="${idx}">Quitar</button>
+                <button type="button" class="btn btn-xs muted" data-action="wiz-del-doc" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
               </div>
             `).join('')}
             <div class="row-between">
@@ -1035,14 +1035,14 @@ function renderWizardView() {
           </div>
 
           <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-            <span class="field-label">Preguntas para mi médico</span>
+            <span class="field-label" style="justify-content:flex-start; gap:8px;">Preguntas para mi médico</span>
             ${d.questions.map((q, idx) => `
               <div class="check-row">
                 <button type="button" class="check-left" data-action="wiz-toggle-q" data-idx="${idx}" aria-pressed="${!!q.checked}">
                   <span class="check-box ${q.checked ? 'checked' : ''}">${q.checked ? ICONS.check : ''}</span>
                   <span>${esc(q.text)}</span>
                 </button>
-                <button type="button" class="btn btn-xs muted" data-action="wiz-del-q" data-idx="${idx}">Quitar</button>
+                <button type="button" class="btn btn-xs muted" data-action="wiz-del-q" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
               </div>
             `).join('')}
             <div class="row-between">
@@ -1055,7 +1055,7 @@ function renderWizardView() {
             <div class="conflict-banner">${ICONS.alert} <span>${esc(findConflict(d, state.appointments))}</span></div>
           ` : ''}
 
-          <div class="datetime-row">
+          <div class="datetime-row wiz-actions">
             <button type="button" class="btn btn-secondary" data-action="wiz-step" data-step="2">← Atrás</button>
             <button type="button" class="btn btn-primary" data-action="wiz-save">Guardar cita</button>
           </div>
@@ -1105,32 +1105,37 @@ function wizSummaryHTML(d) {
   const person = state.members.find(m => m.id === d.personId);
   const companion = d.companionId && d.companionId !== 'solo' ? state.members.find(m => m.id === d.companionId) : null;
   const rep = d.repeat;
-  const everyLabel = rep ? (rep.every === 'month' ? 'cada mes' : rep.every === 1 ? 'cada semana' : `cada ${rep.every} semanas`) : '';
+  const everyLabel = rep ? (rep.every === 'month' ? 'Cada mes' : rep.every === 1 ? 'Cada semana' : `Cada ${rep.every} semanas`) : '';
   const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const daysText = rep && rep.every !== 'month' && rep.weekdays && rep.weekdays.length ? ` (${rep.weekdays.map(n => dayNames[n - 1]).join(', ')})` : '';
   const endText = !rep ? '' : rep.endMode === 'date' && rep.until ? `hasta ${formatShortDate(rep.until)}` : rep.endMode === 'y2' ? 'durante 2 años' : 'durante 1 año';
+  const doctor = d.doctor || suggestDoctorView(d);
+  const place = [d.hospital, d.room || suggestRoomView(d)].filter(Boolean).join(' · ');
   const rows = [
-    ['Paciente', person ? person.name : '—', 1],
+    ['Paciente', person ? person.name : 'Sin indicar', 1],
     ['Acompaña', companion ? companion.name : 'Va solo/a', 1],
-    ['Especialidad', d.specialty || '—', 1],
-    ['Médico/a', d.doctor || suggestDoctorView(d) || '—', 2],
-    ['Centro y planta', [d.hospital, d.room || suggestRoomView(d)].filter(Boolean).join(' · ') || '—', 2],
+    ['Especialidad', d.specialty || 'Sin indicar', 1],
+    ['Médico/a', doctor || 'Sin indicar', 2],
+    ['Centro y planta', place || 'Sin indicar', 2],
     ['Fecha y hora', `${formatShortDate(d.date)} · ${d.time} h`, 2],
     ['Repetición', rep ? `${everyLabel}${daysText}, ${endText}` : 'Cita única', 2]
   ];
   return `
-    <div class="stack-sm" style="background:var(--surface-2, transparent);border-radius:12px;padding:12px;">
-      <div class="row-between">
-        <span class="field-label">Resumen de la cita</span>
+    <section aria-label="Resumen de la cita" style="border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;">
+      <div style="padding:12px 16px;background:var(--surface-elevated);border-bottom:1px solid var(--border);">
+        <div class="bold sm-text">Resumen de la cita</div>
+        <div class="xs-text muted">Revisa los datos antes de guardar. Pulsa «Cambiar» para corregir cualquiera.</div>
       </div>
-      ${rows.map(([label, value, step]) => `
-        <div class="row-between xs-text" style="gap:8px;">
-          <span class="muted" style="min-width:110px;">${label}</span>
-          <span class="bold" style="flex:1;text-align:left;">${esc(value)}</span>
-          <button type="button" class="btn btn-xs" data-action="wiz-step" data-step="${step}">Cambiar</button>
+      ${rows.map(([label, value, step], i) => `
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 16px;${i < rows.length - 1 ? 'border-bottom:1px solid var(--border);' : ''}">
+          <div style="min-width:0;">
+            <div class="xs-text muted" style="text-transform:uppercase;letter-spacing:0.04em;font-weight:600;">${label}</div>
+            <div class="sm-text bold" style="overflow-wrap:anywhere;${value === 'Sin indicar' ? 'opacity:0.6;font-weight:500;' : ''}">${esc(value)}</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="wiz-step" data-step="${step}" aria-label="Cambiar ${label.toLowerCase()}">Cambiar</button>
         </div>
       `).join('')}
-    </div>
+    </section>
   `;
 }
 
@@ -1156,16 +1161,26 @@ function renderMedicacionView() {
         <form class="card stack-sm" id="addMedForm">
           <div class="bold sm-text">${ICONS.pill} Añadir medicación</div>
           <div class="datetime-row">
-            <select name="medPerson" class="select-box" aria-label="Familiar">
-              ${state.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
-            </select>
-            <input name="medBoxes" class="input-box" type="number" min="0" value="2" placeholder="Cajas" aria-label="Número de cajas" />
+            <div class="field">
+              <label class="field-label" for="medPersonSelect">Familiar</label>
+              <select id="medPersonSelect" name="medPerson" class="select-box">
+                ${state.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="medBoxesInput">Cajas</label>
+              <input id="medBoxesInput" name="medBoxes" class="input-box" type="number" min="0" value="2" />
+            </div>
           </div>
-          <input name="medName" class="input-box" type="text" placeholder="Medicamento y dosis (ej. Ibuprofeno 600)" required aria-label="Nombre del medicamento" />
-          <div class="row-between">
-            <input name="medSched" class="input-box" type="text" placeholder="Pauta (ej. 1 cada 8h)" aria-label="Pauta horaria" />
-            <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Guardar</button>
+          <div class="field">
+            <label class="field-label" for="medNameInput">Medicamento y dosis</label>
+            <input id="medNameInput" name="medName" class="input-box" type="text" placeholder="Ej. Ibuprofeno 600" required />
           </div>
+          <div class="field">
+            <label class="field-label" for="medSchedInput">Pauta</label>
+            <input id="medSchedInput" name="medSched" class="input-box" type="text" placeholder="Ej. 1 cada 8 horas" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">+ Guardar medicación</button>
         </form>
       ` : ''}
 
@@ -1187,7 +1202,7 @@ function renderMedicacionView() {
                 <div class="row-wrap">
                   <button type="button" class="btn btn-secondary btn-sm" data-action="med-box" data-id="${med.id}" data-delta="-1" aria-label="Restar una caja">-1</button>
                   <button type="button" class="btn btn-secondary btn-sm" data-action="med-box" data-id="${med.id}" data-delta="1" aria-label="Sumar una caja">+1</button>
-                  ${!readOnly ? `<button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-med" data-id="${med.id}">Quitar</button>` : ''}
+                  ${!readOnly ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="del-med" data-id="${med.id}" aria-label="Quitar">${ICONS.close}</button>` : ''}
                 </div>
               </div>
             `).join('') : '<div class="xs-text muted">Sin medicación registrada.</div>'}
@@ -1229,7 +1244,7 @@ function renderMedicacionView() {
               </div>
             </div>
 
-            <button type="submit" class="btn btn-secondary btn-block">+ Añadir vacuna</button>
+            <button type="submit" class="btn btn-primary btn-block">+ Añadir vacuna</button>
           </form>
         ` : ''}
 
@@ -1245,7 +1260,7 @@ function renderMedicacionView() {
                     <div class="xs-text muted">Puesta: ${formatShortDate(v.dateDone)}${v.nextDate ? ` · Próxima: ${formatShortDate(v.nextDate)}` : ''}</div>
                   </div>
                 </div>
-                ${!readOnly ? `<button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-vac" data-id="${v.id}">Quitar</button>` : ''}
+                ${!readOnly ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="del-vac" data-id="${v.id}" aria-label="Quitar">${ICONS.close}</button>` : ''}
               </div>
             `;
           }).join('') : '<div class="xs-text muted">Sin vacunas registradas.</div>'}
@@ -1255,20 +1270,46 @@ function renderMedicacionView() {
   `;
 }
 
-function renderCloudAccessPanel() {
+function cloudRolePillHTML(role) {
+ const isOwner = role === 'owner';
+ return `<span class="role-pill ${isOwner ? 'role-pill-owner' : 'role-pill-member'}">${isOwner ? 'Administrador' : 'Miembro'}</span>`;
+}
+
+function renderCloudAccessPanel(forceOpen = false) {
  const activeFamily = state.activeFamilyId
    ? ui.cloudFamilies.find(family => family.id === state.activeFamilyId)
    : null;
  const cannotCreateFamily = !!state.activeFamilyId && !ui.cloudUnlocked;
  const cloudEmailCooldown = ui.cloudEmailCooldownUntil > Date.now();
+ const familyKeys = state.familyKeys || {};
+ const selectedHasKey = !!ui.cloudSelectedFamilyId && !!familyKeys[ui.cloudSelectedFamilyId];
+ const familyOpen = !!state.activeFamilyId && ui.cloudUnlocked;
+ const familyName = state.activeFamilyName || activeFamily?.name || 'Familia';
+ const isOwner = ui.cloudActiveRole === 'owner';
+ const panelOpen = forceOpen || !!ui.accCloudOpen;
+ const summaryText = !ui.cloudUser
+   ? 'Inicia sesión para sincronizar tu familia'
+   : (familyOpen ? `${familyName} · ${isOwner ? 'administrador' : 'miembro'}` : (ui.cloudUser.email || 'Sesión iniciada'));
  return `
-   <section class="card stack-md" aria-labelledby="familyCloudTitle">
-     <div>
-       <h2 id="familyCloudTitle" class="bold sm-text" style="margin:0;">Cuenta y sincronización familiar</h2>
-       <div class="xs-text muted" style="margin-top:5px;line-height:1.45;">
-         Cada persona inicia sesión con su propio correo. La familia solo se comparte con miembros invitados; su bóveda se cifra en el dispositivo antes de subirla.
-       </div>
-     </div>
+   <section class="card ${forceOpen ? 'cloud-panel' : 'stack-md'}" aria-labelledby="familyCloudTitle">
+     ${forceOpen ? `
+       <header class="cloud-panel-head">
+         <h2 id="familyCloudTitle">Cuenta y familia</h2>
+         <p>Cada persona entra con su correo. Los datos de la familia se cifran en este dispositivo antes de subirlos.</p>
+       </header>
+     ` : `
+       <button type="button" class="accordion-header cloud-panel-toggle" data-action="toggle-acc" data-acc="accCloudOpen" aria-expanded="${panelOpen}" aria-controls="cloudPanelBody">
+         <div class="row-wrap" style="min-width:0;">
+           <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.users}</span>
+           <div style="min-width:0;">
+             <div id="familyCloudTitle" class="bold sm-text">Cuenta y familia</div>
+             <div class="xs-text muted cloud-summary">${esc(summaryText)}</div>
+           </div>
+         </div>
+         <span class="accordion-chevron ${panelOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+       </button>
+     `}
+     ${panelOpen ? `<div id="cloudPanelBody" class="cloud-panel-body">
 
      ${!ui.cloudConfigured ? `
        <div class="conflict-banner" role="status">
@@ -1278,7 +1319,8 @@ function renderCloudAccessPanel() {
      ` : ''}
 
      ${ui.cloudConfigured && ui.cloudPasswordRecovery ? `
-       <form id="cloudPasswordRecoveryForm" class="stack-sm">
+       <form id="cloudPasswordRecoveryForm" class="cloud-block cloud-form">
+         <div class="cloud-title">Nueva contraseña</div>
          <div class="xs-text muted">Elige una contraseña nueva para tu cuenta. Debe tener al menos 12 caracteres.</div>
          <div class="field">
            <label class="field-label" for="cloudRecoveryPasswordInput">Nueva contraseña</label>
@@ -1294,7 +1336,7 @@ function renderCloudAccessPanel() {
              <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-password" data-password-target="cloudRecoveryPasswordConfirmInput" aria-label="Mostrar contraseña" title="Mostrar contraseña" aria-controls="cloudRecoveryPasswordConfirmInput" aria-pressed="false">${ICONS.eye}</button>
            </div>
          </div>
-         <button type="submit" class="btn btn-primary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Guardar contraseña nueva</button>
+         <button type="submit" class="btn btn-primary btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Guardar contraseña nueva</button>
        </form>
      ` : ''}
 
@@ -1305,7 +1347,7 @@ function renderCloudAccessPanel() {
        <div class="row-wrap xs-text muted" style="align-items:center;gap:10px;" role="separator" aria-label="o con correo">
          <span style="flex:1;height:1px;background:var(--border);"></span><span>o con correo</span><span style="flex:1;height:1px;background:var(--border);"></span>
        </div>
-       <form id="cloudAuthForm" class="stack-sm">
+       <form id="cloudAuthForm" class="cloud-block cloud-form">
          <div class="field">
            <label class="field-label" for="cloudAccountEmailInput">Correo de tu cuenta</label>
            <input id="cloudAccountEmailInput" class="input-box" type="email" autocomplete="email" required />
@@ -1318,7 +1360,7 @@ function renderCloudAccessPanel() {
            </div>
          </div>
          <button type="button" class="policy-link xs-text" style="align-self:flex-start;" data-action="cloud-reset-password" ${ui.cloudBusy || cloudEmailCooldown ? 'disabled' : ''}>¿Olvidaste la contraseña?</button>
-         <div class="row-wrap">
+         <div class="cloud-actions">
            <button type="submit" class="btn btn-primary btn-sm" data-cloud-auth="signin" ${ui.cloudBusy ? 'disabled' : ''}>Iniciar sesión</button>
            <button type="submit" class="btn btn-secondary btn-sm" data-cloud-auth="signup" ${ui.cloudBusy || cloudEmailCooldown ? 'disabled' : ''}>Crear cuenta</button>
          </div>
@@ -1328,97 +1370,127 @@ function renderCloudAccessPanel() {
      ` : ''}
 
      ${ui.cloudConfigured && ui.cloudUser ? `
-       <div class="row-between">
-         ${(() => {
-           const meta = ui.cloudUser.user_metadata || {};
-           const displayName = meta.full_name || meta.name || ui.cloudUser.email || 'Cuenta autenticada';
-           const avatar = meta.avatar_url || meta.picture || '';
-           return `<div class="row-wrap" style="align-items:center;gap:10px;">
-             ${avatar
-               ? `<img src="${esc(avatar)}" alt="" width="36" height="36" referrerpolicy="no-referrer" style="border-radius:50%;" />`
-               : `<span class="person-avatar sm" style="--person-color:var(--primary);">${esc(displayName[0] || '?')}</span>`}
-             <div>
-               <div class="bold sm-text">${esc(displayName)}</div>
-               <div class="xs-text muted">${esc(ui.cloudUser.email || '')}</div>
-             </div>
-           </div>`;
-         })()}
-         <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
+       <div class="cloud-block">
+         <div class="cloud-block-head">
+           ${(() => {
+             const meta = ui.cloudUser.user_metadata || {};
+             const displayName = meta.full_name || meta.name || ui.cloudUser.email || 'Cuenta autenticada';
+             const avatar = meta.avatar_url || meta.picture || '';
+             return `<div class="member-main">
+               ${avatar
+                 ? `<img src="${esc(avatar)}" alt="" width="40" height="40" referrerpolicy="no-referrer" style="border-radius:50%;" />`
+                 : `<span class="person-avatar" style="--person-color:var(--primary);">${esc(displayName[0] || '?')}</span>`}
+               <div style="min-width:0;">
+                 <div class="bold sm-text">${esc(displayName)}</div>
+                 <div class="xs-text muted cloud-email">${esc(ui.cloudUser.email || '')}</div>
+               </div>
+             </div>`;
+           })()}
+           <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
+         </div>
+         <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
        </div>
-       <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
 
-       ${state.activeFamilyId && ui.cloudUnlocked ? `
-         <div class="xs-text">
-           Familia abierta: <strong>${esc(state.activeFamilyName || activeFamily?.name || 'Familia')}</strong>
-           · ${ui.cloudActiveRole === 'owner' ? 'administrador' : 'miembro'}
-         </div>
-         ${ui.cloudPassphrase ? `
-           <div class="stack-xs">
-             <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-toggle-passphrase-view" style="align-self:flex-start;">${ui.cloudShowPassphrase ? 'Ocultar frase de cifrado' : 'Mostrar frase de cifrado'}</button>
-             ${ui.cloudShowPassphrase ? `<code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudPassphrase)}</code>` : ''}
-             <div class="xs-text muted">Galenia no guarda la frase de cifrado ni puede recuperarla: sin ella no se abren los datos de la familia.</div>
+       ${familyOpen ? `
+         <div class="cloud-block cloud-block-open">
+           <div class="cloud-block-head">
+             <div style="min-width:0;">
+               <div class="cloud-kicker">Familia abierta</div>
+               <div class="cloud-title">${esc(familyName)}</div>
+             </div>
+             ${cloudRolePillHTML(ui.cloudActiveRole)}
            </div>
-         ` : ''}
-         <div class="row-wrap">
-           <button type="button" class="btn btn-primary btn-sm" data-action="cloud-sync-now" ${ui.cloudBusy ? 'disabled' : ''}>Sincronizar ahora</button>
-           <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-refresh-families" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar familias</button>
-              ${ui.cloudActiveRole === 'member' ? `
-                <button type="button" class="btn btn-danger-soft btn-sm" data-action="leave-family">Salir de esta familia</button>
-              ` : ''}
+
+           <div class="cloud-actions">
+             <button type="button" class="btn btn-primary btn-sm" data-action="cloud-sync-now" ${ui.cloudBusy ? 'disabled' : ''}>Sincronizar ahora</button>
+             <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-refresh-families" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar familias</button>
+             ${ui.cloudActiveRole === 'member' ? `
+               <button type="button" class="btn btn-danger-soft btn-sm" data-action="leave-family">Salir de esta familia</button>
+             ` : ''}
+           </div>
+           <div class="xs-text muted">Sincronizar sube tus cambios cifrados y trae los de otros dispositivos. Salir de la familia retira tu acceso y sus datos de este dispositivo.</div>
+
+           ${ui.cloudPassphrase ? `
+             <div class="cloud-subblock">
+               <label class="check-row xs-text" style="cursor:pointer;">
+                 <input type="checkbox" data-action="cloud-toggle-passphrase-view" ${ui.cloudShowPassphrase ? 'checked' : ''} />
+                 <span>Mostrar frase de cifrado (pide el PIN de administrador)</span>
+               </label>
+               ${ui.cloudShowPassphrase ? `<code class="cloud-code">${esc(ui.cloudPassphrase)}</code>` : ''}
+               <div class="xs-text muted">Se guarda cifrada en este dispositivo para no pedirla cada vez. Galenia no puede recuperarla: guárdala en un lugar seguro.</div>
+             </div>
+           ` : ''}
          </div>
+
+         <div class="cloud-block">
+           <div class="cloud-block-head">
+             <div class="cloud-title">Miembros</div>
+             <button type="button" class="btn btn-secondary btn-xs" data-action="cloud-refresh-members" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar</button>
+           </div>
+           ${ui.cloudMembers.length ? ui.cloudMembers.map(m => `
+             <div class="member-row">
+               <div class="member-main">
+                 <span class="member-avatar" aria-hidden="true">${esc((m.member_email || '?')[0].toUpperCase())}</span>
+                 <div style="min-width:0;">
+                   <div class="bold xs-text cloud-email">${esc(m.member_email || 'Sin correo')}</div>
+                   ${cloudRolePillHTML(m.member_role)}
+                 </div>
+               </div>
+               ${isOwner && m.member_role !== 'owner' ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-family-member" data-user="${esc(m.member_user_id)}" ${ui.cloudBusy ? 'disabled' : ''} aria-label="Quitar">${ICONS.close}</button>` : ''}
+             </div>
+           `).join('') : '<div class="xs-text muted">Pulsa «Actualizar» para ver los miembros.</div>'}
+           ${isOwner && ui.cloudInvites.length ? `
+             <div class="cloud-subtitle">Invitaciones pendientes</div>
+             ${ui.cloudInvites.map(i => `
+               <div class="member-row">
+                 <div style="min-width:0;">
+                   <div class="bold xs-text cloud-email">${esc(i.invited_email)}</div>
+                   <div class="xs-text muted">Miembro · caduca ${esc(new Date(i.expires_at).toLocaleDateString('es-ES'))}</div>
+                 </div>
+                 <button type="button" class="btn btn-secondary btn-xs" data-action="cancel-family-invite" data-invite="${esc(i.id)}" ${ui.cloudBusy ? 'disabled' : ''} aria-label="Cancelar">${ICONS.close}</button>
+               </div>
+             `).join('')}
+           ` : ''}
+           <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la frase de cifrado si ya no debe leer la familia.</div>
+         </div>
+
+         ${isOwner ? `
+           <div class="cloud-block">
+             <div class="cloud-title">Código para unirse</div>
+             <div class="xs-text muted">Quien tenga este código puede unirse, pero necesita la frase de cifrado para abrir la familia.</div>
+             ${ui.cloudLastJoinCode ? `
+               <code class="cloud-code">${esc(ui.cloudLastJoinCode)}</code>
+               <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudLastJoinCode)}">Copiar código</button>
+             ` : ''}
+             <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-generate-join-code" ${ui.cloudBusy ? 'disabled' : ''}>${ui.cloudLastJoinCode ? 'Generar código nuevo' : 'Generar código'}</button>
+           </div>
+
+           <form id="cloudChangePassphraseForm" class="cloud-block cloud-form">
+             <div class="cloud-title">Seguridad</div>
+             <div class="xs-text muted">Cambiar la frase cifra otra vez los datos. Úsalo si alguien ya no debe leer la familia.</div>
+             <details class="stack-details">
+               <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
+               <div class="xs-text muted">Los demás miembros tendrán que abrir la familia con la frase nueva.</div>
+               <div class="field">
+                 <label class="field-label" for="cloudChangePassInput">Frase nueva (mínimo 16 caracteres)</label>
+                 <input id="cloudChangePassInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+               </div>
+               <div class="field">
+                 <label class="field-label" for="cloudChangePassConfirmInput">Repite la frase nueva</label>
+                 <input id="cloudChangePassConfirmInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+               </div>
+               <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar frase</button>
+             </details>
+           </form>
+         ` : ''}
        ` : ''}
 
-       ${state.activeFamilyId && ui.cloudUnlocked ? `<div class="xs-text muted">Sincronizar ahora sube tus cambios cifrados y trae los de otros dispositivos. Actualizar familias vuelve a leer tus familias. Salir de la familia retira tu acceso.</div>` : ''}
-      ${state.activeFamilyId && ui.cloudUnlocked ? `
-        <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-          <div class="row-between">
-            <span class="bold xs-text">Miembros de la familia</span>
-            <button type="button" class="btn btn-secondary btn-xs" data-action="cloud-refresh-members" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar</button>
-          </div>
-          ${ui.cloudMembers.length ? ui.cloudMembers.map(m => `
-            <div class="row-between xs-text">
-              <span>${esc(m.member_email || 'Sin correo')} · ${m.member_role === 'owner' ? 'administrador' : 'miembro'}</span>
-              ${ui.cloudActiveRole === 'owner' && m.member_role !== 'owner' ? `<button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-family-member" data-user="${esc(m.member_user_id)}" ${ui.cloudBusy ? 'disabled' : ''}>Quitar</button>` : ''}
-            </div>
-          `).join('') : '<div class="xs-text muted">Pulsa «Actualizar» para ver los miembros.</div>'}
-          ${ui.cloudActiveRole === 'owner' && ui.cloudInvites.length ? `
-            <div class="bold xs-text">Invitaciones pendientes</div>
-            ${ui.cloudInvites.map(i => `
-              <div class="row-between xs-text">
-                <span>${esc(i.invited_email)} · caduca ${esc(new Date(i.expires_at).toLocaleDateString('es-ES'))}</span>
-                <button type="button" class="btn btn-secondary btn-xs" data-action="cancel-family-invite" data-invite="${esc(i.id)}" ${ui.cloudBusy ? 'disabled' : ''}>Cancelar</button>
-              </div>
-            `).join('')}
-          ` : ''}
-          <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la frase de cifrado si ya no debe leer la familia.</div>
-        </div>
-        ${ui.cloudActiveRole === 'owner' ? `
-          <div class="stack-xs" style="padding-top:10px;border-top:1px solid var(--border);">
-            <span class="bold xs-text">Código de familia para unirse</span>
-            <div class="xs-text muted">Quien tenga este código puede unirse a la familia, pero necesita la frase de cifrado para abrirla.</div>
-            ${ui.cloudLastJoinCode ? `
-              <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastJoinCode)}</code>
-              <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.cloudLastJoinCode)}">Copiar código</button>
-            ` : ''}
-            <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-generate-join-code" ${ui.cloudBusy ? 'disabled' : ''} style="align-self:flex-start;">${ui.cloudLastJoinCode ? 'Generar código nuevo' : 'Generar código'}</button>
-          </div>
-        ` : ''}
-        ${ui.cloudActiveRole === 'owner' ? `
-          <form id="cloudChangePassphraseForm" class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-            <details>
-              <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
-              <div class="xs-text muted">Los datos se recifran con la frase nueva. Los demás miembros tendrán que abrir la familia con ella.</div>
-              <input id="cloudChangePassInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Frase nueva (mínimo 16 caracteres)" required />
-              <input id="cloudChangePassConfirmInput" class="input-box" type="password" minlength="16" autocomplete="new-password" placeholder="Repite la frase nueva" required />
-              <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar frase</button>
-            </details>
-          </form>
-        ` : ''}
-      ` : ''}
-      ${ui.cloudFamilies.length ? `
-         <form id="cloudUnlockForm" class="stack-sm">
+       ${ui.cloudFamilies.length ? `
+         <form id="cloudUnlockForm" class="cloud-block cloud-form">
+           <div class="cloud-title">Mis familias</div>
+           <div class="xs-text muted">Una cuenta puede pertenecer a varias familias. Cada una se abre con su propia frase.</div>
            <div class="field">
-             <label class="field-label" for="cloudFamilySelect">Familia a abrir</label>
+             <label class="field-label" for="cloudFamilySelect">Familia</label>
              <select id="cloudFamilySelect" class="input-box" required>
                ${ui.cloudFamilies.map(family => `
                  <option value="${esc(family.id)}" ${family.id === ui.cloudSelectedFamilyId ? 'selected' : ''}>
@@ -1427,91 +1499,101 @@ function renderCloudAccessPanel() {
                `).join('')}
              </select>
            </div>
-           <div class="field">
-             <label class="field-label" for="cloudUnlockPassphraseInput">Frase de cifrado de esta familia</label>
-             <input id="cloudUnlockPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="current-password" required />
-           </div>
-           <button type="submit" class="btn btn-primary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Abrir / cambiar de familia</button>
-          <div class="xs-text muted">Descarga los datos de la familia elegida en este dispositivo. Necesitas su frase de cifrado.</div>
-           <div class="xs-text muted">La frase no se envía a Supabase ni se guarda. Cada familia tiene su propia frase; compártela con sus miembros por otro canal seguro.</div>
+           ${selectedHasKey ? `
+             <div class="xs-text muted">Esta familia ya está guardada cifrada en este dispositivo: se abre sin frase.</div>
+           ` : `
+             <div class="field">
+               <label class="field-label" for="cloudUnlockPassphraseInput">Frase de cifrado de esta familia</label>
+               <input id="cloudUnlockPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="current-password" required />
+             </div>
+             <div class="xs-text muted">Solo la pides la primera vez en este dispositivo. No se envía a Supabase.</div>
+           `}
+           <button type="submit" class="btn btn-primary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>${selectedHasKey ? 'Abrir familia' : 'Abrir con la frase'}</button>
          </form>
        ` : `
-         <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
+         <div class="cloud-block">
+           <div class="cloud-title">Sin familias todavía</div>
+           <div class="xs-text muted">Tu cuenta aún no pertenece a ninguna familia. Crea una o acepta una invitación.</div>
+         </div>
        `}
 
-       <details class="cloud-collapse" data-section="createFamily" style="padding-top:10px;border-top:1px solid var(--border);" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
-       <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
-       <div class="xs-text muted">Crea un espacio nuevo y vacío, cifrado con su propia frase. No copia los datos de la familia abierta.</div>
-       <form id="cloudCreateFamilyForm" class="stack-sm" style="padding-top:10px;">
-         ${cannotCreateFamily ? '<div class="xs-text muted">Abre la familia guardada en este dispositivo o cierra la sesión antes de crear otra.</div>' : ''}
-         <div class="field">
-           <label class="field-label" for="cloudFamilyNameInput">Nombre del espacio familiar</label>
-           <input id="cloudFamilyNameInput" class="input-box" type="text" maxlength="80" required />
-         </div>
-         <div class="field">
-           <label class="field-label" for="cloudNewFamilyPassphraseInput">Frase de cifrado nueva (mínimo 16 caracteres)</label>
-           <input id="cloudNewFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
-         </div>
-         <div class="field">
-           <label class="field-label" for="cloudConfirmFamilyPassphraseInput">Repite la frase de cifrado</label>
-           <input id="cloudConfirmFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
-         </div>
-         <label class="check-row xs-text">
-           <input id="cloudCreateConsentInput" type="checkbox" required />
-           <span>${state.activeFamilyId
-             ? 'Confirmo que quiero crear un espacio nuevo vacío; no se copiarán los datos de la familia abierta.'
-             : 'Confirmo que quiero subir a Supabase los datos locales actuales, cifrados con esta frase.'}</span>
-         </label>
-         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy || cannotCreateFamily ? 'disabled' : ''}>${state.activeFamilyId ? 'Crear familia vacía' : 'Crear familia y sincronizar estos datos'}</button>
-       </form>
-       </details>
+       <div class="cloud-block cloud-form">
+         <div class="cloud-title">Añadir familia</div>
+         <div class="xs-text muted">Crear una nueva, unirte con un código o aceptar una invitación.</div>
 
-       <details class="cloud-collapse" data-section="join" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.join ? 'open' : ''}>
-       <summary class="bold xs-text" style="cursor:pointer;">Unirse con código de familia</summary>
-       <form id="cloudJoinForm" class="stack-sm" style="padding-top:10px;">
-         <div class="field">
-           <label class="field-label" for="cloudJoinCodeInput">Código de familia (16 caracteres)</label>
-           <input id="cloudJoinCodeInput" class="input-box" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
-         </div>
-         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Unirme a la familia</button>
-       </form>
-       </details>
+         <details class="cloud-collapse stack-details" data-section="createFamily" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
+           <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
+           <form id="cloudCreateFamilyForm" class="cloud-form" style="margin-top:12px;">
+             ${cannotCreateFamily ? '<div class="xs-text muted">Abre la familia guardada en este dispositivo o cierra la sesión antes de crear otra.</div>' : ''}
+             <div class="field">
+               <label class="field-label" for="cloudFamilyNameInput">Nombre del espacio familiar</label>
+               <input id="cloudFamilyNameInput" class="input-box" type="text" maxlength="80" required />
+             </div>
+             <div class="field">
+               <label class="field-label" for="cloudNewFamilyPassphraseInput">Frase de cifrado nueva (mínimo 16 caracteres)</label>
+               <input id="cloudNewFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+             </div>
+             <div class="field">
+               <label class="field-label" for="cloudConfirmFamilyPassphraseInput">Repite la frase de cifrado</label>
+               <input id="cloudConfirmFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
+             </div>
+             <label class="check-row xs-text">
+               <input id="cloudCreateConsentInput" type="checkbox" required />
+               <span>${state.activeFamilyId
+                 ? 'Confirmo que quiero crear un espacio nuevo vacío; no se copiarán los datos de la familia abierta.'
+                 : 'Confirmo que quiero subir a Supabase los datos locales actuales, cifrados con esta frase.'}</span>
+             </label>
+             <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy || cannotCreateFamily ? 'disabled' : ''}>${state.activeFamilyId ? 'Crear familia vacía' : 'Crear familia y sincronizar estos datos'}</button>
+           </form>
+         </details>
 
-       <details class="cloud-collapse" data-section="accept" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.accept ? 'open' : ''}>
-       <summary class="bold xs-text" style="cursor:pointer;">Aceptar invitación</summary>
-       <form id="cloudAcceptInviteForm" class="stack-sm" style="padding-top:10px;">
-         <div class="field">
-           <label class="field-label" for="cloudInviteTokenInput">Código de invitación recibido por correo o mensaje</label>
-           <input id="cloudInviteTokenInput" class="input-box" type="text" inputmode="text" autocomplete="off" required />
-         </div>
-         <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Aceptar invitación</button>
-         <div class="xs-text muted">Debes iniciar sesión con el correo al que se envió la invitación. Después, necesitarás la frase de cifrado que te comparta el administrador.</div>
-       </form>
-       </details>
+         <details class="cloud-collapse stack-details" data-section="join" ${ui.cloudSections.join ? 'open' : ''}>
+           <summary class="bold xs-text" style="cursor:pointer;">Unirse con código de familia</summary>
+           <form id="cloudJoinForm" class="cloud-form" style="margin-top:12px;">
+             <div class="field">
+               <label class="field-label" for="cloudJoinCodeInput">Código de familia (16 caracteres)</label>
+               <input id="cloudJoinCodeInput" class="input-box" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required />
+             </div>
+             <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Unirme a la familia</button>
+           </form>
+         </details>
 
-       ${state.activeFamilyId && ui.cloudUnlocked && ui.cloudActiveRole === 'owner' ? `
-         <details class="cloud-collapse" data-section="invite" style="padding-top:10px;border-top:1px solid var(--border);" ${ui.cloudSections.invite ? 'open' : ''}>
-         <summary class="bold xs-text" style="cursor:pointer;">Invitar a esta familia</summary>
-         <form id="cloudInviteForm" class="stack-sm" style="padding-top:10px;">
+         <details class="cloud-collapse stack-details" data-section="accept" ${ui.cloudSections.accept ? 'open' : ''}>
+           <summary class="bold xs-text" style="cursor:pointer;">Aceptar invitación</summary>
+           <form id="cloudAcceptInviteForm" class="cloud-form" style="margin-top:12px;">
+             <div class="field">
+               <label class="field-label" for="cloudInviteTokenInput">Código de invitación recibido por correo o mensaje</label>
+               <input id="cloudInviteTokenInput" class="input-box" type="text" inputmode="text" autocomplete="off" required />
+             </div>
+             <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Aceptar invitación</button>
+             <div class="xs-text muted">Debes entrar con el correo al que se envió la invitación. Después necesitarás la frase de cifrado que te comparta el administrador.</div>
+           </form>
+         </details>
+       </div>
+
+       ${familyOpen && isOwner ? `
+         <form id="cloudInviteForm" class="cloud-block cloud-form">
+           <div class="cloud-title">Invitar a esta familia</div>
            <div class="field">
              <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
-             <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" required />
+             <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" placeholder="correo@ejemplo.com" required />
            </div>
-           <button type="submit" class="btn btn-secondary btn-sm" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
-           <div class="xs-text muted">Galenia no envía el correo automáticamente todavía. Envía el código generado solo a esa persona y comparte la frase de cifrado por separado.</div>
+           <div class="xs-text muted">Se invita como <strong>miembro</strong>. La frase de cifrado nunca va en el correo: compártela aparte.</div>
+           <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
            ${ui.cloudLastInviteToken ? `
-             <div class="card stack-xs" style="background:var(--surface-elevated);">
-               <code class="xs-text" style="overflow-wrap:anywhere;">${esc(ui.cloudLastInviteToken)}</code>
-               <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.cloudLastInviteToken)}">Copiar código de invitación</button>
+             <button type="button" class="btn btn-primary btn-sm btn-block" data-action="open-invite-mail">Abrir correo con la invitación</button>
+             <div class="cloud-subblock">
+               <code class="cloud-code">${esc(ui.cloudLastInviteToken)}</code>
+               <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudLastInviteToken)}">Copiar código de invitación</button>
              </div>
            ` : ''}
          </form>
-         </details>
        ` : ''}
      ` : ''}
 
-     ${ui.cloudMessage ? `<div class="xs-text" role="status">${esc(ui.cloudMessage)}</div>` : ''}
+     ${ui.cloudMessage ? `<div class="xs-text cloud-status" role="status">${esc(ui.cloudMessage)}</div>` : ''}
      ${ui.cloudError && ui.cloudError !== ui.cloudConfigError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.cloudError)}</span></div>` : ''}
+     </div>` : ''}
    </section>
  `;
 }
@@ -1521,10 +1603,15 @@ function renderCloudGate() {
    <div class="app-shell" style="max-width:640px;margin:0 auto;padding-top:24px;">
      <main id="appMain" tabindex="-1" class="stack-md">
        <div class="stack-xs">
-         <h1 style="margin:0;font-size:1.35rem;">Desbloquea el espacio familiar</h1>
-         <p class="sm-text muted" style="margin:0;">Los datos familiares no se muestran hasta iniciar sesión y abrir una familia con su frase de cifrado.</p>
+         <h1 style="margin:0;font-size:1.35rem;">${ui.cloudAutoOpening ? 'Abriendo tu familia…' : 'Tu espacio familiar'}</h1>
+         <p class="sm-text muted" style="margin:0;">${state.familyKeys?.[state.activeFamilyId]
+           ? 'Se abre sola con la frase guardada cifrada en este dispositivo.'
+           : 'Esta familia aún no está abierta en este dispositivo. Introduce su frase de cifrado una sola vez.'}</p>
+         ${ui.cloudAutoOpenFailed && state.familyKeys?.[state.activeFamilyId] ? `
+           <button type="button" class="btn btn-primary btn-sm" data-action="cloud-retry-open" style="align-self:flex-start;">Reintentar</button>
+         ` : ''}
        </div>
-       ${renderCloudAccessPanel()}
+       ${renderCloudAccessPanel(true)}
      </main>
    </div>
  `;
@@ -1534,7 +1621,7 @@ function renderCloudGate() {
 function renderAjustesView() {
   if (!ui.newMemberColorChosen) {
     ui.newMemberColor = MEMBER_COLORS.find(option =>
-!state.members.some(member => areColorsSimilar(option.hex, member.color))
+      !state.members.some(member => areColorsSimilar(option.hex, member.color))
     )?.hex
       || MEMBER_COLORS[0].hex;
   }
@@ -1554,47 +1641,93 @@ function renderAjustesView() {
 
       ${renderCloudAccessPanel()}
 
-      <!-- Recordatorios de cita (solo app instalada) -->
-      <div class="card" style="padding:12px 15px;">
-        <div class="row-between" style="gap:10px;">
-          <div style="min-width:0;">
-            <div class="bold sm-text">Recordatorios de cita</div>
-            <div class="xs-text muted">Aviso el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación.</div>
+      <!-- Centros, plantas y médicos guardados (mismo diseño que el resto de secciones) -->
+      <div class="card stack-md">
+        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accCentersOpen" aria-expanded="${ui.accCentersOpen}">
+          <div class="row-wrap">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.hospital}</span>
+            <div>
+              <div class="bold sm-text">Centros, plantas y médicos</div>
+              <div class="xs-text muted">${(state.savedCenters || []).length} centros · ${(state.savedRooms || []).length} plantas · ${(state.savedDoctors || []).length} médicos</div>
+            </div>
           </div>
-          <button type="button" class="btn ${state.remindersEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-reminders">${state.remindersEnabled ? 'Desactivar' : 'Activar'}</button>
-        </div>
-      </div>
-
-      <!-- Centros, plantas y médicos guardados (editables por si hubo un error) -->
-      <details class="cloud-collapse card" data-section="centers" style="padding:12px;" ${ui.cloudSections.centers ? 'open' : ''}>
-        <summary class="bold sm-text" style="cursor:pointer;">Centros, plantas y médicos guardados</summary>
-        <div class="stack-md" style="padding-top:10px;">
-          <div class="xs-text muted">Galenia recuerda la planta de cada especialidad en cada hospital y el médico de cada persona. Puedes corregirlos aquí. Se comparten con tu familia dentro del cifrado; la tarjeta sanitaria no sale nunca de este dispositivo.</div>
-          <div class="bold xs-text">Plantas por hospital y especialidad</div>
+          <span class="accordion-chevron ${ui.accCentersOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+        </button>
+        ${ui.accCentersOpen ? `
+          <div class="stack-md" style="padding-top:10px;">
+          <div class="xs-text muted">Galenia recuerda los centros, la planta de cada especialidad y el médico de cada persona. Puedes corregirlos aquí. Se comparten con tu familia dentro del cifrado; la tarjeta sanitaria no sale nunca de este dispositivo.</div>
+          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.mapPin} Centros</div>
+          ${(state.savedCenters || []).length ? (state.savedCenters || []).map((c, idx) => `
+            <div class="center-row">
+              <div class="center-fields">
+                <input id="savedCenterName_${idx}" class="input-box" type="text" value="${esc(c.name)}" data-center-idx="${idx}" data-center-field="name" aria-label="Nombre del centro" />
+                <input id="savedCenterPhone_${idx}" class="input-box" type="tel" inputmode="tel" value="${esc(c.phone || '')}" data-center-idx="${idx}" data-center-field="phone" placeholder="Teléfono" aria-label="Teléfono de ${esc(c.name)}" />
+              </div>
+              <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-center" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
+            </div>
+          `).join('') : '<div class="xs-text muted">Aún no hay centros guardados. Se guardan al crear citas.</div>'}
+          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.layers} Plantas por hospital y especialidad</div>
           ${(state.savedRooms || []).length ? (state.savedRooms || []).map((r, idx) => `
             <div class="row-between xs-text" style="gap:8px;">
               <span style="min-width:0;">${esc(r.hospital)} · ${esc(r.specialty)}</span>
               <div class="row-wrap">
                 <input id="savedRoom_${idx}" class="input-box" type="text" value="${esc(r.room)}" data-room-idx="${idx}" aria-label="Planta de ${esc(r.specialty)} en ${esc(r.hospital)}" style="width:150px;" />
-                <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-room" data-idx="${idx}">Quitar</button>
+                <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-room" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
               </div>
             </div>
           `).join('') : '<div class="xs-text muted">Aún no hay plantas guardadas. Se guardan al crear citas.</div>'}
-          <div class="bold xs-text">Médicos por persona y especialidad</div>
-          ${(state.savedDoctors || []).length ? (state.savedDoctors || []).map((x, idx) => {
-            const person = state.members.find(m => m.id === x.personId);
-            return `
-              <div class="row-between xs-text" style="gap:8px;">
-                <span style="min-width:0;">${esc(person ? person.name : 'Familiar')} · ${esc(x.specialty)}</span>
-                <div class="row-wrap">
-                  <input id="savedDoctor_${idx}" class="input-box" type="text" value="${esc(x.doctor)}" data-doctor-idx="${idx}" aria-label="Médico de ${esc(x.specialty)}" style="width:150px;" />
-                  <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-doctor" data-idx="${idx}">Quitar</button>
+          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.stethoscope} Médicos por persona y especialidad</div>
+          ${(state.savedDoctors || []).length ? (() => {
+            const byPerson = new Map();
+            (state.savedDoctors || []).forEach((x, idx) => {
+              const list = byPerson.get(x.personId) || [];
+              list.push({ ...x, idx });
+              byPerson.set(x.personId, list);
+            });
+            return Array.from(byPerson.entries()).map(([personId, items]) => {
+              const person = state.members.find(m => m.id === personId) || { id: personId, name: 'Familiar', color: '#2563EB' };
+              const isOpen = ui.expandedDoctorPersonId === personId;
+              const limit = (ui.doctorListLimits && ui.doctorListLimits[personId]) || 3;
+              const visible = items.slice(0, limit);
+              const remaining = items.length - visible.length;
+              return `
+                <div class="member-edit-card">
+                  <div class="member-edit-card-header">
+                    <button type="button" class="member-card-toggle" data-action="toggle-doctor-person" data-person="${esc(personId)}" aria-expanded="${isOpen}">
+                      <span class="person-avatar sm" style="--person-color:${person.color}">${esc(person.name[0])}</span>
+                      <span class="member-card-name">${esc(person.name)} <span class="xs-text muted" style="font-weight:500;">(${items.length})</span></span>
+                      <span class="accordion-chevron ${isOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+                    </button>
+                  </div>
+                  ${isOpen ? `
+                    <div class="stack-xs" style="padding-top:6px;">
+                      ${visible.map(item => `
+                        <div class="doctor-item-row">
+                          <div class="doctor-item-fields">
+                            <div class="doctor-spec-pill sm-text">
+                              <span class="spec-badge">${esc((item.specialty || 'C')[0].toUpperCase())}</span>
+                              <span class="doctor-spec-name">${esc(item.specialty)}</span>
+                            </div>
+                            <input id="savedDoctor_${item.idx}" class="input-box" type="text" value="${esc(item.doctor)}" data-doctor-idx="${item.idx}" aria-label="Médico de ${esc(item.specialty)}" />
+                          </div>
+                          <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-doctor" data-idx="${item.idx}" aria-label="Quitar">${ICONS.close}</button>
+                        </div>
+                      `).join('')}
+                      ${remaining > 0 ? `
+                        <button type="button" class="btn btn-secondary btn-xs btn-block" style="margin-top:6px;" data-action="doctor-more" data-person="${esc(personId)}">
+                          Ver más... (${remaining} más)
+                        </button>
+                      ` : ''}
+                    </div>
+                  ` : ''}
                 </div>
-              </div>
-            `;
-          }).join('') : '<div class="xs-text muted">Aún no hay médicos guardados.</div>'}
+              `;
+            }).join('');
+          })() : '<div class="xs-text muted">Aún no hay médicos guardados.</div>'}
         </div>
-      </details>
+        ` : ''}
+      </div>
+
 
       <!-- 1. Familiares y fichas médicas -->
       <div class="card stack-md">
@@ -1619,7 +1752,7 @@ function renderAjustesView() {
                     <span class="member-card-name">${esc(m.name)}</span>
                     <span class="accordion-chevron ${ui.expandedMemberId === m.id ? 'open' : ''}">${ICONS.chevronDown}</span>
                   </button>
-                  <button type="button" class="btn btn-xs" style="color:var(--danger);" data-action="del-member" data-idx="${idx}">Quitar</button>
+                  <button type="button" class="btn btn-danger-soft btn-xs" data-action="del-member" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
                 </div>
 
                 <div id="memberDetails_${idx}" class="member-edit-details stack-sm" ${ui.expandedMemberId === m.id ? '' : 'hidden'}>
@@ -1864,10 +1997,15 @@ function renderAjustesView() {
             </div>
 
             <div class="stack-sm" style="padding-top:10px;border-top:1px solid var(--border);">
-              <div>
-                <div class="bold sm-text">Copias de seguridad cifradas</div>
-                <div class="xs-text muted">Elige una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guarda en Galenia; si la olvidas, no se puede recuperar. El PIN de administrador y su clave de recuperación no se incluyen.</div>
-              </div>
+              <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accBackupOpen" aria-expanded="${!!ui.accBackupOpen}">
+                <div style="min-width:0;">
+                  <div class="bold sm-text">Copias de seguridad cifradas</div>
+                  <div class="xs-text muted">Exporta o restaura tus datos con una frase secreta</div>
+                </div>
+                <span class="accordion-chevron ${ui.accBackupOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+              </button>
+              ${ui.accBackupOpen ? `
+              <div class="xs-text muted">Elige una frase secreta de al menos ${BACKUP_PASS_MIN} caracteres. No se guarda en Galenia; si la olvidas, no se puede recuperar. El PIN de administrador y su clave de recuperación no se incluyen.</div>
               <div class="backup-phrase-fields">
                 <div class="field">
                   <label class="field-label xs-text" for="backupPassphraseInput">Frase secreta</label>
@@ -1885,24 +2023,41 @@ function renderAjustesView() {
                 <button type="button" class="btn btn-primary btn-sm" data-action="export-encrypted-backup">
                   Exportar copia cifrada
                 </button>
-                <button type="button" class="btn btn-secondary btn-sm" data-action="select-backup">
+                <button type="button" class="btn btn-secondary btn-sm" data-action="select-backup" style="grid-column:1 / -1;">
                   Restaurar copia (.galenia o JSON antiguo)
                 </button>
                 <input id="importBackupInput" type="file" accept=".galenia,.json,application/json" aria-label="Seleccionar copia de seguridad" hidden />
               </div>
+              ` : ''}
             </div>
 
-            ${state.auditLog && state.auditLog.length ? `
-              <div class="stack-xs" style="padding-top:8px;border-top:1px solid var(--border);">
-                <span class="field-label">Registro reciente de actividad</span>
-                ${state.auditLog.slice(0, 4).map(item => `
-                  <div class="row-between xs-text muted">
-                    <span>${esc(item.text)}</span>
-                    <span>${esc(item.at)}</span>
-                  </div>
-                `).join('')}
+            <div class="stack-xs" style="padding-top:10px;border-top:1px solid var(--border);">
+              <span class="field-label">Estado actual de seguridad</span>
+              <div class="row-between xs-text">
+                <span class="muted">Almacén local</span>
+                <strong style="color:var(--primary);">${ui.deviceEncrypted ? 'Cifrado en dispositivo' : 'Local'}</strong>
               </div>
-            ` : ''}
+              <div class="row-between xs-text">
+                <span class="muted">PIN de administrador</span>
+                <strong>${hasAdminPin ? 'Activo (6 dígitos)' : 'No configurado'}</strong>
+              </div>
+              <div class="row-between xs-text">
+                <span class="muted">Bloqueo de acceso</span>
+                <strong>${state.appLockEnabled ? 'Activo' : 'Desactivado'}</strong>
+              </div>
+              <div class="row-between xs-text">
+                <span class="muted">Face ID / huella</span>
+                <strong>${state.biometricEnabled ? 'Activo' : 'Desactivado'}</strong>
+              </div>
+              <div class="row-between xs-text">
+                <span class="muted">Modo lectura sencillo</span>
+                <strong>${state.simpleReadOnlyMode ? 'Activo' : 'Desactivado'}</strong>
+              </div>
+              <div class="row-between xs-text">
+                <span class="muted">Sincronización familiar</span>
+                <strong>${state.activeFamilyId && ui.cloudUnlocked ? 'Conectada (cifrada)' : 'Solo en este dispositivo'}</strong>
+              </div>
+            </div>
 
             <div style="padding-top:8px;border-top:1px solid var(--border);">
               <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="erase-all-data">
@@ -1916,9 +2071,12 @@ function renderAjustesView() {
       <!-- 4. Especialidades propias -->
       <div class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accSpecsOpen" aria-expanded="${ui.accSpecsOpen}">
+          <div class="row-wrap">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.list}</span>
           <div>
             <div class="bold sm-text">Especialidades propias</div>
             <div class="xs-text muted">${savedCount} ${savedCount === 1 ? 'guardada' : 'guardadas'} en tu lista rápida</div>
+          </div>
           </div>
           <span class="accordion-chevron ${ui.accSpecsOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
         </button>
@@ -1937,9 +2095,9 @@ function renderAjustesView() {
 
             <div class="field">
               <label class="field-label" for="specSearchInput">Añadir especialidad</label>
-              <div class="row-between">
-                <input id="specSearchInput" class="input-box" type="text" placeholder="Escribe para buscar o crear..." value="${esc(ui.specSearchInput)}" />
-                <button type="button" class="btn btn-primary btn-sm" data-action="add-custom-spec">+ Añadir</button>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input id="specSearchInput" class="input-box" type="text" placeholder="Escribe para buscar o crear..." value="${esc(ui.specSearchInput)}" style="flex:1 1 0;min-width:0;" />
+                <button type="button" class="btn btn-primary btn-sm" data-action="add-custom-spec" style="flex:0 0 auto;white-space:nowrap;min-width:112px;">+ Añadir</button>
               </div>
               ${suggestions.length ? `
                 <div class="stack-sm" style="margin-top:6px;">
@@ -1950,7 +2108,7 @@ function renderAjustesView() {
                         <span class="sm-text">${esc(s)}</span>
                         ${exists
                           ? `<span class="xs-text muted bold">Ya disponible</span>`
-                          : `<button type="button" class="btn btn-secondary btn-xs" data-action="add-suggested-spec" data-spec="${esc(s)}">+ Añadir</button>`
+                          : `<button type="button" class="btn btn-primary btn-xs" data-action="add-suggested-spec" data-spec="${esc(s)}">+ Añadir</button>`
                         }
                       </div>
                     `;
@@ -1988,12 +2146,29 @@ function renderAjustesView() {
         ` : ''}
       </div>
 
-      <!-- Salir al inicio -->
-      <div class="card stack-sm" style="padding:14px 16px;">
-        <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="logout">
-          ${ICONS.logout} Salir a la pantalla de inicio
-        </button>
+      <!-- Recordatorios de cita (solo app instalada) -->
+      <div class="card" style="padding:12px 15px;">
+        <div class="row-between" style="gap:10px;">
+          <div style="display:flex; align-items:center; gap:12px; min-width:0;">
+            <span class="spec-badge" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+            </span>
+            <div style="min-width:0;">
+              <div class="bold sm-text">Recordatorios de cita</div>
+              <div class="xs-text muted">Aviso el día anterior a las 20:00 y 2 horas antes. Sin nombres ni especialidad en la notificación.</div>
+            </div>
+          </div>
+          <button type="button" class="btn ${state.remindersEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-reminders">${state.remindersEnabled ? 'Desactivar' : 'Activar'}</button>
+        </div>
       </div>
+
+      <!-- Salir al inicio (sin marco extra) -->
+      <button type="button" class="btn btn-secondary btn-block" data-action="logout">
+        ${ICONS.logout} Salir a la pantalla de inicio
+      </button>
     </div>
   `;
 }
@@ -2001,13 +2176,14 @@ function renderAjustesView() {
 /* Dock flotante inferior de 4 pestañas */
 function renderDock() {
   const badgeCount = state.appointments.filter(a => !a.done).length;
+  const badgeText = badgeCount > 99 ? '99+' : String(badgeCount);
   return `
     <div class="bottom-dock-wrap no-print">
       <nav class="bottom-dock" aria-label="Navegación principal">
         <button type="button" class="dock-btn ${ui.tab === 'citas' ? 'on' : ''}" data-action="switch-tab" data-tab="citas" ${ui.tab === 'citas' ? 'aria-current="page"' : ''}>
           <span class="dock-icon-wrap">
             ${ICONS.calendar}
-            ${badgeCount > 0 ? `<span class="dock-badge">${badgeCount}</span>` : ''}
+            ${badgeCount > 0 ? `<span class="dock-badge">${badgeText}</span>` : ''}
           </span>
           <span>Mis citas</span>
         </button>

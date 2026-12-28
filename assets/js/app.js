@@ -266,10 +266,13 @@
         statusTab: 'proximas',
         searchQuery: '',
         expandedMedicalId: null,
+        expandedDoctorPersonId: null,
+        doctorListLimits: {},
         selectedApptId: null,
         cipMemberId: '',
         confirmApptId: null,
-        confirmSeconds: 15,
+        confirmSeconds: 10,
+        confirmPaused: false,
         confirmTimer: null,
         confirmFrame: null,
         confirmStartedAt: null,
@@ -283,8 +286,11 @@
         specSearchInput: '',
         accKeyOpen: false,
         accSpecsOpen: false,
+        accCentersOpen: false,
+        accCloudOpen: false,
         accMembersOpen: state.members.length === 0,
         accSecurityOpen: false,
+        accBackupOpen: false,
         accPwaOpen: false,
         newMemberName: '',
         newMemberEmail: '',
@@ -500,6 +506,7 @@
         ui.syncStatusText = 'Local';
         state.activeFamilyId = '';
         state.activeFamilyName = '';
+        state.familyKeys = {};
         state.members = [];
         state.appointments = [];
         state.meds = [];
@@ -513,6 +520,42 @@
           applyingFamilySnapshot = false;
         }
         ui.cloudMessage = 'Sesión cerrada y datos familiares retirados de este dispositivo.';
+      }
+
+      // Frases de cifrado de las familias abiertas en este dispositivo. Viven dentro del estado local,
+      // que ya va cifrado con la clave del dispositivo; nunca se suben a Supabase ni se exportan.
+      function storedFamilyKey(familyId) {
+        return familyId && state.familyKeys ? (state.familyKeys[familyId] || '') : '';
+      }
+
+      function rememberFamilyKey(familyId, passphrase) {
+        if (!familyId || !passphrase) return;
+        state.familyKeys = Object.assign({}, state.familyKeys || {}, { [familyId]: passphrase });
+      }
+
+      function forgetFamilyKey(familyId) {
+        if (!familyId || !state.familyKeys || !state.familyKeys[familyId]) return;
+        const next = Object.assign({}, state.familyKeys);
+        delete next[familyId];
+        state.familyKeys = next;
+      }
+
+      // Abre sola la familia guardada en este dispositivo, sin pedir la frase otra vez.
+      async function autoOpenStoredFamily() {
+        if (ui.cloudAutoOpening || ui.cloudAutoOpenFailed || ui.cloudUnlocked) return;
+        const key = storedFamilyKey(state.activeFamilyId);
+        if (!ui.cloudUser || !key) return;
+        ui.cloudAutoOpening = true;
+        try {
+          if (!ui.cloudFamilies.length) await refreshCloudFamilies();
+          await openCloudFamily(state.activeFamilyId, key);
+        } catch (error) {
+          ui.cloudAutoOpenFailed = true;
+          ui.cloudError = error.message || 'No se pudo abrir la familia guardada.';
+        } finally {
+          ui.cloudAutoOpening = false;
+          renderPreservingFocus();
+        }
       }
 
       async function createCloudFamily(name, passphrase) {
@@ -549,6 +592,7 @@
         ui.cloudSelectedFamilyId = family.id;
         ui.cloudActiveRole = family.role;
         ui.cloudPassphrase = passphrase;
+        rememberFamilyKey(family.id, passphrase);
         ui.cloudUnlocked = true;
         ui.cloudPassphraseInput = '';
         ui.selectedApptId = null;
@@ -586,6 +630,8 @@
         ui.cloudSelectedFamilyId = familyId;
         ui.cloudActiveRole = selected.role;
         ui.cloudPassphrase = passphrase;
+        rememberFamilyKey(familyId, passphrase);
+        ui.cloudAutoOpenFailed = false;
         ui.cloudPassphraseInput = '';
         ui.cloudUnlocked = true;
         ui.cloudError = '';
@@ -612,18 +658,37 @@
 
       }
 
+      // Quita de este dispositivo los datos de una familia que ya no es tuya (al salir o al ser eliminada).
+      function clearFamilyContentLocally() {
+        forgetFamilyKey(state.activeFamilyId);
+        state.members = [];
+        state.appointments = [];
+        state.meds = [];
+        state.vaccines = [];
+        state.customSpecialties = [];
+        state.savedCenters = [];
+        state.savedDoctors = [];
+        state.savedRooms = [];
+        state.auditLog = [];
+        state.activeFamilyId = '';
+        state.activeFamilyName = '';
+        ui.selectedApptId = null;
+        familyDirty = false;
+      }
+
       async function deleteCloudFamily() {
         await familyCloud.deleteActiveFamily();
+        clearFamilyContentLocally();
         ui.cloudUnlocked = false;
         ui.cloudPassphrase = '';
         ui.cloudActiveRole = '';
         ui.cloudFamilies = await familyCloud.listFamilies();
+        await saveState();
       }
 
       async function leaveCloudFamily() {
         await familyCloud.leaveActiveFamily();
-        state.activeFamilyId = '';
-        state.activeFamilyName = '';
+        clearFamilyContentLocally();
         ui.cloudUnlocked = false;
         ui.cloudPassphrase = '';
         ui.cloudActiveRole = '';
@@ -674,6 +739,7 @@
         await familyCloud.changePassphrase(newPassphrase, state);
         familyDirty = false;
         ui.cloudPassphrase = newPassphrase.trim();
+        rememberFamilyKey(state.activeFamilyId, newPassphrase.trim());
         ui.cloudShowPassphrase = false;
         ui.syncStatusText = `Sincronizado · revisión ${familyCloud.getActiveFamily().revision}`;
         ui.cloudMessage = 'Frase de cifrado cambiada. Comparte la frase nueva solo con quien deba seguir dentro.';
@@ -697,6 +763,7 @@
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede invitar a personas.');
         const token = await familyCloud.createInvite(state.activeFamilyId, email);
         ui.cloudLastInviteToken = token;
+        ui.cloudLastInviteEmail = email.trim().toLowerCase();
         ui.cloudMessage = 'Invitación creada y válida durante 7 días. Envía el código a la persona indicada; la app no envía correos automáticamente.';
       }
 
@@ -804,6 +871,7 @@
         ui.cloudShowPassphrase = false;
         ui.cloudLastJoinCode = '';
         ui.cloudActiveRole = '';
+        ui.cloudAutoOpenFailed = false;
       }
 
       async function pollFamilyCloud() {
@@ -1556,6 +1624,15 @@
           state.customSpecialties.push(specClean);
         }
 
+        if (!(d.hospital || '').trim()) {
+          ui.wizHospitalError = true;
+          ui.wizardStep = 2;
+          render();
+          scrollWizardTop();
+          document.getElementById('wizHospitalInput')?.focus();
+          return;
+        }
+
         const person = getMember(d.personId);
         if (!d.doctor || !d.doctor.trim()) d.doctor = suggestDoctor(d.personId, d.specialty) || d.doctor || '';
         if (!d.room || !d.room.trim()) d.room = suggestRoom(d.hospital, d.specialty) || d.room || '';
@@ -1590,19 +1667,19 @@
         }
 
         ui.confirmApptId = d.id;
-        ui.confirmSeconds = 15;
+        ui.confirmSeconds = 10;
         if (ui.confirmTimer) clearInterval(ui.confirmTimer);
         if (ui.confirmFrame) cancelAnimationFrame(ui.confirmFrame);
         ui.confirmStartedAt = performance.now();
 
         const updateConfirmCountdown = (now) => {
           const elapsed = now - ui.confirmStartedAt;
-          const remaining = Math.max(0, 15000 - elapsed);
+          const remaining = Math.max(0, 10000 - elapsed);
           const seconds = Math.ceil(remaining / 1000);
           const bar = document.getElementById('confirmBarFill');
           const lbl = document.getElementById('confirmSecLabel');
 
-          if (bar) bar.style.width = `${(remaining / 15000) * 100}%`;
+          if (bar) bar.style.width = `${(remaining / 10000) * 100}%`;
           if (lbl && seconds !== ui.confirmSeconds) {
             ui.confirmSeconds = seconds;
             lbl.textContent = `${seconds}s`;
@@ -1611,7 +1688,7 @@
           if (remaining <= 0) {
             ui.confirmFrame = null;
             ui.confirmApptId = null;
-            ui.confirmSeconds = 15;
+            ui.confirmSeconds = 10;
             ui.tab = 'citas';
             render();
             return;
@@ -1628,17 +1705,20 @@
         const a = state.appointments.find(x => x.id === apptId);
         if (!a) return;
         const p = getMember(a.personId);
-        const comp = a.companionId === 'solo' ? 'Va solo/a' : `Acompaña: ${getMember(a.companionId).name}`;
+        const companion = a.companionId && a.companionId !== 'solo' ? getMember(a.companionId) : null;
         const prep = getPrepInfo(a.prep);
+        const where = [a.hospital, a.room].filter(Boolean).join(' · ');
         const lines = [
           `*Recordatorio de cita médica*`,
-          `Familiar: *${p.name}*`,
-          `Consulta: *${a.specialty}*`,
+          `Familiar: *${p ? p.name : 'Familiar'}*`,
+          `Consulta: *${a.specialty || 'Consulta médica'}*`,
           `Fecha: *${formatShortDate(a.date)}* a las *${a.time} h*`,
-          a.hospital ? `Centro: ${a.hospital}` : '',
-          prep.id !== 'none' ? `Preparación: *${prep.label}*` : '',
-          a.needJustificante ? `Recordatorio: Pedir justificante médico` : '',
-          comp
+          where ? `Centro: ${where}` : '',
+          a.doctor ? `Médico/a: ${a.doctor}` : '',
+          a.phone ? `Teléfono del centro: ${a.phone}` : '',
+          prep && prep.id !== 'none' ? `Preparación: *${prep.label}*` : '',
+          a.needJustificante ? `Recordar pedir justificante médico` : '',
+          companion ? `Acompaña: ${companion.name}` : 'Va solo/a'
         ].filter(Boolean);
         try {
           await shareText(lines.join('\n'), 'Recordatorio de cita médica');
@@ -2317,6 +2397,7 @@
             return;
           }
           if (state.activeFamilyId && (!ui.cloudUser || !ui.cloudUnlocked)) {
+            if (ui.cloudUser) autoOpenStoredFamily();
             root.innerHTML = renderCloudGate();
             return;
           }

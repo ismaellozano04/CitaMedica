@@ -1,3 +1,15 @@
+// Cada paso empieza arriba, después del render (así no hay que subir a mano).
+function scrollWizardTop() {
+  const go = () => {
+    window.scrollTo(0, 0);
+    if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+  };
+  go();
+  requestAnimationFrame(go);
+  setTimeout(go, 60);
+}
 (function (modules) {
   modules.events = Object.freeze({
     register(context) {
@@ -8,7 +20,7 @@
         PRIVACY_VERSION, TERMS_VERSION
       } = context.config;
       const {
-        addAudit, applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
+        applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
         closePrivacyPolicy,
         defaultState, downloadICS, flushPendingSave, formatShortDate, generateRecoveryCode,
         areColorsSimilar, decryptPayload, encryptPayload, normalizeHexColor, hashSecretWithSalt, verifySecretHash,
@@ -25,6 +37,9 @@
         enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, runBidirectionalCalendarSync, syncAppointmentToCalendar,
         showSyncToast, startWizard, toggleDrawer
       } = context.actions;
+      const addAudit = () => {
+        if (context.getState()) context.getState().auditLog = [];
+      };
       const state = new Proxy(Object.create(null), {
         get: (_, property) => context.getState()[property],
         set: (_, property, value) => { context.getState()[property] = value; return true; },
@@ -218,13 +233,20 @@ document.addEventListener('click', async (e) => {
   }
   if (action === 'cloud-sign-out') {
     openDialog({
-      title: 'Cerrar sesión de Supabase',
+      title: 'Cerrar sesión de Galenia',
       body: 'Se sincronizarán primero los cambios pendientes. Después se retirarán de este dispositivo los datos de la familia abierta; la copia cifrada de Supabase no se borrará.',
       confirmLabel: 'Cerrar sesión',
       onConfirm: () => runCloudAction(signOutCloudAccount)
     });
     return;
   }
+  if (action === 'cloud-retry-open') {
+    ui.cloudAutoOpenFailed = false;
+    ui.cloudError = '';
+    render();
+    return;
+  }
+
   if (action === 'cloud-refresh-families') {
     await runCloudAction(refreshCloudFamilies);
     return;
@@ -238,8 +260,17 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (action === 'remove-family-member') {
-    if (!window.confirm('¿Quitar a esta persona de la familia?')) return;
-    await runCloudAction(() => removeCloudMember(target.dataset.user));
+    const userId = target.dataset.user;
+    openDialog({
+      title: 'Quitar miembro de la familia',
+      body: '¿Seguro que quieres quitar a esta persona de la familia? Perderá acceso a los cambios futuros, pero lo que ya tenga descargado en su dispositivo no se borrará.',
+      confirmLabel: 'Sí, quitar',
+      cancelLabel: 'Cancelar',
+      danger: true,
+      onConfirm: async () => {
+        await runCloudAction(() => removeCloudMember(userId));
+      }
+    });
     return;
   }
   if (action === 'cloud-generate-join-code') {
@@ -251,8 +282,35 @@ document.addEventListener('click', async (e) => {
     return;
   }
   if (action === 'cloud-toggle-passphrase-view') {
-    ui.cloudShowPassphrase = !ui.cloudShowPassphrase;
+    if (ui.cloudShowPassphrase) {
+      ui.cloudShowPassphrase = false;
+      render();
+      return;
+    }
+    if (!state.adminPinHash || !state.adminPinSalt) {
+      openDialog({ title: 'Falta el PIN de administrador', body: 'Para ver la frase de cifrado, primero crea un PIN de administrador de 6 dígitos en Ajustes → Seguridad.' });
+      render();
+      return;
+    }
     render();
+    requireAdminAuth('Mostrar frase de cifrado', 'Introduce tu PIN de administrador para ver la frase de esta familia.', () => {
+      ui.cloudShowPassphrase = true;
+      render();
+    });
+    return;
+  }
+  if (action === 'open-invite-mail') {
+    const to = ui.cloudLastInviteEmail || '';
+    const subject = 'Invitación a una familia en Galenia';
+    const body = [
+      'Te invito a unirte a mi familia en Galenia.',
+      '',
+      `Código de invitación: ${ui.cloudLastInviteToken}`,
+      '',
+      'Abre Galenia, inicia sesión con este correo y usa «Aceptar invitación».',
+      'Te enviaré la frase de cifrado por otro medio, no por correo.'
+    ].join('\n');
+    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     return;
   }
 
@@ -542,6 +600,8 @@ document.addEventListener('click', async (e) => {
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.selectedApptId = null;
     ui.confirmApptId = null;
+    ui.confirmSeconds = 10;
+    ui.confirmPaused = false;
     ui.loginError = '';
     state.loggedIn = false;
     await saveState();
@@ -628,6 +688,8 @@ document.addEventListener('click', async (e) => {
     await flushPendingSave();
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
+    ui.confirmSeconds = 10;
+    ui.confirmPaused = false;
     const tab = target.dataset.tab;
     if (tab === 'apuntar' && state.simpleReadOnlyMode) {
       requireAdminAuth('Modo lectura sencillo activo', 'Introduce el PIN de administrador para apuntar una nueva cita', () => {
@@ -808,10 +870,22 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'pause-confirm') {
+    ui.confirmPaused = true;
+    if (ui.confirmFrame) {
+      cancelAnimationFrame(ui.confirmFrame);
+      ui.confirmFrame = null;
+    }
+    render();
+    return;
+  }
+
   if (action === 'finish-confirm') {
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.confirmApptId = null;
+    ui.confirmSeconds = 10;
+    ui.confirmPaused = false;
     ui.tab = 'citas';
     render();
     return;
@@ -836,7 +910,23 @@ document.addEventListener('click', async (e) => {
     render();
     return;
   }
-  if (action === 'wiz-step') { ui.wizardStep = Number(target.dataset.step); render(); return; }
+  if (action === 'wiz-step') {
+    const nextStep = Number(target.dataset.step);
+    // El hospital es obligatorio antes de pasar al paso 3.
+    if (nextStep === 3 && !(ui.wizardData.hospital || '').trim()) {
+      ui.wizHospitalError = true;
+      ui.wizardStep = 2;
+      render();
+      scrollWizardTop();
+      document.getElementById('wizHospitalInput')?.focus();
+      return;
+    }
+    ui.wizHospitalError = false;
+    ui.wizardStep = nextStep;
+    render();
+    scrollWizardTop();
+    return;
+  }
   if (action === 'wiz-toggle-doc') { const i = Number(target.dataset.idx); ui.wizardData.docs[i].checked = !ui.wizardData.docs[i].checked; render(); return; }
   if (action === 'wiz-del-doc') { ui.wizardData.docs.splice(Number(target.dataset.idx), 1); render(); return; }
   if (action === 'wiz-add-doc') {
@@ -1120,11 +1210,16 @@ document.addEventListener('click', async (e) => {
     const idx = Number(target.dataset.idx);
     const member = state.members[idx];
     if (!member) return;
+    const apptsCount = state.appointments.filter(a => a.personId === member.id).length;
+    const extraMsg = apptsCount > 0
+      ? ` Tiene ${apptsCount} ${apptsCount === 1 ? 'cita registrada' : 'citas registradas'}.`
+      : '';
     requireAdminAuth(`Quitar a ${member.name}`, 'Esta acción eliminará su ficha médica de la familia', () => {
       openDialog({
         title: `Confirmar eliminación de ${member.name}`,
-        body: `¿Seguro que quieres quitar a ${member.name} de la lista familiar?`,
+        body: `¿Seguro que quieres quitar a ${member.name} de la lista familiar?${extraMsg} Esta acción no se puede deshacer.`,
         confirmLabel: 'Quitar familiar',
+        cancelLabel: 'Cancelar',
         danger: true,
         onConfirm: async () => {
           state.members.splice(idx, 1);
@@ -1277,6 +1372,7 @@ document.addEventListener('click', async (e) => {
       delete exportObj.adminRecoveryHash;
       delete exportObj.adminRecoverySalt;
       delete exportObj.appLockEnabled;
+      delete exportObj.familyKeys;
       let payload;
       try {
         payload = await encryptPayload(JSON.stringify(exportObj), passphrase);
@@ -1324,15 +1420,75 @@ document.addEventListener('click', async (e) => {
     });
     return;
   }
+  if (action === 'remove-center') {
+    const idx = Number(target.dataset.idx);
+    const center = state.savedCenters[idx];
+    if (!center) return;
+    openDialog({
+      title: `Quitar ${center.name}`,
+      body: `¿Seguro que quieres quitar el centro «${center.name}» de la lista guardada? Las citas ya creadas no se borrarán.`,
+      confirmLabel: 'Quitar centro',
+      cancelLabel: 'Cancelar',
+      danger: true,
+      onConfirm: async () => {
+        state.savedCenters.splice(idx, 1);
+        addAudit(`Centro eliminado: ${center.name}`);
+        await saveState();
+        render();
+      }
+    });
+    return;
+  }
+
   if (action === 'remove-room') {
-    state.savedRooms.splice(Number(target.dataset.idx), 1);
-    await saveState();
+    const idx = Number(target.dataset.idx);
+    const room = state.savedRooms[idx];
+    if (!room) return;
+    openDialog({
+      title: 'Quitar planta o consulta',
+      body: `¿Seguro que quieres quitar «${room.room}» (${room.hospital} · ${room.specialty}) de la lista guardada?`,
+      confirmLabel: 'Quitar planta',
+      cancelLabel: 'Cancelar',
+      danger: true,
+      onConfirm: async () => {
+        state.savedRooms.splice(idx, 1);
+        addAudit(`Planta eliminada: ${room.hospital} · ${room.specialty}`);
+        await saveState();
+        render();
+      }
+    });
+    return;
+  }
+
+  if (action === 'remove-doctor') {
+    const idx = Number(target.dataset.idx);
+    const doc = state.savedDoctors[idx];
+    if (!doc) return;
+    openDialog({
+      title: `Quitar a ${doc.doctor}`,
+      body: `¿Seguro que quieres quitar a «${doc.doctor}» (${doc.specialty}) de la lista guardada? Las citas ya creadas no se borrarán.`,
+      confirmLabel: 'Quitar médico',
+      cancelLabel: 'Cancelar',
+      danger: true,
+      onConfirm: async () => {
+        state.savedDoctors.splice(idx, 1);
+        addAudit(`Médico eliminado: ${doc.doctor} (${doc.specialty})`);
+        await saveState();
+        render();
+      }
+    });
+    return;
+  }
+  if (action === 'toggle-doctor-person') {
+    const pid = target.dataset.person;
+    ui.expandedDoctorPersonId = ui.expandedDoctorPersonId === pid ? null : pid;
     render();
     return;
   }
-  if (action === 'remove-doctor') {
-    state.savedDoctors.splice(Number(target.dataset.idx), 1);
-    await saveState();
+  if (action === 'doctor-more') {
+    const pid = target.dataset.person;
+    if (!ui.doctorListLimits) ui.doctorListLimits = {};
+    ui.doctorListLimits[pid] = (ui.doctorListLimits[pid] || 3) + 3;
     render();
     return;
   }
@@ -1360,7 +1516,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'leave-family') {
     openDialog({
       title: 'Salir de esta familia',
-      body: 'Tu cuenta dejará de pertenecer a la familia compartida. La bóveda permanecerá disponible para sus demás miembros.',
+      body: 'Tu cuenta dejará de pertenecer a la familia compartida. Sus citas, medicación y vacunas se quitarán de este dispositivo. La familia seguirá disponible para sus demás miembros.',
       confirmLabel: 'Salir de la familia',
       danger: true,
       onConfirm: async () => {
@@ -1505,6 +1661,7 @@ document.addEventListener('input', (e) => {
   if (el.id === 'wizCustomSpecInput') { ui.otherCustomText = el.value; ui.wizardData.specialty = el.value; return; }
   if (el.id === 'wizHospitalInput') {
     ui.wizardData.hospital = el.value;
+    if (el.value.trim()) ui.wizHospitalError = false;
     const match = (state.savedCenters || []).find(c => c.name.toLowerCase() === el.value.trim().toLowerCase());
     if (match && match.phone) {
       ui.wizardData.phone = match.phone;
@@ -1559,6 +1716,7 @@ document.addEventListener('change', async (e) => {
   const el = e.target;
   if (el.id === 'cloudFamilySelect') {
     ui.cloudSelectedFamilyId = el.value;
+    render();
     return;
   }
   if (el.dataset.action === 'pick-member-custom-color') {
@@ -1633,6 +1791,16 @@ document.addEventListener('change', async (e) => {
   }
   if (el.id === 'wizRepeatUntil' && ui.wizardData.repeat) {
     ui.wizardData.repeat.until = el.value;
+    return;
+  }
+  if (el.dataset.centerIdx !== undefined) {
+    const c = state.savedCenters[Number(el.dataset.centerIdx)];
+    if (c) {
+      const value = el.value.trim();
+      if (el.dataset.centerField === 'name' && value) c.name = value;
+      if (el.dataset.centerField === 'phone') c.phone = value;
+      scheduleDebouncedSave();
+    }
     return;
   }
   if (el.dataset.roomIdx !== undefined) {
@@ -1807,7 +1975,12 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'cloudUnlockForm') {
     e.preventDefault();
     const familyId = document.getElementById('cloudFamilySelect')?.value || '';
-    const passphrase = document.getElementById('cloudUnlockPassphraseInput')?.value || '';
+    const passphrase = document.getElementById('cloudUnlockPassphraseInput')?.value || (state.familyKeys || {})[familyId] || '';
+    if (!passphrase) {
+      ui.cloudError = 'Escribe la frase de cifrado de esta familia.';
+      render();
+      return;
+    }
     const hasLocalData = !state.activeFamilyId && (
       state.members.length || state.appointments.length || state.meds.length || state.vaccines.length
     );
