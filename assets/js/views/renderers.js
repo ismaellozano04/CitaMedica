@@ -1106,32 +1106,37 @@ function wizSummaryHTML(d) {
   const person = state.members.find(m => m.id === d.personId);
   const companion = d.companionId && d.companionId !== 'solo' ? state.members.find(m => m.id === d.companionId) : null;
   const rep = d.repeat;
-  const everyLabel = rep ? (rep.every === 'month' ? 'cada mes' : rep.every === 1 ? 'cada semana' : `cada ${rep.every} semanas`) : '';
+  const everyLabel = rep ? (rep.every === 'month' ? 'Cada mes' : rep.every === 1 ? 'Cada semana' : `Cada ${rep.every} semanas`) : '';
   const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   const daysText = rep && rep.every !== 'month' && rep.weekdays && rep.weekdays.length ? ` (${rep.weekdays.map(n => dayNames[n - 1]).join(', ')})` : '';
   const endText = !rep ? '' : rep.endMode === 'date' && rep.until ? `hasta ${formatShortDate(rep.until)}` : rep.endMode === 'y2' ? 'durante 2 años' : 'durante 1 año';
+  const doctor = d.doctor || suggestDoctorView(d);
+  const place = [d.hospital, d.room || suggestRoomView(d)].filter(Boolean).join(' · ');
   const rows = [
-    ['Paciente', person ? person.name : '—', 1],
+    ['Paciente', person ? person.name : 'Sin indicar', 1],
     ['Acompaña', companion ? companion.name : 'Va solo/a', 1],
-    ['Especialidad', d.specialty || '—', 1],
-    ['Médico/a', d.doctor || suggestDoctorView(d) || '—', 2],
-    ['Centro y planta', [d.hospital, d.room || suggestRoomView(d)].filter(Boolean).join(' · ') || '—', 2],
+    ['Especialidad', d.specialty || 'Sin indicar', 1],
+    ['Médico/a', doctor || 'Sin indicar', 2],
+    ['Centro y planta', place || 'Sin indicar', 2],
     ['Fecha y hora', `${formatShortDate(d.date)} · ${d.time} h`, 2],
     ['Repetición', rep ? `${everyLabel}${daysText}, ${endText}` : 'Cita única', 2]
   ];
   return `
-    <div class="stack-sm" style="background:var(--surface-2, transparent);border-radius:12px;padding:12px;">
-      <div class="row-between">
-        <span class="field-label">Resumen de la cita</span>
+    <section aria-label="Resumen de la cita" style="border:1px solid var(--border);border-radius:var(--radius-card);overflow:hidden;">
+      <div style="padding:12px 16px;background:var(--surface-elevated);border-bottom:1px solid var(--border);">
+        <div class="bold sm-text">Resumen de la cita</div>
+        <div class="xs-text muted">Revisa los datos antes de guardar. Pulsa «Cambiar» para corregir cualquiera.</div>
       </div>
-      ${rows.map(([label, value, step]) => `
-        <div style="display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">
-          <span class="muted xs-text">${label}</span>
-          <span class="bold xs-text" style="min-width:0;overflow-wrap:anywhere;">${esc(value)}</span>
-          <button type="button" class="btn btn-xs" data-action="wiz-step" data-step="${step}" style="padding:4px 8px;">Cambiar</button>
+      ${rows.map(([label, value, step], i) => `
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 16px;${i < rows.length - 1 ? 'border-bottom:1px solid var(--border);' : ''}">
+          <div style="min-width:0;">
+            <div class="xs-text muted" style="text-transform:uppercase;letter-spacing:0.04em;font-weight:600;">${label}</div>
+            <div class="sm-text bold" style="overflow-wrap:anywhere;${value === 'Sin indicar' ? 'opacity:0.6;font-weight:500;' : ''}">${esc(value)}</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="wiz-step" data-step="${step}" aria-label="Cambiar ${label.toLowerCase()}">Cambiar</button>
         </div>
       `).join('')}
-    </div>
+    </section>
   `;
 }
 
