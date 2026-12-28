@@ -283,6 +283,7 @@
         specSearchInput: '',
         accKeyOpen: false,
         accSpecsOpen: false,
+        accCentersOpen: false,
         accMembersOpen: state.members.length === 0,
         accSecurityOpen: false,
         accPwaOpen: false,

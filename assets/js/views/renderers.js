@@ -1569,12 +1569,22 @@ function renderAjustesView() {
         </div>
       </div>
 
-      <!-- Centros, plantas y médicos guardados (editables por si hubo un error) -->
-      <details class="cloud-collapse card" data-section="centers" style="padding:12px;" ${ui.cloudSections.centers ? 'open' : ''}>
-        <summary class="bold sm-text" style="cursor:pointer;">Centros, plantas y médicos guardados</summary>
-        <div class="stack-md" style="padding-top:10px;">
+      <!-- Centros, plantas y médicos guardados (mismo diseño que el resto de secciones) -->
+      <div class="card stack-md">
+        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accCentersOpen" aria-expanded="${ui.accCentersOpen}">
+          <div class="row-wrap">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.hospital}</span>
+            <div>
+              <div class="bold sm-text">Centros, plantas y médicos</div>
+              <div class="xs-text muted">${(state.savedCenters || []).length} centros · ${(state.savedRooms || []).length} plantas · ${(state.savedDoctors || []).length} médicos</div>
+            </div>
+          </div>
+          <span class="accordion-chevron ${ui.accCentersOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+        </button>
+        ${ui.accCentersOpen ? `
+          <div class="stack-md" style="padding-top:10px;">
           <div class="xs-text muted">Galenia recuerda la planta de cada especialidad en cada hospital y el médico de cada persona. Puedes corregirlos aquí. Se comparten con tu familia dentro del cifrado; la tarjeta sanitaria no sale nunca de este dispositivo.</div>
-          <div class="bold xs-text">Plantas por hospital y especialidad</div>
+          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.hospital} Plantas por hospital y especialidad</div>
           ${(state.savedRooms || []).length ? (state.savedRooms || []).map((r, idx) => `
             <div class="row-between xs-text" style="gap:8px;">
               <span style="min-width:0;">${esc(r.hospital)} · ${esc(r.specialty)}</span>
@@ -1584,7 +1594,7 @@ function renderAjustesView() {
               </div>
             </div>
           `).join('') : '<div class="xs-text muted">Aún no hay plantas guardadas. Se guardan al crear citas.</div>'}
-          <div class="bold xs-text">Médicos por persona y especialidad</div>
+          <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.stethoscope} Médicos por persona y especialidad</div>
           ${(state.savedDoctors || []).length ? (state.savedDoctors || []).map((x, idx) => {
             const person = state.members.find(m => m.id === x.personId);
             return `
@@ -1598,7 +1608,9 @@ function renderAjustesView() {
             `;
           }).join('') : '<div class="xs-text muted">Aún no hay médicos guardados.</div>'}
         </div>
-      </details>
+        ` : ''}
+      </div>
+
 
       <!-- 1. Familiares y fichas médicas -->
       <div class="card stack-md">
@@ -1889,7 +1901,7 @@ function renderAjustesView() {
                 <button type="button" class="btn btn-primary btn-sm" data-action="export-encrypted-backup">
                   Exportar copia cifrada
                 </button>
-                <button type="button" class="btn btn-secondary btn-sm" data-action="select-backup">
+                <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="select-backup">
                   Restaurar copia (.galenia o JSON antiguo)
                 </button>
                 <input id="importBackupInput" type="file" accept=".galenia,.json,application/json" aria-label="Seleccionar copia de seguridad" hidden />
@@ -1941,9 +1953,9 @@ function renderAjustesView() {
 
             <div class="field">
               <label class="field-label" for="specSearchInput">Añadir especialidad</label>
-              <div class="row-between">
-                <input id="specSearchInput" class="input-box" type="text" placeholder="Escribe para buscar o crear..." value="${esc(ui.specSearchInput)}" />
-                <button type="button" class="btn btn-primary btn-sm" data-action="add-custom-spec">+ Añadir</button>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <input id="specSearchInput" class="input-box" type="text" placeholder="Escribe para buscar o crear..." value="${esc(ui.specSearchInput)}" style="flex:1 1 0;min-width:0;" />
+                <button type="button" class="btn btn-primary btn-sm" data-action="add-custom-spec" style="flex:0 0 auto;white-space:nowrap;min-width:112px;">+ Añadir</button>
               </div>
               ${suggestions.length ? `
                 <div class="stack-sm" style="margin-top:6px;">
