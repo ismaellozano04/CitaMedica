@@ -1177,6 +1177,31 @@
     }
     .app-footer .policy-link { pointer-events: auto; }
     .bottom-dock-wrap { bottom: 34px; }
+    /* Desplegables nativos: la misma flecha que el resto de la app, girando al abrir */
+    details > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-radius: 10px;
+    }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary::after {
+      content: '';
+      flex-shrink: 0;
+      width: 9px;
+      height: 9px;
+      margin-right: 6px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg);
+      transition: transform 0.2s ease;
+      opacity: 0.7;
+    }
+    details[open] > summary::after { transform: rotate(-135deg); }
+
     .policy-link {
       color: var(--primary);
       font-weight: 700;
