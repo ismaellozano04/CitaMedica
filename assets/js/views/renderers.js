@@ -548,6 +548,15 @@ function renderCitasView() {
       </div>
 
       <div class="family-grid">
+        ${myMemberId() && state.members.some(m => m.id === myMemberId()) ? `
+          <button type="button" class="fpill ${ui.filterPerson === myMemberId() ? 'on' : ''}" data-action="filter-person" data-person="${esc(myMemberId())}">
+            <span class="fpill-left">
+              <span class="spec-badge" style="width:28px;height:28px;border-radius:999px;">${ICONS.users}</span>
+              <span class="fpill-name">Mis citas</span>
+            </span>
+            <span class="fpill-count">${state.appointments.filter(a => a.personId === myMemberId() && !a.done).length}</span>
+          </button>
+        ` : ''}
         <button type="button" class="fpill ${ui.filterPerson === 'all' ? 'on' : ''}" data-action="filter-person" data-person="all">
           <span class="fpill-left">
             <span class="spec-badge" style="width:28px;height:28px;border-radius:999px;">${ICONS.users}</span>
@@ -1283,6 +1292,12 @@ function cloudRolePillHTML(role) {
  return `<span class="role-pill ${cls}">${cloudRoleLabel(role)}</span>`;
 }
 
+function myMemberId() {
+  const userId = ui.cloudUser && ui.cloudUser.id;
+  if (!userId) return '';
+  return (state.memberAssignments || {})[userId] || '';
+}
+
 function renderCloudAccessPanel(forceOpen = false) {
  const activeFamily = state.activeFamilyId
    ? ui.cloudFamilies.find(family => family.id === state.activeFamilyId)
@@ -1413,9 +1428,9 @@ function renderCloudAccessPanel(forceOpen = false) {
              <label class="field-label" for="cloudMyMemberSelect">¿Qué familiar eres?</label>
              <select id="cloudMyMemberSelect" class="input-box">
                <option value="">Sin asignar</option>
-               ${(state.members || []).map(m => `<option value="${esc(m.id)}" ${(state.myMemberByFamily || {})[state.activeFamilyId] === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+               ${(state.members || []).map(m => `<option value="${esc(m.id)}" ${myMemberId() === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
              </select>
-             <div class="xs-text muted">Solo se guarda en este dispositivo. Sirve para ver tus citas y avisos con tu nombre.</div>
+             <div class="xs-text muted">Se guarda en la familia cifrada y lo verás en tus otros dispositivos.</div>
            </div>
          ` : ''}
 

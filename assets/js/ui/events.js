@@ -1767,7 +1767,7 @@ document.addEventListener('change', async (e) => {
   }
   if (el.id === 'cloudMyMemberSelect') {
     setMyMemberForFamily(el.value);
-    saveState();
+    scheduleDebouncedSave();
     render();
     return;
   }

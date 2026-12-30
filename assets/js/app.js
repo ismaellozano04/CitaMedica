@@ -218,7 +218,7 @@
           adminPinSalt: '',
           adminRecoveryHash: '',
           adminRecoverySalt: '',
-          myMemberByFamily: {},
+          memberAssignments: {},
           activeFamilyId: '',
           activeFamilyName: '',
           updatedAt: Date.now(),
@@ -778,10 +778,11 @@
       }
 
       function setMyMemberForFamily(memberId) {
-        const familyId = state.activeFamilyId;
-        if (!familyId) return;
-        state.myMemberByFamily = Object.assign({}, state.myMemberByFamily || {}, { [familyId]: memberId || '' });
-        ui.cloudMessage = memberId ? 'Perfil de familiar guardado en este dispositivo.' : 'Perfil de familiar quitado.';
+        const userId = ui.cloudUser && ui.cloudUser.id;
+        if (!userId || !state.activeFamilyId) return;
+        // Se guarda dentro de la familia cifrada: lo ven tus otros dispositivos.
+        state.memberAssignments = Object.assign({}, state.memberAssignments || {}, { [userId]: memberId || '' });
+        ui.cloudMessage = memberId ? 'Perfil de familiar guardado.' : 'Perfil de familiar quitado.';
       }
 
       async function createRecoveryCode() {

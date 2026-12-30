@@ -41,6 +41,8 @@
         appointments: state.appointments,
         meds: state.meds,
         vaccines: state.vaccines,
+        // Qué persona de la familia es cada cuenta: { userId: memberId }.
+        memberAssignments: state.memberAssignments && typeof state.memberAssignments === 'object' ? state.memberAssignments : {},
         auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice(0, 100) : []
       };
     }
