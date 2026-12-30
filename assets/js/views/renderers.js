@@ -1932,18 +1932,33 @@ function renderAjustesView() {
               </div>
             `).join('')}
 
-            <details class="stack-sm" style="padding-top:12px;border-top:1px solid var(--border);">
-              <summary class="field-label" style="cursor:pointer;">Añadir nuevo familiar</summary>
+            <details class="stack-details stack-sm" style="padding-top:12px;border-top:1px solid var(--border);">
+              <summary class="field-label">Añadir nuevo familiar</summary>
               <div class="datetime-row">
-                <input id="newMemberNameInput" class="input-box" type="text" placeholder="Nombre (ej. Sofía)" value="${esc(ui.newMemberName)}" aria-label="Nombre del familiar" />
-                <select id="newMemberBloodSelect" class="select-box" aria-label="Grupo sanguíneo">
-                  ${BLOOD_GROUPS.map(bg => `<option value="${bg}" ${ui.newMemberBlood === bg ? 'selected' : ''}>Grupo ${bg}</option>`).join('')}
-                </select>
+                <div class="field">
+                  <label class="field-label" for="newMemberNameInput">Nombre</label>
+                  <input id="newMemberNameInput" class="input-box" type="text" placeholder="Ej. Sofía" value="${esc(ui.newMemberName)}" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="newMemberBloodSelect">Grupo sanguíneo</label>
+                  <select id="newMemberBloodSelect" class="select-box">
+                    ${BLOOD_GROUPS.map(bg => `<option value="${bg}" ${ui.newMemberBlood === bg ? 'selected' : ''}>Grupo ${bg}</option>`).join('')}
+                  </select>
+                </div>
               </div>
-              <input id="newMemberEmailInput" class="input-box sensitive" type="email" autocomplete="email" placeholder="Correo para invitaciones (opcional)" value="${esc(ui.newMemberEmail)}" aria-label="Correo electrónico del nuevo familiar" />
+              <div class="field">
+                <label class="field-label" for="newMemberEmailInput">Correo para invitaciones <span class="muted">(opcional)</span></label>
+                <input id="newMemberEmailInput" class="input-box sensitive" type="email" autocomplete="email" placeholder="correo@ejemplo.com" value="${esc(ui.newMemberEmail)}" />
+              </div>
               <div class="datetime-row">
-                <input id="newMemberCardInput" class="input-box sensitive" type="text" placeholder="País/región y número de tarjeta" value="${esc(ui.newMemberHealthCard)}" aria-label="País o región y número de tarjeta sanitaria" />
-                <input id="newMemberAllergiesInput" class="input-box" type="text" placeholder="Alergias (ej. Ninguna)" value="${esc(ui.newMemberAllergies)}" aria-label="Alergias" />
+                <div class="field">
+                  <label class="field-label" for="newMemberCardInput">País y número de tarjeta sanitaria</label>
+                  <input id="newMemberCardInput" class="input-box sensitive" type="text" placeholder="Ej. España · 12345" value="${esc(ui.newMemberHealthCard)}" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="newMemberAllergiesInput">Alergias</label>
+                  <input id="newMemberAllergiesInput" class="input-box" type="text" placeholder="Ej. Ninguna" value="${esc(ui.newMemberAllergies)}" />
+                </div>
               </div>
               <div class="member-add-actions">
                 <div class="stack-xs">
