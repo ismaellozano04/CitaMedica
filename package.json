@@ -4,17 +4,19 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "cap:add:android": "npm run build && cap add android",
+    "icons:generate": "node scripts/generate-icons.mjs && capacitor-assets generate",
+    "cap:add:android": "npm run build && cap add android && node scripts/harden-android.mjs",
     "cap:add:ios": "npm run build && cap add ios && node scripts/configure-ios.mjs",
     "cap:sync:android": "npm run build && cap sync android && node scripts/harden-android.mjs",
-    "cap:sync": "npm run build && cap sync && node scripts/configure-ios.mjs",
+    "cap:sync:ios": "npm run build && cap sync ios && node scripts/configure-ios.mjs",
+    "cap:sync": "npm run build && cap sync && node scripts/harden-android.mjs && node scripts/configure-ios.mjs",
     "cap:open:android": "npm run cap:sync:android && cap open android",
-    "cap:open:ios": "npm run cap:sync && cap open ios",
+    "cap:open:ios": "npm run cap:sync:ios && cap open ios",
     "test": "node tests/run-tests.js",
     "android:harden": "node scripts/harden-android.mjs"
   },
   "dependencies": {
-    "@aparajita/capacitor-biometric-auth": "^10.0.0",
+    "@aparajita/capacitor-biometric-auth": "^11.0.0",
     "@capacitor/android": "^9.0.0",
     "@capacitor/calendar": "^2.0.0",
     "@capacitor/core": "^9.2.1",
@@ -24,8 +26,15 @@
     "@capacitor/share": "^9.0.0",
     "@supabase/supabase-js": "^2.57.0"
   },
+  "overrides": {
+    "@capacitor/core": "$@capacitor/core",
+    "@capacitor/android": "$@capacitor/android",
+    "@capacitor/ios": "$@capacitor/ios"
+  },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^9.2.1",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "sharp": "^0.35.6"
   }
 }

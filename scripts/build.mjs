@@ -1,16 +1,22 @@
-import { cp, copyFile, mkdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
 const outputDirectory = fileURLToPath(new URL('../www/', import.meta.url));
 const outputAssetsDirectory = fileURLToPath(new URL('../www/assets/', import.meta.url));
 
+const supabaseUrl = (process.env.SUPABASE_URL || 'https://ajywkhgdqpetyanmidih.supabase.co').replace(/\/+$/, '');
+const supabaseWsUrl = supabaseUrl.replace(/^https:\/\//, 'wss://').replace(/^http:\/\//, 'ws://');
+
 await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(outputAssetsDirectory, { recursive: true });
-await copyFile(
-  fileURLToPath(new URL('../index.html', import.meta.url)),
-  fileURLToPath(new URL('../www/index.html', import.meta.url))
-);
+
+const indexHtml = await readFile(fileURLToPath(new URL('../index.html', import.meta.url)), 'utf8');
+const compiledIndexHtml = indexHtml
+  .replaceAll('%%SUPABASE_ORIGIN%%', supabaseUrl)
+  .replaceAll('%%SUPABASE_WS_ORIGIN%%', supabaseWsUrl);
+await writeFile(fileURLToPath(new URL('../www/index.html', import.meta.url)), compiledIndexHtml, 'utf8');
+
 await cp(
   fileURLToPath(new URL('../assets/', import.meta.url)),
   outputAssetsDirectory,
