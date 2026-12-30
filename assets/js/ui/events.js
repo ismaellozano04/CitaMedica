@@ -29,7 +29,7 @@ function scrollWizardTop() {
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
         safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         resetAppLockTimer,
-        acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+        acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
@@ -2118,6 +2118,43 @@ document.addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = document.getElementById('cloudJoinCodeInput')?.value || '';
     await runCloudAction(() => joinCloudFamilyWithCode(code));
+    return;
+  }
+
+  if (e.target.id === 'cloudDeleteSelectedForm') {
+    e.preventDefault();
+    const familyId = document.getElementById('cloudFamilySelect')?.value || '';
+    const typed = document.getElementById('cloudDeleteSelectedPassInput')?.value || '';
+    const confirmed = document.getElementById('cloudDeleteSelectedConfirmInput')?.checked;
+    if (!confirmed) {
+      ui.cloudError = 'Marca la casilla para confirmar que entiendes lo que se borrará.';
+      renderPreservingFocus();
+      return;
+    }
+    if (!typed) {
+      ui.cloudError = 'Escribe la contraseña de la familia.';
+      renderPreservingFocus();
+      return;
+    }
+    if (!state.adminPinHash || !state.adminPinSalt) {
+      ui.cloudError = 'Antes crea el PIN de administrador en Ajustes → Seguridad. Hace falta para eliminar una familia.';
+      renderPreservingFocus();
+      return;
+    }
+    openDialog({
+      title: '¿Eliminar la familia para todos?',
+      body: 'Esta acción no se puede deshacer. Pulsa confirmar para introducir el PIN de administrador.',
+      confirmLabel: 'Sí, eliminar',
+      danger: true,
+      onConfirm: () => requireAdminAuth(
+        'Eliminar familia',
+        'Introduce el PIN de administrador para eliminar la familia para todos sus miembros.',
+        () => runCloudAction(async () => {
+          await deleteFamilyWithPassphrase(familyId, typed);
+          ui.cloudMessage = 'Familia eliminada. Sus miembros ya no tienen acceso a ella.';
+        })
+      )
+    });
     return;
   }
 

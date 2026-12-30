@@ -1306,6 +1306,7 @@ function renderCloudAccessPanel(forceOpen = false) {
  const cloudEmailCooldown = ui.cloudEmailCooldownUntil > Date.now();
  const familyKeys = state.familyKeys || {};
  const selectedHasKey = !!ui.cloudSelectedFamilyId && !!familyKeys[ui.cloudSelectedFamilyId];
+const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloudSelectedFamilyId) || {}).role || '';
  const familyOpen = !!state.activeFamilyId && ui.cloudUnlocked;
  const familyName = state.activeFamilyName || activeFamily?.name || 'Familia';
  const isOwner = ui.cloudActiveRole === 'owner';
@@ -1406,7 +1407,7 @@ function renderCloudAccessPanel(forceOpen = false) {
                <div style="min-width:0;">
                  <div class="bold sm-text" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                    <span>${esc(displayName)}</span>
-                   ${ui.cloudUnlocked && ui.cloudActiveRole ? cloudRolePillHTML(ui.cloudActiveRole) : ''}
+                   ${(ui.cloudUnlocked && ui.cloudActiveRole) || selectedFamilyRole ? cloudRolePillHTML((ui.cloudUnlocked && ui.cloudActiveRole) || selectedFamilyRole) : ''}
                  </div>
                  <div class="xs-text muted cloud-email">${esc(ui.cloudUser.email || '')}</div>
                </div>
@@ -1592,10 +1593,10 @@ function renderCloudAccessPanel(forceOpen = false) {
            <button type="submit" class="btn btn-primary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>${selectedHasKey ? 'Abrir familia' : 'Abrir con la contraseña'}</button>
          </form>
          ${!selectedHasKey ? `
-           <div class="cloud-block cloud-form">
-             <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-toggle-recover">${ui.cloudRecoverOpen ? 'Cancelar' : 'No recuerdo la contraseña'}</button>
-             ${ui.cloudRecoverOpen ? `
-               <form id="cloudRecoverForm" class="cloud-form">
+           <details class="cloud-block cloud-collapse" ${ui.cloudRecoverOpen ? 'open' : ''}>
+             <summary class="bold xs-text" style="cursor:pointer;">No recuerdo la contraseña</summary>
+             ${true ? `
+               <form id="cloudRecoverForm" class="cloud-form" style="margin-top:12px;">
                  <div class="field">
                    <label class="field-label" for="cloudRecoveryCodeInput">Clave de recuperación (REC-XXXX-XXXX-XXXX-XXXX)</label>
                    <input id="cloudRecoveryCodeInput" class="input-box bold" type="text" autocomplete="off" style="text-transform:uppercase;letter-spacing:0.06em;" required />
@@ -1603,7 +1604,24 @@ function renderCloudAccessPanel(forceOpen = false) {
                  <button type="submit" class="btn btn-primary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Abrir con la clave de recuperación</button>
                </form>
              ` : ''}
-           </div>
+           </details>
+         ` : ''}
+         ${selectedFamilyRole === 'owner' ? `
+           <details class="cloud-block cloud-collapse">
+             <summary class="bold xs-text" style="cursor:pointer;">Eliminar esta familia</summary>
+             <form id="cloudDeleteSelectedForm" class="cloud-form" style="margin-top:12px;">
+               <div class="xs-text muted">Borra la familia para todos sus miembros. Las citas y datos de esa familia se eliminan; tus tarjetas sanitarias locales se conservan en este dispositivo.</div>
+               <div class="field">
+                 <label class="field-label" for="cloudDeleteSelectedPassInput">Contraseña de esta familia</label>
+                 <input id="cloudDeleteSelectedPassInput" class="input-box" type="password" autocomplete="off" required />
+               </div>
+               <label class="check-row xs-text" style="cursor:pointer;">
+                 <input id="cloudDeleteSelectedConfirmInput" type="checkbox" required />
+                 <span>Entiendo que se borrarán sus citas, medicación y vacunas, y que no se puede deshacer.</span>
+               </label>
+               <button type="submit" class="btn btn-danger-soft btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar familia</button>
+             </form>
+           </details>
          ` : ''}
        ` : `
          <div class="cloud-block">
@@ -1612,8 +1630,8 @@ function renderCloudAccessPanel(forceOpen = false) {
          </div>
        `}
 
-       <div class="cloud-block cloud-form">
-         <div class="cloud-title">Añadir familia</div>
+       <details class="cloud-block cloud-collapse">
+         <summary class="cloud-title" style="cursor:pointer;">Añadir familia</summary>
          <div class="xs-text muted">Crear una nueva, unirte con un código o aceptar una invitación.</div>
 
          <details class="cloud-collapse stack-details" data-section="createFamily" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
@@ -1668,7 +1686,7 @@ function renderCloudAccessPanel(forceOpen = false) {
              <div class="xs-text muted">Debes entrar con el correo al que se envió la invitación. Después necesitarás la contraseña de la familia que te comparta el administrador.</div>
            </form>
          </details>
-       </div>
+       </details>
 
        ${familyOpen && isOwner ? `
          <form id="cloudInviteForm" class="cloud-block cloud-form">

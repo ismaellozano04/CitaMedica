@@ -11,7 +11,9 @@
   // Al recibir datos de la familia se conserva la tarjeta local de cada miembro (cruce por id).
   const withLocalHealthCards = (remoteData, localState) => {
     if (!remoteData || !Array.isArray(remoteData.members)) return remoteData;
-    const cards = new Map((localState.members || []).map(m => [m.id, m.healthCard]));
+    // Tarjetas sanitarias: solo en este dispositivo. Se recuerdan por persona aunque cambies de familia.
+    const cards = new Map(Object.entries(localState.localHealthCards || {}));
+    (localState.members || []).forEach(m => { if (m.healthCard) cards.set(m.id, m.healthCard); });
     return { ...remoteData, members: remoteData.members.map(m => (cards.get(m.id) ? { ...m, healthCard: cards.get(m.id) } : m)) };
   };
   const familyCloud = window.GaleniaModules.familyCloud.createFamilyCloud(supabaseBridge?.client, security);
@@ -219,6 +221,7 @@
           adminRecoveryHash: '',
           adminRecoverySalt: '',
           memberAssignments: {},
+          localHealthCards: {},
           activeFamilyId: '',
           activeFamilyName: '',
           updatedAt: Date.now(),
@@ -693,6 +696,9 @@
       // Quita de este dispositivo los datos de una familia que ya no es tuya (al salir o al ser eliminada).
       function clearFamilyContentLocally() {
         forgetFamilyKey(state.activeFamilyId);
+        const keptCards = Object.assign({}, state.localHealthCards || {});
+        (state.members || []).forEach(m => { if (m.healthCard) keptCards[m.id] = m.healthCard; });
+        state.localHealthCards = keptCards;
         state.members = [];
         state.appointments = [];
         state.meds = [];
@@ -706,6 +712,25 @@
         state.activeFamilyName = '';
         ui.selectedApptId = null;
         familyDirty = false;
+      }
+
+      async function deleteFamilyWithPassphrase(familyId, passphrase) {
+        const selected = ui.cloudFamilies.find(f => f.id === familyId);
+        if (!selected || selected.role !== 'owner') throw new Error('Solo quien creó la familia puede eliminarla.');
+        if (state.activeFamilyId && state.activeFamilyId !== familyId) {
+          throw new Error('Cierra primero la familia que tienes abierta y vuelve a intentarlo.');
+        }
+        // Comprueba la contraseña descifrando la familia antes de borrarla.
+        await familyCloud.loadFamily(familyId, passphrase, 'owner');
+        await familyCloud.deleteActiveFamily();
+        forgetFamilyKey(familyId);
+        if (state.activeFamilyId === familyId) clearFamilyContentLocally();
+        ui.cloudUnlocked = false;
+        ui.cloudPassphrase = '';
+        ui.cloudActiveRole = '';
+        ui.cloudSelectedFamilyId = '';
+        ui.cloudFamilies = await familyCloud.listFamilies();
+        await saveState();
       }
 
       async function deleteCloudFamily() {
@@ -2518,7 +2543,7 @@
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
           areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
           randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
-          acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+          acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
