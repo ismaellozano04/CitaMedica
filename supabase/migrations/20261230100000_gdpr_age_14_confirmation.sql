@@ -1,19 +1,23 @@
--- Confirmación de mayoría de edad (18+) registrada como prueba de consentimiento.
--- Base: RGPD art. 7.1 (el responsable debe poder demostrar el consentimiento) y
--- LOPDGDD art. 7 (edad mínima de 14 años para consentir en España). Galenia exige 18.
--- Migración NO destructiva: los registros anteriores quedan con adult_confirmed = false,
+-- Confirmación de edad (14 años o más) como prueba del consentimiento.
+--
+-- Base legal (orientativa, pendiente de revisión por abogado):
+-- - RGPD art. 7.1: el responsable debe poder demostrar que existe consentimiento.
+-- - RGPD art. 8 y LOPDGDD art. 7: en España el menor de 14 años no puede consentir
+--   por sí mismo en servicios de la sociedad de la información; debe hacerlo su representante legal.
+-- - RGPD art. 9: los datos de salud requieren consentimiento explícito.
+--
+-- Migración NO destructiva. Los registros anteriores quedan con age_14_confirmed = false,
 -- que es lo cierto: esa confirmación no se pidió entonces.
 
 alter table public.gdpr_consent_records
-  add column if not exists adult_confirmed boolean not null default false;
+  add column if not exists age_14_confirmed boolean not null default false;
 
--- Nueva firma con la confirmación de edad. Sin ella no se registra consentimiento.
 create or replace function public.record_gdpr_consent(
   p_privacy_version text,
   p_terms_text_version text,
   p_terms_accepted boolean,
   p_health_data_accepted boolean,
-  p_adult_confirmed boolean
+  p_age_14_confirmed boolean
 )
 returns bigint
 language plpgsql
@@ -30,8 +34,8 @@ begin
     raise exception 'Both informed consents are required'
       using errcode = '22023';
   end if;
-  if not coalesce(p_adult_confirmed, false) then
-    raise exception 'Adult confirmation (18+) is required'
+  if not coalesce(p_age_14_confirmed, false) then
+    raise exception 'Age confirmation (14+) is required'
       using errcode = '22023';
   end if;
   if char_length(btrim(p_privacy_version)) not between 1 and 40
@@ -46,7 +50,7 @@ begin
     health_data_accepted,
     privacy_version,
     terms_text_version,
-    adult_confirmed
+    age_14_confirmed
   )
   values (
     auth.uid(),
@@ -67,6 +71,5 @@ revoke all on function public.record_gdpr_consent(text, text, boolean, boolean, 
 grant execute on function public.record_gdpr_consent(text, text, boolean, boolean, boolean)
   to authenticated;
 
--- Versiones antiguas de la app llaman con 4 parámetros: se les rechaza para que actualicen.
--- Así nunca queda un consentimiento sin confirmación de edad.
+-- Las versiones antiguas de la app llaman con 4 parámetros: se les rechaza para que actualicen.
 drop function if exists public.record_gdpr_consent(text, text, boolean, boolean);

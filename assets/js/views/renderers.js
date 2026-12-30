@@ -188,9 +188,10 @@ function renderGdprConsent() {
             <div>• Galenia es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
             <div>• La sincronización familiar es opcional: requiere cuenta, pertenencia a una familia y su frase de cifrado. Sin esa configuración, los datos permanecen en este dispositivo.</div>
           </div>
+          <div class="xs-text muted" style="line-height:1.48;">Galenia trata datos de salud, que la ley protege de forma especial. Si tienes menos de 14 años, una persona adulta de tu familia debe crear la cuenta y gestionar tus datos.</div>
           <label class="check-row xs-text">
             <input id="gdprAgeConsentInput" type="checkbox" />
-            <span>Confirmo que soy mayor de 18 años. Galenia no está pensada para menores de edad.</span>
+            <span>Confirmo que tengo 14 años o más.</span>
           </label>
           <label class="check-row xs-text">
             <input id="gdprTermsConsentInput" type="checkbox" />

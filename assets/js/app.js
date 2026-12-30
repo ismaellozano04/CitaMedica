@@ -361,11 +361,27 @@
 
       const supabaseClient = supabaseBridge?.client || null;
 
+      // Registra el consentimiento en el servidor una vez por cuenta y dispositivo,
+      // también cuando la persona aceptó antes de tener sesión iniciada.
+      async function ensureServerConsent() {
+        if (!state.gdprAccepted || !ui.cloudUser) return;
+        if (state.gdprServerRecordedFor === ui.cloudUser.id) return;
+        try {
+          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAgeConfirmedAt);
+          state.gdprServerRecordedFor = ui.cloudUser.id;
+          await saveState();
+        } catch (error) {
+          // Se reintenta en la siguiente sesión; no bloquea el uso de la app.
+          console.warn('No se pudo registrar el consentimiento:', error?.message || error);
+        }
+      }
+
       async function refreshCloudFamilies() {
         if (!supabaseClient || !ui.cloudUser) {
           ui.cloudFamilies = [];
           return [];
         }
+        await ensureServerConsent();
         const families = await familyCloud.listFamilies();
         ui.cloudFamilies = families;
         if (!families.some(family => family.id === ui.cloudSelectedFamilyId)) {
@@ -699,7 +715,7 @@
 
       async function recordGdprConsent() {
         if (ui.cloudUser) {
-          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAdultConfirmedAt);
+          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAgeConfirmedAt);
         }
       }
 
@@ -2383,7 +2399,7 @@
           syncReminders();
           const root = document.getElementById('app');
           if (!root) return;
-          if (!state.gdprAccepted || !state.gdprAdultConfirmedAt) {
+          if (!state.gdprAccepted || !state.gdprAgeConfirmedAt) {
             root.innerHTML = renderGdprConsent();
             return;
           }

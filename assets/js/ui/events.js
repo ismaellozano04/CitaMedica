@@ -243,7 +243,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'open-terms') {
     openDialog({
       title: 'Términos de uso',
-      body: 'Galenia es una herramienta de organización personal y familiar. No sustituye el criterio médico profesional. Eres responsable de los datos que introduces, incluidos los de las personas a tu cargo. Solo puede usarla una persona mayor de 18 años. Los términos completos están pendientes de revisión legal antes de publicar la app.'
+      body: 'Galenia es una herramienta de organización personal y familiar. No sustituye el criterio médico profesional. Eres responsable de los datos que introduces, incluidos los de las personas a tu cargo. Las personas menores de 14 años deben usar Galenia a través de una persona adulta responsable, que gestiona sus datos. Los términos completos están pendientes de revisión legal antes de publicar la app.'
     });
     return;
   }
@@ -531,11 +531,11 @@ document.addEventListener('click', async (e) => {
   if (action === 'accept-gdpr') {
     const termsAccepted = document.getElementById('gdprTermsConsentInput')?.checked;
     const healthAccepted = document.getElementById('gdprHealthConsentInput')?.checked;
-    const adultConfirmed = document.getElementById('gdprAgeConsentInput')?.checked;
-    if (!adultConfirmed) {
+    const ageConfirmed = document.getElementById('gdprAgeConsentInput')?.checked;
+    if (!ageConfirmed) {
       openDialog({
-        title: 'Solo para mayores de edad',
-        body: 'Galenia solo puede usarse si eres mayor de 18 años. Si no lo eres, no continúes; pide a una persona adulta que gestione la app.'
+        title: 'Confirma tu edad',
+        body: 'Para usar Galenia necesitas tener al menos 14 años. Si tienes menos, una persona adulta de tu familia puede gestionar Galenia y tus datos por ti. Gracias por entenderlo.'
       });
       return;
     }
@@ -549,7 +549,7 @@ document.addEventListener('click', async (e) => {
     const acceptedAt = new Date().toISOString();
     state.gdprAccepted = true;
     state.gdprAcceptedAt = acceptedAt;
-    state.gdprAdultConfirmedAt = acceptedAt;
+    state.gdprAgeConfirmedAt = acceptedAt;
     state.gdprPrivacyVersion = PRIVACY_VERSION;
     state.gdprTermsVersion = TERMS_VERSION;
     addAudit('Uso local de Galenia aceptado');

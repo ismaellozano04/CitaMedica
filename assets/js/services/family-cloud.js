@@ -241,14 +241,14 @@
       clearActiveFamily();
     }
 
-    async function recordConsent(privacyVersion, termsVersion, adultConfirmed = false) {
+    async function recordConsent(privacyVersion, termsVersion, ageConfirmed = false) {
       requireClient();
       const { error } = await client.rpc('record_gdpr_consent', {
         p_privacy_version: privacyVersion,
         p_terms_text_version: termsVersion,
         p_terms_accepted: true,
         p_health_data_accepted: true,
-        p_adult_confirmed: adultConfirmed === true
+        p_age_14_confirmed: ageConfirmed === true
       });
       if (error) throw error;
     }
