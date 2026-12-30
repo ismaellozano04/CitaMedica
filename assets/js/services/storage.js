@@ -29,6 +29,8 @@ function loadMeta() {
   } catch (e) {}
   return {
     gdprAccepted: false,
+    gdprAgeConfirmedAt: '',
+    gdprServerRecordedFor: '',
     darkMode: false,
     fontScale: 'normal',
     onboarded: false,

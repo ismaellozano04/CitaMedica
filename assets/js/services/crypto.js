@@ -24,6 +24,19 @@ function generateRecoveryCode() {
   return generateRandomCode('REC');
 }
 
+/* Clave de recuperación de familia: 16 caracteres (80 bits), 4 grupos */
+function generateLongRecoveryCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  if (!window.crypto || !window.crypto.getRandomValues) {
+    throw new Error('Este dispositivo no tiene generador seguro de números aleatorios.');
+  }
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  let raw = '';
+  for (let i = 0; i < 16; i++) raw += chars[bytes[i] % chars.length];
+  return `REC-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}`;
+}
+
 
 /* Non-blocking IndexedDB Device Keystore with 400ms timeout & in-memory fallback */
 function withTimeout(promise, ms) {
@@ -275,6 +288,7 @@ async function decryptPayload(envelopeStr, passphrase) {
   modules.crypto = Object.freeze({
     generateRandomFamilyCode,
     generateRecoveryCode,
+    generateLongRecoveryCode,
     resetDeviceKey,
     encryptWithDeviceKey,
     decryptWithDeviceKey,

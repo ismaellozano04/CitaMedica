@@ -17,7 +17,7 @@ function scrollWizardTop() {
       const {
         STORAGE_KEY, CIPHER_KEY, META_KEY, FAMILY_CODE_MIN, FAMILY_CODE_MAX,
         CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS,
-        PRIVACY_VERSION, TERMS_VERSION
+        PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS
       } = context.config;
       const {
         applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
@@ -27,9 +27,9 @@ function scrollWizardTop() {
         openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
         randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-        safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+        safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         resetAppLockTimer,
-        acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+        acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
@@ -240,6 +240,48 @@ document.addEventListener('click', async (e) => {
     });
     return;
   }
+  if (action === 'open-terms') {
+    openDialog({
+      title: 'Términos de uso',
+      body: `Galenia es una herramienta de organización personal y familiar. No sustituye el criterio médico profesional. Eres responsable de los datos que introduces, incluidos los de las personas a tu cargo. Las personas menores de ${MIN_AGE_YEARS} años deben usar Galenia a través de una persona adulta responsable, que gestiona sus datos. Los términos completos están pendientes de revisión legal antes de publicar la app.`
+    });
+    return;
+  }
+
+  if (action === 'cloud-create-recovery') {
+    await runCloudAction(() => createRecoveryCode());
+    return;
+  }
+  if (action === 'cloud-hide-recovery-code') {
+    ui.cloudRecoveryCode = '';
+    render();
+    return;
+  }
+  if (action === 'cloud-toggle-recover') {
+    ui.cloudRecoverOpen = !ui.cloudRecoverOpen;
+    ui.cloudError = '';
+    render();
+    return;
+  }
+  if (action === 'cloud-open-delete-family') {
+    ui.cloudDeleteOpen = true;
+    ui.cloudError = '';
+    render();
+    return;
+  }
+
+  if (action === 'cloud-close-delete-family') {
+    ui.cloudDeleteOpen = false;
+    render();
+    return;
+  }
+
+  if (action === 'pro-preview-plan') {
+    ui.proPlanPreview = target.dataset.plan;
+    render();
+    return;
+  }
+
   if (action === 'cloud-retry-open') {
     ui.cloudAutoOpenFailed = false;
     ui.cloudError = '';
@@ -288,12 +330,12 @@ document.addEventListener('click', async (e) => {
       return;
     }
     if (!state.adminPinHash || !state.adminPinSalt) {
-      openDialog({ title: 'Falta el PIN de administrador', body: 'Para ver la frase de cifrado, primero crea un PIN de administrador de 6 dígitos en Ajustes → Seguridad.' });
+      openDialog({ title: 'Falta el PIN de administrador', body: 'Para ver la contraseña de la familia, primero crea un PIN de administrador de 6 dígitos en Ajustes → Seguridad.' });
       render();
       return;
     }
     render();
-    requireAdminAuth('Mostrar frase de cifrado', 'Introduce tu PIN de administrador para ver la frase de esta familia.', () => {
+    requireAdminAuth('Mostrar contraseña de la familia', 'Introduce tu PIN de administrador para ver la contraseña de esta familia.', () => {
       ui.cloudShowPassphrase = true;
       render();
     });
@@ -308,7 +350,7 @@ document.addEventListener('click', async (e) => {
       `Código de invitación: ${ui.cloudLastInviteToken}`,
       '',
       'Abre Galenia, inicia sesión con este correo y usa «Aceptar invitación».',
-      'Te enviaré la frase de cifrado por otro medio, no por correo.'
+      'Te enviaré la contraseña de la familia por otro medio, no por correo.'
     ].join('\n');
     window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     return;
@@ -517,6 +559,14 @@ document.addEventListener('click', async (e) => {
   if (action === 'accept-gdpr') {
     const termsAccepted = document.getElementById('gdprTermsConsentInput')?.checked;
     const healthAccepted = document.getElementById('gdprHealthConsentInput')?.checked;
+    const ageConfirmed = document.getElementById('gdprAgeConsentInput')?.checked;
+    if (!ageConfirmed) {
+      openDialog({
+        title: 'Confirma tu edad',
+        body: `Para usar Galenia necesitas tener al menos ${MIN_AGE_YEARS} años. Si tienes menos, una persona adulta de tu familia puede gestionar Galenia y tus datos por ti. Gracias por entenderlo.`
+      });
+      return;
+    }
     if (!termsAccepted || !healthAccepted) {
       openDialog({
         title: 'Aceptación obligatoria',
@@ -527,6 +577,7 @@ document.addEventListener('click', async (e) => {
     const acceptedAt = new Date().toISOString();
     state.gdprAccepted = true;
     state.gdprAcceptedAt = acceptedAt;
+    state.gdprAgeConfirmedAt = acceptedAt;
     state.gdprPrivacyVersion = PRIVACY_VERSION;
     state.gdprTermsVersion = TERMS_VERSION;
     addAudit('Uso local de Galenia aceptado');
@@ -601,7 +652,6 @@ document.addEventListener('click', async (e) => {
     ui.selectedApptId = null;
     ui.confirmApptId = null;
     ui.confirmSeconds = 10;
-    ui.confirmPaused = false;
     ui.loginError = '';
     state.loggedIn = false;
     await saveState();
@@ -689,7 +739,6 @@ document.addEventListener('click', async (e) => {
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.confirmSeconds = 10;
-    ui.confirmPaused = false;
     const tab = target.dataset.tab;
     if (tab === 'apuntar' && state.simpleReadOnlyMode) {
       requireAdminAuth('Modo lectura sencillo activo', 'Introduce el PIN de administrador para apuntar una nueva cita', () => {
@@ -814,6 +863,11 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if ((action === 'delete-person-appts' || action === 'delete-appt') && isReadOnlyFamilyView()) {
+    openDialog({ title: 'Solo puedes ver', body: 'En esta familia tu acceso es solo de lectura. Pide a una persona adulta que borre citas.' });
+    return;
+  }
+
   if (action === 'delete-person-appts') {
     const personId = target.dataset.person;
     const spec = target.dataset.spec || '';
@@ -870,22 +924,11 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  if (action === 'pause-confirm') {
-    ui.confirmPaused = true;
-    if (ui.confirmFrame) {
-      cancelAnimationFrame(ui.confirmFrame);
-      ui.confirmFrame = null;
-    }
-    render();
-    return;
-  }
-
   if (action === 'finish-confirm') {
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.confirmApptId = null;
     ui.confirmSeconds = 10;
-    ui.confirmPaused = false;
     ui.tab = 'citas';
     render();
     return;
@@ -1714,6 +1757,21 @@ document.addEventListener('focusout', (e) => {
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.id === 'proTermsInput') {
+    const btn = document.getElementById('proContinueBtn');
+    if (btn) {
+      btn.disabled = !el.checked;
+      btn.textContent = el.checked ? 'Disponible cuando se active Pro' : 'Acepta los términos para continuar';
+    }
+    return;
+  }
+  if (el.id === 'cloudMyMemberSelect') {
+    setMyMemberForFamily(el.value);
+    scheduleDebouncedSave();
+    render();
+    return;
+  }
+
   if (el.id === 'cloudFamilySelect') {
     ui.cloudSelectedFamilyId = el.value;
     render();
@@ -1957,6 +2015,12 @@ document.addEventListener('submit', async (e) => {
     const name = document.getElementById('cloudFamilyNameInput')?.value || '';
     const passphrase = document.getElementById('cloudNewFamilyPassphraseInput')?.value || '';
     const repeatedPassphrase = document.getElementById('cloudConfirmFamilyPassphraseInput')?.value || '';
+    const adultConfirmed = document.getElementById('cloudCreateAdultInput')?.checked;
+    if (!adultConfirmed) {
+      ui.cloudError = 'Solo una persona de 18 años o más puede crear y administrar la familia.';
+      renderPreservingFocus();
+      return;
+    }
     const consent = document.getElementById('cloudCreateConsentInput')?.checked;
     if (!consent) {
       ui.cloudError = 'Confirma que quieres subir los datos actuales cifrados antes de crear la familia.';
@@ -1977,7 +2041,7 @@ document.addEventListener('submit', async (e) => {
     const familyId = document.getElementById('cloudFamilySelect')?.value || '';
     const passphrase = document.getElementById('cloudUnlockPassphraseInput')?.value || (state.familyKeys || {})[familyId] || '';
     if (!passphrase) {
-      ui.cloudError = 'Escribe la frase de cifrado de esta familia.';
+      ui.cloudError = 'Escribe la contraseña de la familia de esta familia.';
       render();
       return;
     }
@@ -2008,7 +2072,45 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'cloudInviteForm') {
     e.preventDefault();
     const email = document.getElementById('cloudInviteEmailInput')?.value || '';
-    await runCloudAction(() => createCloudInvite(email));
+    const role = document.getElementById('cloudInviteRoleInput')?.value === 'viewer' ? 'viewer' : 'member';
+    await runCloudAction(() => createCloudInvite(email, role));
+    return;
+  }
+
+  if (e.target.id === 'cloudDeleteFamilyForm') {
+    e.preventDefault();
+    const typed = document.getElementById('cloudDeletePassInput')?.value || '';
+    const confirmed = document.getElementById('cloudDeleteConfirmInput')?.checked;
+    if (!confirmed) {
+      ui.cloudError = 'Marca la casilla para confirmar que entiendes lo que se borrará.';
+      renderPreservingFocus();
+      return;
+    }
+    if (!ui.cloudPassphrase || typed !== ui.cloudPassphrase) {
+      ui.cloudError = 'La contraseña de la familia no coincide.';
+      renderPreservingFocus();
+      return;
+    }
+    if (!state.adminPinHash || !state.adminPinSalt) {
+      ui.cloudError = 'Antes crea el PIN de administrador en Ajustes → Seguridad. Hace falta para eliminar una familia.';
+      renderPreservingFocus();
+      return;
+    }
+    openDialog({
+      title: '¿Eliminar la familia para todos?',
+      body: 'Esta acción no se puede deshacer. Pulsa confirmar para introducir el PIN de administrador.',
+      confirmLabel: 'Sí, eliminar',
+      danger: true,
+      onConfirm: () => requireAdminAuth(
+        'Eliminar familia',
+        'Introduce el PIN de administrador para eliminar la familia para todos sus miembros.',
+        () => runCloudAction(async () => {
+          await deleteCloudFamily();
+          ui.cloudDeleteOpen = false;
+          ui.cloudMessage = 'Familia eliminada. Sus miembros ya no tienen acceso a ella.';
+        })
+      )
+    });
     return;
   }
 
@@ -2016,6 +2118,63 @@ document.addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = document.getElementById('cloudJoinCodeInput')?.value || '';
     await runCloudAction(() => joinCloudFamilyWithCode(code));
+    return;
+  }
+
+  if (e.target.id === 'cloudDeleteSelectedForm') {
+    e.preventDefault();
+    const familyId = document.getElementById('cloudFamilySelect')?.value || '';
+    const typed = document.getElementById('cloudDeleteSelectedPassInput')?.value || '';
+    const confirmed = document.getElementById('cloudDeleteSelectedConfirmInput')?.checked;
+    if (!confirmed) {
+      ui.cloudError = 'Marca la casilla para confirmar que entiendes lo que se borrará.';
+      renderPreservingFocus();
+      return;
+    }
+    if (!typed) {
+      ui.cloudError = 'Escribe la contraseña de la familia.';
+      renderPreservingFocus();
+      return;
+    }
+    if (!state.adminPinHash || !state.adminPinSalt) {
+      ui.cloudError = 'Antes crea el PIN de administrador en Ajustes → Seguridad. Hace falta para eliminar una familia.';
+      renderPreservingFocus();
+      return;
+    }
+    openDialog({
+      title: '¿Eliminar la familia para todos?',
+      body: 'Esta acción no se puede deshacer. Pulsa confirmar para introducir el PIN de administrador.',
+      confirmLabel: 'Sí, eliminar',
+      danger: true,
+      onConfirm: () => requireAdminAuth(
+        'Eliminar familia',
+        'Introduce el PIN de administrador para eliminar la familia para todos sus miembros.',
+        () => runCloudAction(async () => {
+          await deleteFamilyWithPassphrase(familyId, typed);
+          ui.cloudMessage = 'Familia eliminada. Sus miembros ya no tienen acceso a ella.';
+        })
+      )
+    });
+    return;
+  }
+
+  if (e.target.id === 'cloudProfileForm') {
+    e.preventDefault();
+    const name = document.getElementById('cloudProfileNameInput')?.value || '';
+    await runCloudAction(() => updateProfileName(name));
+    return;
+  }
+
+  if (e.target.id === 'cloudRecoverForm') {
+    e.preventDefault();
+    const familyId = document.getElementById('cloudFamilySelect')?.value || '';
+    const recoveryCode = (document.getElementById('cloudRecoveryCodeInput')?.value || '').trim().toUpperCase();
+    if (!familyId || !recoveryCode) {
+      ui.cloudError = 'Escribe la clave de recuperación de esta familia.';
+      render();
+      return;
+    }
+    await runCloudAction(() => recoverFamilyWithCode(familyId, recoveryCode));
     return;
   }
 

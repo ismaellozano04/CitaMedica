@@ -12,7 +12,7 @@
     function requireActiveFamily() {
       requireClient();
       if (!activeFamilyId || !activePassphrase) {
-        throw new Error('Abre una familia e introduce su frase de cifrado.');
+        throw new Error('Abre una familia e introduce su contraseña de la familia.');
       }
     }
 
@@ -41,6 +41,8 @@
         appointments: state.appointments,
         meds: state.meds,
         vaccines: state.vaccines,
+        // Qué persona de la familia es cada cuenta: { userId: memberId }.
+        memberAssignments: state.memberAssignments && typeof state.memberAssignments === 'object' ? state.memberAssignments : {},
         auditLog: Array.isArray(state.auditLog) ? state.auditLog.slice(0, 100) : []
       };
     }
@@ -57,7 +59,7 @@
       try {
         value = JSON.parse(await security.decryptPayload(envelope, passphrase));
       } catch (error) {
-        throw new Error('No se pudo descifrar la familia. Comprueba su frase de cifrado.');
+        throw new Error('No se pudo descifrar la familia. Comprueba su contraseña de la familia.');
       }
       return validateFamilyData(value);
     }
@@ -97,7 +99,7 @@
         throw new Error('El nombre de la familia debe tener entre 1 y 80 caracteres.');
       }
       if (cleanPassphrase.length < 16) {
-        throw new Error('Usa una frase de cifrado de al menos 16 caracteres.');
+        throw new Error('Usa una contraseña de la familia de al menos 16 caracteres.');
       }
       const cipherPayload = await encrypt(packState(state), cleanPassphrase);
       const { data, error } = await client.rpc('create_family_with_vault', {
@@ -116,7 +118,7 @@
       requireClient();
       const cleanPassphrase = passphrase.trim();
       if (cleanPassphrase.length < 16) {
-        throw new Error('Introduce la frase de cifrado de esta familia (mínimo 16 caracteres).');
+        throw new Error('Introduce la contraseña de la familia de esta familia (mínimo 16 caracteres).');
       }
       const { data, error } = await client
         .from('family_vaults')
@@ -176,9 +178,12 @@
       role = '';
     }
 
-    async function createInvite(familyId, email) {
+    async function createInvite(familyId, email, role = 'member') {
       requireClient();
       const cleanEmail = email.trim().toLowerCase();
+      if (role !== 'member' && role !== 'viewer') {
+        throw new Error('Elige si la persona puede editar o solo ver.');
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         throw new Error('Introduce un correo válido para la invitación.');
       }
@@ -194,7 +199,8 @@
         p_family_id: familyId,
         p_invited_email: cleanEmail,
         p_token_hash: tokenHash,
-        p_expires_at: expiresAt
+        p_expires_at: expiresAt,
+        p_role: role
       });
       if (error) throw error;
       return token;
@@ -241,13 +247,15 @@
       clearActiveFamily();
     }
 
-    async function recordConsent(privacyVersion, termsVersion) {
+    async function recordConsent(privacyVersion, termsVersion, ageConfirmed = false, minimumAge = 0) {
       requireClient();
       const { error } = await client.rpc('record_gdpr_consent', {
         p_privacy_version: privacyVersion,
         p_terms_text_version: termsVersion,
         p_terms_accepted: true,
-        p_health_data_accepted: true
+        p_health_data_accepted: true,
+        p_age_minimum_confirmed: ageConfirmed === true,
+        p_minimum_age: minimumAge
       });
       if (error) throw error;
     }
@@ -295,12 +303,48 @@
     }
 
     // Recifra el estado completo con la nueva frase. Los demás miembros deberán abrir la familia con ella.
+    async function saveRecoveryEnvelope(recoveryCode) {
+      requireActiveFamily();
+      if (role !== 'owner') throw new Error('Solo quien creó la familia puede crear la clave de recuperación.');
+      const envelope = await security.encryptPayload(activePassphrase, recoveryCode);
+      const { error } = await client.rpc('set_family_recovery_envelope', {
+        p_family_id: activeFamilyId,
+        p_envelope: envelope
+      });
+      if (error) throw error;
+    }
+
+    async function clearRecoveryEnvelope() {
+      const { error } = await client.rpc('set_family_recovery_envelope', {
+        p_family_id: activeFamilyId,
+        p_envelope: null
+      });
+      if (error) throw error;
+    }
+
+    async function recoverPassphrase(familyId, recoveryCode) {
+      requireClient();
+      const { data, error } = await client.from('families')
+        .select('recovery_envelope')
+        .eq('id', familyId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data || !data.recovery_envelope) {
+        throw new Error('Esta familia no tiene clave de recuperación. Pide al administrador que cree una nueva.');
+      }
+      try {
+        return (await security.decryptPayload(data.recovery_envelope, recoveryCode.trim())).trim();
+      } catch (err) {
+        throw new Error('La clave de recuperación no es correcta.');
+      }
+    }
+
     async function changePassphrase(newPassphrase, state) {
       requireActiveFamily();
-      if (role !== 'owner') throw new Error('Solo quien creó la familia puede cambiar la frase de cifrado.');
+      if (role !== 'owner') throw new Error('Solo quien creó la familia puede cambiar la contraseña de la familia.');
       const cleanPassphrase = newPassphrase.trim();
       if (cleanPassphrase.length < 16) {
-        throw new Error('Usa una frase de cifrado de al menos 16 caracteres.');
+        throw new Error('Usa una contraseña de la familia de al menos 16 caracteres.');
       }
       const cipherPayload = await encrypt(packState(state), cleanPassphrase);
       const { data, error } = await client.rpc('save_family_vault', {
@@ -311,6 +355,8 @@
       if (error) throw error;
       revision = Number(data);
       activePassphrase = cleanPassphrase;
+      // La clave de recuperación anterior apuntaba a la contraseña vieja: se retira.
+      await clearRecoveryEnvelope();
       return revision;
     }
 
@@ -376,7 +422,9 @@
       listPendingInvites,
       removeMember,
       cancelInvite,
-      changePassphrase
+      changePassphrase,
+      saveRecoveryEnvelope,
+      recoverPassphrase
     });
   }
 

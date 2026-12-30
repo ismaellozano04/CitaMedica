@@ -9,23 +9,26 @@
     return rest;
   };
   // Al recibir datos de la familia se conserva la tarjeta local de cada miembro (cruce por id).
+  const accountKey = () => ((ui.cloudUser && ui.cloudUser.email) || 'sin-cuenta').toLowerCase();
   const withLocalHealthCards = (remoteData, localState) => {
     if (!remoteData || !Array.isArray(remoteData.members)) return remoteData;
-    const cards = new Map((localState.members || []).map(m => [m.id, m.healthCard]));
+    // Tarjetas sanitarias: solo en este dispositivo, guardadas por correo de la cuenta.
+    const cards = new Map(Object.entries((localState.localHealthCards || {})[accountKey()] || {}));
+    (localState.members || []).forEach(m => { if (m.healthCard) cards.set(m.id, m.healthCard); });
     return { ...remoteData, members: remoteData.members.map(m => (cards.get(m.id) ? { ...m, healthCard: cards.get(m.id) } : m)) };
   };
   const familyCloud = window.GaleniaModules.familyCloud.createFamilyCloud(supabaseBridge?.client, security);
   const {
     APP_VERSION, STORAGE_KEY, CIPHER_KEY, META_KEY,
     CHANNEL_NAME, FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_PASS_MIN, BACKUP_PASS_MIN, DEBOUNCE_SAVE_MS,
-    PRIVACY_VERSION, TERMS_VERSION,
+    PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS,
     MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS, CORE_SPECIALTIES, EXTRA_SPECIALTIES,
     TIME_SLOTS, MONTHS_ES, DAYS_SHORT, ICONS
   } = config;
   const { safeGetStorage, safeSetStorage, safeRemoveStorage, loadMeta, saveMeta } = storage;
   const { saveBlob, shareText } = platform;
   const {
-    generateRandomFamilyCode, generateRecoveryCode, resetDeviceKey, encryptWithDeviceKey,
+    generateRandomFamilyCode, generateRecoveryCode, generateLongRecoveryCode, resetDeviceKey, encryptWithDeviceKey,
     decryptWithDeviceKey, sha256Hex, randomSaltHex, hashSecretWithSalt, verifySecretHash, encryptPayload, decryptPayload
   } = security;
   const {
@@ -218,6 +221,8 @@
           adminPinSalt: '',
           adminRecoveryHash: '',
           adminRecoverySalt: '',
+          memberAssignments: {},
+          localHealthCards: {},
           activeFamilyId: '',
           activeFamilyName: '',
           updatedAt: Date.now(),
@@ -272,7 +277,6 @@
         cipMemberId: '',
         confirmApptId: null,
         confirmSeconds: 10,
-        confirmPaused: false,
         confirmTimer: null,
         confirmFrame: null,
         confirmStartedAt: null,
@@ -291,6 +295,8 @@
         accMembersOpen: state.members.length === 0,
         accSecurityOpen: false,
         accBackupOpen: false,
+        accProOpen: false,
+        proPlanPreview: 'anual',
         accPwaOpen: false,
         newMemberName: '',
         newMemberEmail: '',
@@ -318,6 +324,8 @@
         backupConfirmPassphrase: '',
         cloudPassphrase: '',
         cloudShowPassphrase: false,
+        cloudRecoveryCode: '',
+        cloudRecoverOpen: false,
         cloudMembers: [],
         cloudSections: {},
         cloudLastJoinCode: '',
@@ -360,11 +368,32 @@
 
       const supabaseClient = supabaseBridge?.client || null;
 
+      // Solo lectura: el rol «viewer» no puede guardar cambios en la familia abierta.
+      function isReadOnlyFamilyView() {
+        return !!state.activeFamilyId && ui.cloudUnlocked && ui.cloudActiveRole === 'viewer';
+      }
+
+      // Registra el consentimiento en el servidor una vez por cuenta y dispositivo,
+      // también cuando la persona aceptó antes de tener sesión iniciada.
+      async function ensureServerConsent() {
+        if (!state.gdprAccepted || !ui.cloudUser) return;
+        if (state.gdprServerRecordedFor === ui.cloudUser.id) return;
+        try {
+          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAgeConfirmedAt, MIN_AGE_YEARS);
+          state.gdprServerRecordedFor = ui.cloudUser.id;
+          await saveState();
+        } catch (error) {
+          // Se reintenta en la siguiente sesión; no bloquea el uso de la app.
+          console.warn('No se pudo registrar el consentimiento:', error?.message || error);
+        }
+      }
+
       async function refreshCloudFamilies() {
         if (!supabaseClient || !ui.cloudUser) {
           ui.cloudFamilies = [];
           return [];
         }
+        await ensureServerConsent();
         const families = await familyCloud.listFamilies();
         ui.cloudFamilies = families;
         if (!families.some(family => family.id === ui.cloudSelectedFamilyId)) {
@@ -600,8 +629,14 @@
         ui.cloudConflictRevision = 0;
         ui.cloudMessage = startsEmpty
           ? `Familia «${family.name}» creada vacía. La otra familia conserva sus datos por separado.`
-          : `Familia «${family.name}» creada con los datos locales confirmados. Guarda su frase de cifrado en un lugar seguro.`;
+          : `Familia «${family.name}» creada con los datos locales confirmados. Guarda su contraseña de la familia en un lugar seguro.`;
         ui.syncStatusText = 'Sincronizado · revisión 1';
+        try {
+          await createRecoveryCode();
+        } catch (error) {
+          console.error('Galenia no pudo crear la clave de recuperación.', error);
+          ui.cloudError = 'La familia se creó, pero no se pudo generar la clave de recuperación. Créala desde Seguridad.';
+        }
         await refreshCloudFamilies();
         applyingFamilySnapshot = true;
         try {
@@ -632,6 +667,7 @@
         ui.cloudPassphrase = passphrase;
         rememberFamilyKey(familyId, passphrase);
         ui.cloudAutoOpenFailed = false;
+        refreshFamilyMembers().catch(() => {});
         ui.cloudPassphraseInput = '';
         ui.cloudUnlocked = true;
         ui.cloudError = '';
@@ -654,13 +690,19 @@
         await refreshCloudFamilies();
         ui.cloudSelectedFamilyId = familyId;
         ui.cloudInviteTokenInput = '';
-        ui.cloudMessage = 'Invitación aceptada. Selecciona la familia e introduce su frase de cifrado.';
+        ui.cloudMessage = 'Invitación aceptada. Selecciona la familia e introduce su contraseña de la familia.';
 
       }
 
       // Quita de este dispositivo los datos de una familia que ya no es tuya (al salir o al ser eliminada).
       function clearFamilyContentLocally() {
         forgetFamilyKey(state.activeFamilyId);
+        const keptCards = Object.assign({}, state.localHealthCards || {});
+        const key = accountKey();
+        const mine = Object.assign({}, keptCards[key] || {});
+        (state.members || []).forEach(m => { if (m.healthCard) mine[m.id] = m.healthCard; });
+        keptCards[key] = mine;
+        state.localHealthCards = keptCards;
         state.members = [];
         state.appointments = [];
         state.meds = [];
@@ -674,6 +716,25 @@
         state.activeFamilyName = '';
         ui.selectedApptId = null;
         familyDirty = false;
+      }
+
+      async function deleteFamilyWithPassphrase(familyId, passphrase) {
+        const selected = ui.cloudFamilies.find(f => f.id === familyId);
+        if (!selected || selected.role !== 'owner') throw new Error('Solo quien creó la familia puede eliminarla.');
+        if (state.activeFamilyId && state.activeFamilyId !== familyId) {
+          throw new Error('Cierra primero la familia que tienes abierta y vuelve a intentarlo.');
+        }
+        // Comprueba la contraseña descifrando la familia antes de borrarla.
+        await familyCloud.loadFamily(familyId, passphrase, 'owner');
+        await familyCloud.deleteActiveFamily();
+        forgetFamilyKey(familyId);
+        if (state.activeFamilyId === familyId) clearFamilyContentLocally();
+        ui.cloudUnlocked = false;
+        ui.cloudPassphrase = '';
+        ui.cloudActiveRole = '';
+        ui.cloudSelectedFamilyId = '';
+        ui.cloudFamilies = await familyCloud.listFamilies();
+        await saveState();
       }
 
       async function deleteCloudFamily() {
@@ -698,7 +759,7 @@
 
       async function recordGdprConsent() {
         if (ui.cloudUser) {
-          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION);
+          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAgeConfirmedAt, MIN_AGE_YEARS);
         }
       }
 
@@ -726,7 +787,7 @@
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede quitar miembros.');
         await familyCloud.removeMember(state.activeFamilyId, userId);
         await refreshFamilyMembers();
-        ui.cloudMessage = 'Miembro retirado. Lo que ya tenga descargado en su dispositivo no se borra: cambia la frase de cifrado para que no pueda leer cambios nuevos.';
+        ui.cloudMessage = 'Miembro retirado. Lo que ya tenga descargado en su dispositivo no se borra: cambia la contraseña de la familia para que no pueda leer cambios nuevos.';
       }
 
       async function cancelCloudInvite(inviteId) {
@@ -735,33 +796,67 @@
         ui.cloudMessage = 'Invitación cancelada.';
       }
 
+      async function updateProfileName(name) {
+        if (!supabaseClient || !ui.cloudUser) throw new Error('Inicia sesión para cambiar tu nombre.');
+        const clean = String(name || '').trim();
+        if (!clean || clean.length > 60) throw new Error('El nombre debe tener entre 1 y 60 caracteres.');
+        const { data, error } = await supabaseClient.auth.updateUser({ data: { full_name: clean } });
+        if (error) throw error;
+        ui.cloudUser = data.user || ui.cloudUser;
+        ui.cloudMessage = 'Nombre actualizado.';
+      }
+
+      function setMyMemberForFamily(memberId) {
+        const userId = ui.cloudUser && ui.cloudUser.id;
+        if (!userId || !state.activeFamilyId) return;
+        // Se guarda dentro de la familia cifrada: lo ven tus otros dispositivos.
+        state.memberAssignments = Object.assign({}, state.memberAssignments || {}, { [userId]: memberId || '' });
+        ui.cloudMessage = memberId ? 'Perfil de familiar guardado.' : 'Perfil de familiar quitado.';
+      }
+
+      async function createRecoveryCode() {
+        const code = generateLongRecoveryCode();
+        await familyCloud.saveRecoveryEnvelope(code);
+        ui.cloudRecoveryCode = code;
+        ui.cloudMessage = 'Clave de recuperación creada. Guárdala en papel: se muestra solo ahora.';
+        return code;
+      }
+
+      async function recoverFamilyWithCode(familyId, recoveryCode) {
+        const passphrase = await familyCloud.recoverPassphrase(familyId, recoveryCode);
+        ui.cloudRecoverOpen = false;
+        await openCloudFamily(familyId, passphrase);
+        ui.cloudMessage = 'Familia recuperada con la clave de recuperación. Se ha guardado en este dispositivo.';
+      }
+
       async function changeFamilyPassphrase(newPassphrase) {
         await familyCloud.changePassphrase(newPassphrase, state);
+        ui.cloudRecoveryCode = '';
         familyDirty = false;
         ui.cloudPassphrase = newPassphrase.trim();
         rememberFamilyKey(state.activeFamilyId, newPassphrase.trim());
         ui.cloudShowPassphrase = false;
         ui.syncStatusText = `Sincronizado · revisión ${familyCloud.getActiveFamily().revision}`;
-        ui.cloudMessage = 'Frase de cifrado cambiada. Comparte la frase nueva solo con quien deba seguir dentro.';
+        ui.cloudMessage = 'Contraseña de la familia cambiada. La clave de recuperación anterior ya no sirve: crea una nueva. Comparte la contraseña nueva solo con quien deba seguir dentro.';
       }
 
       async function createCloudJoinCode() {
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede generar el código.');
         ui.cloudLastJoinCode = await familyCloud.createJoinCode(state.activeFamilyId);
-        ui.cloudMessage = 'Código generado. Quien lo tenga puede unirse, pero necesita la frase de cifrado para abrir la familia. Si se filtra, genera uno nuevo.';
+        ui.cloudMessage = 'Código generado. Quien lo tenga puede unirse, pero necesita la contraseña de la familia para abrir la familia. Si se filtra, genera uno nuevo.';
       }
 
       async function joinCloudFamilyWithCode(code) {
         const familyId = await familyCloud.joinWithCode(code);
         ui.cloudFamilies = await familyCloud.listFamilies();
         ui.cloudSelectedFamilyId = familyId;
-        ui.cloudMessage = 'Te has unido a la familia. Ábrela con su frase de cifrado.';
+        ui.cloudMessage = 'Te has unido a la familia. Ábrela con su contraseña de la familia.';
       }
 
-      async function createCloudInvite(email) {
+      async function createCloudInvite(email, role = 'member') {
         if (!state.activeFamilyId || !ui.cloudUnlocked) throw new Error('Abre primero la familia que quieres compartir.');
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede invitar a personas.');
-        const token = await familyCloud.createInvite(state.activeFamilyId, email);
+        const token = await familyCloud.createInvite(state.activeFamilyId, email, role);
         ui.cloudLastInviteToken = token;
         ui.cloudLastInviteEmail = email.trim().toLowerCase();
         ui.cloudMessage = 'Invitación creada y válida durante 7 días. Envía el código a la persona indicada; la app no envía correos automáticamente.';
@@ -1612,6 +1707,10 @@
       }
 
       async function saveWizardAppt() {
+        if (isReadOnlyFamilyView()) {
+          openDialog({ title: 'Solo puedes ver', body: 'En esta familia tu acceso es solo de lectura. Pide a una persona adulta que añada o cambie citas.' });
+          return;
+        }
         const d = ui.wizardData;
         if (ui.otherSpecMode && ui.otherCustomText.trim()) {
           d.specialty = ui.otherCustomText.trim();
@@ -1709,17 +1808,20 @@
         const prep = getPrepInfo(a.prep);
         const where = [a.hospital, a.room].filter(Boolean).join(' · ');
         const lines = [
-          `*Recordatorio de cita médica*`,
-          `Familiar: *${p ? p.name : 'Familiar'}*`,
-          `Consulta: *${a.specialty || 'Consulta médica'}*`,
-          `Fecha: *${formatShortDate(a.date)}* a las *${a.time} h*`,
+          `Recordatorio de cita médica`,
+          ``,
+          `Paciente: ${p ? p.name : 'Familiar'}`,
+          `Especialidad: ${a.specialty || 'Consulta médica'}`,
+          `Fecha: ${formatShortDate(a.date)}, ${a.time} h`,
           where ? `Centro: ${where}` : '',
           a.doctor ? `Médico/a: ${a.doctor}` : '',
           a.phone ? `Teléfono del centro: ${a.phone}` : '',
-          prep && prep.id !== 'none' ? `Preparación: *${prep.label}*` : '',
-          a.needJustificante ? `Recordar pedir justificante médico` : '',
-          companion ? `Acompaña: ${companion.name}` : 'Va solo/a'
-        ].filter(Boolean);
+          prep && prep.id !== 'none' ? `Preparación: ${prep.label}` : '',
+          a.needJustificante ? `Recuerden solicitar el justificante médico.` : '',
+          companion ? `Acompañante: ${companion.name}` : '',
+          ``,
+          `Enviado desde Galenia · Salud Familiar`
+        ].filter(line => line !== '');
         try {
           await shareText(lines.join('\n'), 'Recordatorio de cita médica');
         } catch (error) {
@@ -2331,7 +2433,7 @@
         getState: () => state,
         ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, esc, futureDateStr,
+        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS, esc, futureDateStr,
         normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
@@ -2382,7 +2484,7 @@
           syncReminders();
           const root = document.getElementById('app');
           if (!root) return;
-          if (!state.gdprAccepted) {
+          if (!state.gdprAccepted || !state.gdprAgeConfirmedAt) {
             root.innerHTML = renderGdprConsent();
             return;
           }
@@ -2445,13 +2547,13 @@
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
           areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
           randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
-          acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+          acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
           leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
           renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-          enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+          enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
           runBidirectionalCalendarSync, syncAppointmentToCalendar,
           resetAppLockTimer,
           showSyncToast, startWizard, toggleDrawer
