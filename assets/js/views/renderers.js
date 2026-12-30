@@ -811,10 +811,7 @@ function renderWizardView() {
         </div>
 
         <div class="datetime-row">
-          <button type="button" class="btn btn-secondary btn-sm" data-action="pause-confirm">
-            ${ui.confirmPaused ? 'En pausa' : 'Pausar cuenta atrás'}
-          </button>
-          <button type="button" class="btn btn-primary btn-sm" data-action="finish-confirm">
+          <button type="button" class="btn btn-primary btn-sm btn-block" data-action="finish-confirm">
             Listo, ver Mis citas
           </button>
         </div>
@@ -2115,32 +2112,6 @@ function renderAjustesView() {
                 </div>
               ` : ''}
             </div>
-          </div>
-        ` : ''}
-      </div>
-
-      <!-- 5. Instalar Galenia en tu móvil (Android & Safari) -->
-      <div class="card stack-sm">
-        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accPwaOpen" aria-expanded="${ui.accPwaOpen}">
-          <div class="row-wrap">
-            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.smartphone}</span>
-            <div>
-              <div class="bold sm-text">Instalar Galenia en tu móvil</div>
-              <div class="xs-text muted">${ui.isStandalone ? 'Instalada en pantalla de inicio' : 'Acceso directo en Android y Safari'}</div>
-            </div>
-          </div>
-          <span class="accordion-chevron ${ui.accPwaOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
-        </button>
-
-        ${ui.accPwaOpen ? `
-          <div class="stack-xs xs-text muted" style="padding-top:10px;border-top:1px solid var(--border);line-height:1.48;">
-            ${ui.deferredInstallPrompt ? `
-              <button type="button" class="btn btn-primary btn-sm btn-block" style="margin-bottom:6px;" data-action="install-pwa-now">
-                Instalar Galenia ahora
-              </button>
-            ` : ''}
-            <div>• <strong>En Safari:</strong> Pulsa el botón <strong>Compartir</strong> (cuadrado con flecha hacia arriba) y elige <strong>Añadir a pantalla de inicio</strong>.</div>
-            <div>• <strong>En Android:</strong> Pulsa los <strong>tres puntos (⋮)</strong> arriba a la derecha y selecciona <strong>Instalar aplicación</strong> o <strong>Añadir a pantalla de inicio</strong>.</div>
           </div>
         ` : ''}
       </div>

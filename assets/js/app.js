@@ -272,7 +272,6 @@
         cipMemberId: '',
         confirmApptId: null,
         confirmSeconds: 10,
-        confirmPaused: false,
         confirmTimer: null,
         confirmFrame: null,
         confirmStartedAt: null,

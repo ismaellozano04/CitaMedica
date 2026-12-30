@@ -601,7 +601,6 @@ document.addEventListener('click', async (e) => {
     ui.selectedApptId = null;
     ui.confirmApptId = null;
     ui.confirmSeconds = 10;
-    ui.confirmPaused = false;
     ui.loginError = '';
     state.loggedIn = false;
     await saveState();
@@ -689,7 +688,6 @@ document.addEventListener('click', async (e) => {
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.confirmSeconds = 10;
-    ui.confirmPaused = false;
     const tab = target.dataset.tab;
     if (tab === 'apuntar' && state.simpleReadOnlyMode) {
       requireAdminAuth('Modo lectura sencillo activo', 'Introduce el PIN de administrador para apuntar una nueva cita', () => {
@@ -870,22 +868,11 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  if (action === 'pause-confirm') {
-    ui.confirmPaused = true;
-    if (ui.confirmFrame) {
-      cancelAnimationFrame(ui.confirmFrame);
-      ui.confirmFrame = null;
-    }
-    render();
-    return;
-  }
-
   if (action === 'finish-confirm') {
     if (ui.confirmTimer) { clearInterval(ui.confirmTimer); ui.confirmTimer = null; }
     if (ui.confirmFrame) { cancelAnimationFrame(ui.confirmFrame); ui.confirmFrame = null; }
     ui.confirmApptId = null;
     ui.confirmSeconds = 10;
-    ui.confirmPaused = false;
     ui.tab = 'citas';
     render();
     return;
