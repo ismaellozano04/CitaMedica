@@ -1631,7 +1631,7 @@ const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloud
        `}
 
        <details class="cloud-block cloud-collapse">
-         <summary class="cloud-title" style="cursor:pointer;">Añadir familia</summary>
+         <summary class="bold xs-text">Añadir familia</summary>
          <div class="xs-text muted">Crear una nueva, unirte con un código o aceptar una invitación.</div>
 
          <details class="cloud-collapse stack-details" data-section="createFamily" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
