@@ -4,7 +4,7 @@
       const {
         getState, ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION,
+        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS,
         esc, futureDateStr, normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
@@ -188,10 +188,10 @@ function renderGdprConsent() {
             <div>• Galenia es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
             <div>• La sincronización familiar es opcional: requiere cuenta, pertenencia a una familia y su frase de cifrado. Sin esa configuración, los datos permanecen en este dispositivo.</div>
           </div>
-          <div class="xs-text muted" style="line-height:1.48;">Galenia trata datos de salud, que la ley protege de forma especial. Si tienes menos de 14 años, una persona adulta de tu familia debe crear la cuenta y gestionar tus datos.</div>
+          <div class="xs-text muted" style="line-height:1.48;">Galenia trata datos de salud, que la ley protege de forma especial. Si tienes menos de ${MIN_AGE_YEARS} años, una persona adulta de tu familia debe crear la cuenta y gestionar tus datos.</div>
           <label class="check-row xs-text">
             <input id="gdprAgeConsentInput" type="checkbox" />
-            <span>Confirmo que tengo 14 años o más.</span>
+            <span>Confirmo que tengo ${MIN_AGE_YEARS} años o más.</span>
           </label>
           <label class="check-row xs-text">
             <input id="gdprTermsConsentInput" type="checkbox" />
@@ -2160,6 +2160,10 @@ function renderAjustesView() {
                 </button>
               `).join('')}
             </div>
+            <label class="check-row xs-text">
+              <input id="proTermsInput" type="checkbox" />
+              <span>Acepto los Términos de uso y las condiciones de la suscripción con renovación automática.</span>
+            </label>
             <button type="button" class="btn btn-primary btn-block" disabled>Disponible cuando se active Pro</button>
             <div class="xs-text muted pro-legal">Precios de ejemplo para diseñar la pantalla. Al activarse, la suscripción se renovará automáticamente y podrás cancelarla en los ajustes de tu tienda.</div>
             <div class="pro-legal-links">

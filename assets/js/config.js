@@ -18,6 +18,8 @@ const BACKUP_FORMAT = 'galenia-encrypted-backup';
 const DEBOUNCE_SAVE_MS = 2000;
 const PRIVACY_VERSION = 'v1.0';
 const TERMS_VERSION = 'v1.0';
+// Edad mínima global (la más alta de la UE por defecto en el RGPD). Si la app se lanza solo en España, puede bajar a 14.
+const MIN_AGE_YEARS = 16;
 
 
 const MEMBER_COLORS = [
@@ -138,6 +140,7 @@ const ICONS = {
     DEBOUNCE_SAVE_MS,
     PRIVACY_VERSION,
     TERMS_VERSION,
+    MIN_AGE_YEARS,
     MEMBER_COLORS,
     BLOOD_GROUPS,
     PREP_OPTIONS,

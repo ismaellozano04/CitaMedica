@@ -18,7 +18,7 @@
   const {
     APP_VERSION, STORAGE_KEY, CIPHER_KEY, META_KEY,
     CHANNEL_NAME, FAMILY_CODE_MIN, FAMILY_CODE_MAX, CLOUD_PASS_MIN, BACKUP_PASS_MIN, DEBOUNCE_SAVE_MS,
-    PRIVACY_VERSION, TERMS_VERSION,
+    PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS,
     MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS, CORE_SPECIALTIES, EXTRA_SPECIALTIES,
     TIME_SLOTS, MONTHS_ES, DAYS_SHORT, ICONS
   } = config;
@@ -367,7 +367,7 @@
         if (!state.gdprAccepted || !ui.cloudUser) return;
         if (state.gdprServerRecordedFor === ui.cloudUser.id) return;
         try {
-          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAgeConfirmedAt);
+          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAgeConfirmedAt, MIN_AGE_YEARS);
           state.gdprServerRecordedFor = ui.cloudUser.id;
           await saveState();
         } catch (error) {
@@ -715,7 +715,7 @@
 
       async function recordGdprConsent() {
         if (ui.cloudUser) {
-          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAgeConfirmedAt);
+          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAgeConfirmedAt, MIN_AGE_YEARS);
         }
       }
 

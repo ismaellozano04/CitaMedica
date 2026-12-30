@@ -17,7 +17,7 @@ function scrollWizardTop() {
       const {
         STORAGE_KEY, CIPHER_KEY, META_KEY, FAMILY_CODE_MIN, FAMILY_CODE_MAX,
         CLOUD_PASS_MIN, BACKUP_PASS_MIN, BACKUP_FORMAT, MEMBER_COLORS, CORE_SPECIALTIES, EXTRA_SPECIALTIES, ICONS,
-        PRIVACY_VERSION, TERMS_VERSION
+        PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS
       } = context.config;
       const {
         applyRemoteState, closeCipModal, closeDialog, closeEmergencyModal, closePinPrompt,
@@ -243,7 +243,7 @@ document.addEventListener('click', async (e) => {
   if (action === 'open-terms') {
     openDialog({
       title: 'Términos de uso',
-      body: 'Galenia es una herramienta de organización personal y familiar. No sustituye el criterio médico profesional. Eres responsable de los datos que introduces, incluidos los de las personas a tu cargo. Las personas menores de 14 años deben usar Galenia a través de una persona adulta responsable, que gestiona sus datos. Los términos completos están pendientes de revisión legal antes de publicar la app.'
+      body: `Galenia es una herramienta de organización personal y familiar. No sustituye el criterio médico profesional. Eres responsable de los datos que introduces, incluidos los de las personas a tu cargo. Las personas menores de ${MIN_AGE_YEARS} años deben usar Galenia a través de una persona adulta responsable, que gestiona sus datos. Los términos completos están pendientes de revisión legal antes de publicar la app.`
     });
     return;
   }
@@ -535,7 +535,7 @@ document.addEventListener('click', async (e) => {
     if (!ageConfirmed) {
       openDialog({
         title: 'Confirma tu edad',
-        body: 'Para usar Galenia necesitas tener al menos 14 años. Si tienes menos, una persona adulta de tu familia puede gestionar Galenia y tus datos por ti. Gracias por entenderlo.'
+        body: `Para usar Galenia necesitas tener al menos ${MIN_AGE_YEARS} años. Si tienes menos, una persona adulta de tu familia puede gestionar Galenia y tus datos por ti. Gracias por entenderlo.`
       });
       return;
     }
