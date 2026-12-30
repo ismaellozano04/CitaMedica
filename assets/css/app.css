@@ -1793,3 +1793,96 @@ button[data-action="del-med"]:hover,
 button[data-action="del-vac"]:hover {
   opacity: 0.85;
 }
+/* ---- Vista previa de Galenia Pro (solo diseño) ---- */
+.pro-tag, .pro-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  vertical-align: middle;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  white-space: nowrap;
+}
+.pro-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 10px;
+}
+.pro-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pro-benefits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+.pro-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pro-benefits li svg {
+  color: var(--primary);
+  flex: 0 0 auto;
+}
+.pro-plans {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pro-plan {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  text-align: left;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}
+.pro-plan.selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.pro-plan-radio {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+}
+.pro-plan.selected .pro-plan-radio {
+  border-color: var(--primary);
+  background: radial-gradient(circle, var(--primary) 0 5px, transparent 6px);
+}
+.pro-plan-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.pro-plan-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  white-space: nowrap;
+}
+.pro-legal {
+  line-height: 1.45;
+}

@@ -290,6 +290,8 @@
         accMembersOpen: state.members.length === 0,
         accSecurityOpen: false,
         accBackupOpen: false,
+        accProOpen: false,
+        proPlanPreview: 'anual',
         accPwaOpen: false,
         newMemberName: '',
         newMemberEmail: '',

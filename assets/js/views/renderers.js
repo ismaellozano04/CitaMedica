@@ -1638,6 +1638,51 @@ function renderAjustesView() {
 
       ${renderCloudAccessPanel()}
 
+      <!-- Galenia Pro: vista previa de diseño (sin cobros ni funciones activas) -->
+      <section class="card stack-md">
+        <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accProOpen" aria-expanded="${!!ui.accProOpen}">
+          <div class="row-wrap" style="min-width:0;">
+            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.shieldCheck}</span>
+            <div style="min-width:0;">
+              <div class="bold sm-text">Galenia Pro <span class="pro-tag">Vista previa</span></div>
+              <div class="xs-text muted">Planes de ejemplo. Todavía no se cobra nada</div>
+            </div>
+          </div>
+          <span class="accordion-chevron ${ui.accProOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
+        </button>
+        ${ui.accProOpen ? `
+          <div class="pro-preview">
+            <div class="pro-hero">
+              <div class="bold">Organiza la salud de tu familia sin límites</div>
+              <div class="xs-text muted">Propuesta de beneficios para la versión Pro. Estas funciones aún no están activas.</div>
+            </div>
+            <ul class="pro-benefits">
+              <li>${ICONS.check} Más de una familia y más de dos personas</li>
+              <li>${ICONS.check} Copias de seguridad cifradas automáticas</li>
+              <li>${ICONS.check} Soporte prioritario por correo</li>
+            </ul>
+            <div class="pro-plans" role="radiogroup" aria-label="Planes de ejemplo">
+              ${[
+                { id: 'mensual', name: 'Mensual', price: '3,99 €', per: '/mes', note: 'Cancela cuando quieras' },
+                { id: 'anual', name: 'Anual', price: '22,99 €', per: '/año', note: '1,92 €/mes · ahorras un 52 %', badge: 'Más elegido' }
+              ].map(plan => `
+                <button type="button" class="pro-plan ${ui.proPlanPreview === plan.id ? 'selected' : ''}" role="radio" aria-checked="${ui.proPlanPreview === plan.id}" data-action="pro-preview-plan" data-plan="${plan.id}">
+                  <span class="pro-plan-radio" aria-hidden="true"></span>
+                  <span class="pro-plan-text">
+                    <span class="bold sm-text">${plan.name} ${plan.badge ? `<span class="pro-badge">${plan.badge}</span>` : ''}</span>
+                    <span class="xs-text muted">${plan.note}</span>
+                  </span>
+                  <span class="pro-plan-price"><strong>${plan.price}</strong><span class="xs-text muted">${plan.per}</span></span>
+                </button>
+              `).join('')}
+            </div>
+            <button type="button" class="btn btn-primary btn-block" disabled>Disponible cuando se active Pro</button>
+            <div class="xs-text muted pro-legal">Precios de ejemplo para diseñar la pantalla. Al activarse, la suscripción se renovará automáticamente y podrás cancelarla en los ajustes de tu tienda.</div>
+          </div>
+        ` : ''}
+      </section>
+
+
       <!-- Centros, plantas y médicos guardados (mismo diseño que el resto de secciones) -->
       <div class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accCentersOpen" aria-expanded="${ui.accCentersOpen}">

@@ -240,6 +240,12 @@ document.addEventListener('click', async (e) => {
     });
     return;
   }
+  if (action === 'pro-preview-plan') {
+    ui.proPlanPreview = target.dataset.plan;
+    render();
+    return;
+  }
+
   if (action === 'cloud-retry-open') {
     ui.cloudAutoOpenFailed = false;
     ui.cloudError = '';
