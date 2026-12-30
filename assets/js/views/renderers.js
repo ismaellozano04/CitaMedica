@@ -1932,8 +1932,8 @@ function renderAjustesView() {
               </div>
             `).join('')}
 
-            <div class="stack-sm" style="padding-top:12px;border-top:1px solid var(--border);">
-              <span class="field-label">Añadir nuevo familiar</span>
+            <details class="stack-sm" style="padding-top:12px;border-top:1px solid var(--border);">
+              <summary class="field-label" style="cursor:pointer;">Añadir nuevo familiar</summary>
               <div class="datetime-row">
                 <input id="newMemberNameInput" class="input-box" type="text" placeholder="Nombre (ej. Sofía)" value="${esc(ui.newMemberName)}" aria-label="Nombre del familiar" />
                 <select id="newMemberBloodSelect" class="select-box" aria-label="Grupo sanguíneo">
@@ -1952,7 +1952,7 @@ function renderAjustesView() {
                 </div>
                 <button type="button" class="btn btn-primary btn-sm btn-block" data-action="add-member">+ Añadir familiar</button>
               </div>
-            </div>
+            </details>
           </div>
         ` : ''}
       </div>

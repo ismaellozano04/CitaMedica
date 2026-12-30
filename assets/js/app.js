@@ -9,10 +9,11 @@
     return rest;
   };
   // Al recibir datos de la familia se conserva la tarjeta local de cada miembro (cruce por id).
+  const accountKey = () => ((ui.cloudUser && ui.cloudUser.email) || 'sin-cuenta').toLowerCase();
   const withLocalHealthCards = (remoteData, localState) => {
     if (!remoteData || !Array.isArray(remoteData.members)) return remoteData;
-    // Tarjetas sanitarias: solo en este dispositivo. Se recuerdan por persona aunque cambies de familia.
-    const cards = new Map(Object.entries(localState.localHealthCards || {}));
+    // Tarjetas sanitarias: solo en este dispositivo, guardadas por correo de la cuenta.
+    const cards = new Map(Object.entries((localState.localHealthCards || {})[accountKey()] || {}));
     (localState.members || []).forEach(m => { if (m.healthCard) cards.set(m.id, m.healthCard); });
     return { ...remoteData, members: remoteData.members.map(m => (cards.get(m.id) ? { ...m, healthCard: cards.get(m.id) } : m)) };
   };
@@ -697,7 +698,10 @@
       function clearFamilyContentLocally() {
         forgetFamilyKey(state.activeFamilyId);
         const keptCards = Object.assign({}, state.localHealthCards || {});
-        (state.members || []).forEach(m => { if (m.healthCard) keptCards[m.id] = m.healthCard; });
+        const key = accountKey();
+        const mine = Object.assign({}, keptCards[key] || {});
+        (state.members || []).forEach(m => { if (m.healthCard) mine[m.id] = m.healthCard; });
+        keptCards[key] = mine;
         state.localHealthCards = keptCards;
         state.members = [];
         state.appointments = [];
