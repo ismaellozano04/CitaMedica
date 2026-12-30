@@ -2383,7 +2383,7 @@
           syncReminders();
           const root = document.getElementById('app');
           if (!root) return;
-          if (!state.gdprAccepted) {
+          if (!state.gdprAccepted || !state.gdprAdultConfirmedAt) {
             root.innerHTML = renderGdprConsent();
             return;
           }

@@ -240,6 +240,14 @@ document.addEventListener('click', async (e) => {
     });
     return;
   }
+  if (action === 'open-terms') {
+    openDialog({
+      title: 'Términos de uso',
+      body: 'Galenia es una herramienta de organización personal y familiar. No sustituye el criterio médico profesional. Eres responsable de los datos que introduces, incluidos los de las personas a tu cargo. Solo puede usarla una persona mayor de 18 años. Los términos completos están pendientes de revisión legal antes de publicar la app.'
+    });
+    return;
+  }
+
   if (action === 'pro-preview-plan') {
     ui.proPlanPreview = target.dataset.plan;
     render();
@@ -523,6 +531,14 @@ document.addEventListener('click', async (e) => {
   if (action === 'accept-gdpr') {
     const termsAccepted = document.getElementById('gdprTermsConsentInput')?.checked;
     const healthAccepted = document.getElementById('gdprHealthConsentInput')?.checked;
+    const adultConfirmed = document.getElementById('gdprAgeConsentInput')?.checked;
+    if (!adultConfirmed) {
+      openDialog({
+        title: 'Solo para mayores de edad',
+        body: 'Galenia solo puede usarse si eres mayor de 18 años. Si no lo eres, no continúes; pide a una persona adulta que gestione la app.'
+      });
+      return;
+    }
     if (!termsAccepted || !healthAccepted) {
       openDialog({
         title: 'Aceptación obligatoria',
@@ -533,6 +549,7 @@ document.addEventListener('click', async (e) => {
     const acceptedAt = new Date().toISOString();
     state.gdprAccepted = true;
     state.gdprAcceptedAt = acceptedAt;
+    state.gdprAdultConfirmedAt = acceptedAt;
     state.gdprPrivacyVersion = PRIVACY_VERSION;
     state.gdprTermsVersion = TERMS_VERSION;
     addAudit('Uso local de Galenia aceptado');

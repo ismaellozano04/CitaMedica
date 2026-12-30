@@ -1886,3 +1886,12 @@ button[data-action="del-vac"]:hover {
 .pro-legal {
   line-height: 1.45;
 }
+
+.pro-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  padding-top: 4px;
+}
