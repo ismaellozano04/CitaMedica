@@ -699,7 +699,7 @@
 
       async function recordGdprConsent() {
         if (ui.cloudUser) {
-          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION);
+          await familyCloud.recordConsent(PRIVACY_VERSION, TERMS_VERSION, !!state.gdprAdultConfirmedAt);
         }
       }
 
