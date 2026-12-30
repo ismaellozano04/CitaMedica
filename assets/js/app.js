@@ -25,7 +25,7 @@
   const { safeGetStorage, safeSetStorage, safeRemoveStorage, loadMeta, saveMeta } = storage;
   const { saveBlob, shareText } = platform;
   const {
-    generateRandomFamilyCode, generateRecoveryCode, resetDeviceKey, encryptWithDeviceKey,
+    generateRandomFamilyCode, generateRecoveryCode, generateLongRecoveryCode, resetDeviceKey, encryptWithDeviceKey,
     decryptWithDeviceKey, sha256Hex, randomSaltHex, hashSecretWithSalt, verifySecretHash, encryptPayload, decryptPayload
   } = security;
   const {
@@ -319,6 +319,8 @@
         backupConfirmPassphrase: '',
         cloudPassphrase: '',
         cloudShowPassphrase: false,
+        cloudRecoveryCode: '',
+        cloudRecoverOpen: false,
         cloudMembers: [],
         cloudSections: {},
         cloudLastJoinCode: '',
@@ -624,6 +626,12 @@
           ? `Familia «${family.name}» creada vacía. La otra familia conserva sus datos por separado.`
           : `Familia «${family.name}» creada con los datos locales confirmados. Guarda su contraseña de la familia en un lugar seguro.`;
         ui.syncStatusText = 'Sincronizado · revisión 1';
+        try {
+          await createRecoveryCode();
+        } catch (error) {
+          console.error('Galenia no pudo crear la clave de recuperación.', error);
+          ui.cloudError = 'La familia se creó, pero no se pudo generar la clave de recuperación. Créala desde Seguridad.';
+        }
         await refreshCloudFamilies();
         applyingFamilySnapshot = true;
         try {
@@ -758,14 +766,30 @@
         ui.cloudMessage = 'Invitación cancelada.';
       }
 
+      async function createRecoveryCode() {
+        const code = generateLongRecoveryCode();
+        await familyCloud.saveRecoveryEnvelope(code);
+        ui.cloudRecoveryCode = code;
+        ui.cloudMessage = 'Clave de recuperación creada. Guárdala en papel: se muestra solo ahora.';
+        return code;
+      }
+
+      async function recoverFamilyWithCode(familyId, recoveryCode) {
+        const passphrase = await familyCloud.recoverPassphrase(familyId, recoveryCode);
+        ui.cloudRecoverOpen = false;
+        await openCloudFamily(familyId, passphrase);
+        ui.cloudMessage = 'Familia recuperada con la clave de recuperación. Se ha guardado en este dispositivo.';
+      }
+
       async function changeFamilyPassphrase(newPassphrase) {
         await familyCloud.changePassphrase(newPassphrase, state);
+        ui.cloudRecoveryCode = '';
         familyDirty = false;
         ui.cloudPassphrase = newPassphrase.trim();
         rememberFamilyKey(state.activeFamilyId, newPassphrase.trim());
         ui.cloudShowPassphrase = false;
         ui.syncStatusText = `Sincronizado · revisión ${familyCloud.getActiveFamily().revision}`;
-        ui.cloudMessage = 'Contraseña de la familia cambiada. Comparte la contraseña nueva solo con quien deba seguir dentro.';
+        ui.cloudMessage = 'Contraseña de la familia cambiada. La clave de recuperación anterior ya no sirve: crea una nueva. Comparte la contraseña nueva solo con quien deba seguir dentro.';
       }
 
       async function createCloudJoinCode() {
@@ -2475,7 +2499,7 @@
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
           areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
           randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
-          acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+          acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,

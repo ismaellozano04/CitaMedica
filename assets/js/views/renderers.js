@@ -1496,6 +1496,18 @@ function renderCloudAccessPanel(forceOpen = false) {
              <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-generate-join-code" ${ui.cloudBusy ? 'disabled' : ''}>${ui.cloudLastJoinCode ? 'Generar código nuevo' : 'Generar código'}</button>
            </div>
 
+           <div class="cloud-block cloud-form">
+             <div class="cloud-title">Clave de recuperación</div>
+             <div class="xs-text muted">Sirve para abrir la familia en un dispositivo nuevo si olvidas la contraseña de la familia. Se muestra una sola vez: guárdala en papel. Galenia no la conserva.</div>
+             ${ui.cloudRecoveryCode ? `
+               <code class="cloud-code">${esc(ui.cloudRecoveryCode)}</code>
+               <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudRecoveryCode)}">Copiar clave</button>
+               <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-hide-recovery-code">Ya la he guardado</button>
+             ` : `
+               <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-create-recovery" ${ui.cloudBusy ? 'disabled' : ''}>Crear clave de recuperación nueva</button>
+             `}
+           </div>
+
            <form id="cloudChangePassphraseForm" class="cloud-block cloud-form">
              <div class="cloud-title">Seguridad</div>
              <div class="xs-text muted">Cambiar la contraseña cifra otra vez los datos. Úsalo si alguien ya no debe leer la familia.</div>
@@ -1541,6 +1553,20 @@ function renderCloudAccessPanel(forceOpen = false) {
            `}
            <button type="submit" class="btn btn-primary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>${selectedHasKey ? 'Abrir familia' : 'Abrir con la contraseña'}</button>
          </form>
+         ${!selectedHasKey ? `
+           <div class="cloud-block cloud-form">
+             <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-toggle-recover">${ui.cloudRecoverOpen ? 'Cancelar' : 'No recuerdo la contraseña'}</button>
+             ${ui.cloudRecoverOpen ? `
+               <form id="cloudRecoverForm" class="cloud-form">
+                 <div class="field">
+                   <label class="field-label" for="cloudRecoveryCodeInput">Clave de recuperación (REC-XXXX-XXXX-XXXX-XXXX)</label>
+                   <input id="cloudRecoveryCodeInput" class="input-box bold" type="text" autocomplete="off" style="text-transform:uppercase;letter-spacing:0.06em;" required />
+                 </div>
+                 <button type="submit" class="btn btn-primary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Abrir con la clave de recuperación</button>
+               </form>
+             ` : ''}
+           </div>
+         ` : ''}
        ` : `
          <div class="cloud-block">
            <div class="cloud-title">Sin familias todavía</div>

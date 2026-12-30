@@ -301,6 +301,42 @@
     }
 
     // Recifra el estado completo con la nueva frase. Los demás miembros deberán abrir la familia con ella.
+    async function saveRecoveryEnvelope(recoveryCode) {
+      requireActiveFamily();
+      if (role !== 'owner') throw new Error('Solo quien creó la familia puede crear la clave de recuperación.');
+      const envelope = await security.encryptPayload(activePassphrase, recoveryCode);
+      const { error } = await client.rpc('set_family_recovery_envelope', {
+        p_family_id: activeFamilyId,
+        p_envelope: envelope
+      });
+      if (error) throw error;
+    }
+
+    async function clearRecoveryEnvelope() {
+      const { error } = await client.rpc('set_family_recovery_envelope', {
+        p_family_id: activeFamilyId,
+        p_envelope: null
+      });
+      if (error) throw error;
+    }
+
+    async function recoverPassphrase(familyId, recoveryCode) {
+      requireClient();
+      const { data, error } = await client.from('families')
+        .select('recovery_envelope')
+        .eq('id', familyId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data || !data.recovery_envelope) {
+        throw new Error('Esta familia no tiene clave de recuperación. Pide al administrador que cree una nueva.');
+      }
+      try {
+        return (await security.decryptPayload(data.recovery_envelope, recoveryCode.trim())).trim();
+      } catch (err) {
+        throw new Error('La clave de recuperación no es correcta.');
+      }
+    }
+
     async function changePassphrase(newPassphrase, state) {
       requireActiveFamily();
       if (role !== 'owner') throw new Error('Solo quien creó la familia puede cambiar la contraseña de la familia.');
@@ -317,6 +353,8 @@
       if (error) throw error;
       revision = Number(data);
       activePassphrase = cleanPassphrase;
+      // La clave de recuperación anterior apuntaba a la contraseña vieja: se retira.
+      await clearRecoveryEnvelope();
       return revision;
     }
 
@@ -382,7 +420,9 @@
       listPendingInvites,
       removeMember,
       cancelInvite,
-      changePassphrase
+      changePassphrase,
+      saveRecoveryEnvelope,
+      recoverPassphrase
     });
   }
 

@@ -29,7 +29,7 @@ function scrollWizardTop() {
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
         safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         resetAppLockTimer,
-        acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+        acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
@@ -248,6 +248,21 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'cloud-create-recovery') {
+    await runCloudAction(() => createRecoveryCode());
+    return;
+  }
+  if (action === 'cloud-hide-recovery-code') {
+    ui.cloudRecoveryCode = '';
+    render();
+    return;
+  }
+  if (action === 'cloud-toggle-recover') {
+    ui.cloudRecoverOpen = !ui.cloudRecoverOpen;
+    ui.cloudError = '';
+    render();
+    return;
+  }
   if (action === 'cloud-open-delete-family') {
     ui.cloudDeleteOpen = true;
     ui.cloudError = '';
@@ -2096,6 +2111,19 @@ document.addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = document.getElementById('cloudJoinCodeInput')?.value || '';
     await runCloudAction(() => joinCloudFamilyWithCode(code));
+    return;
+  }
+
+  if (e.target.id === 'cloudRecoverForm') {
+    e.preventDefault();
+    const familyId = document.getElementById('cloudFamilySelect')?.value || '';
+    const recoveryCode = (document.getElementById('cloudRecoveryCodeInput')?.value || '').trim().toUpperCase();
+    if (!familyId || !recoveryCode) {
+      ui.cloudError = 'Escribe la clave de recuperación de esta familia.';
+      render();
+      return;
+    }
+    await runCloudAction(() => recoverFamilyWithCode(familyId, recoveryCode));
     return;
   }
 
