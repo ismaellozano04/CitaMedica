@@ -2348,7 +2348,7 @@
         getState: () => state,
         ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, esc, futureDateStr,
+        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS, esc, futureDateStr,
         normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
