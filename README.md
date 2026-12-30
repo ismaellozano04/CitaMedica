@@ -37,7 +37,7 @@ npx cap open android
 
 En un Mac, ejecuta `npm run cap:add:ios`, `npm run cap:sync` y `npx cap open ios`. La sincronización instala en iOS el manifiesto de privacidad requerido por el plugin de archivos. El selector de archivos del navegador integrado se utiliza para restaurar copias en ambos sistemas.
 
-El identificador `com.example.galenia` es provisional: cámbialo por uno propio antes de generar y firmar las aplicaciones. El favicon usa el icono de corazón con pulso de `assets/img/galenia.svg`; los iconos de instalación de Android/iOS aún deben generarse y probarse. La sincronización remota no viene configurada: hasta completar la configuración de Supabase descrita abajo, cada dispositivo conserva sus propios datos. Empaquetar el mismo código no sincroniza la información entre teléfonos.
+El identificador de la app es `es.galenia.app`. No se puede cambiar después de publicar. Si existe la carpeta `android/` con el identificador antiguo, bórrala y vuelve a generarla con `npm run cap:add:android`, porque se crea a partir de `capacitor.config.json`. El favicon usa el icono de corazón con pulso de `assets/img/galenia.svg`; los iconos de instalación de Android/iOS aún deben generarse y probarse. La sincronización remota no viene configurada: hasta completar la configuración de Supabase descrita abajo, cada dispositivo conserva sus propios datos. Empaquetar el mismo código no sincroniza la información entre teléfonos.
 
 El guardado local requiere cifrado disponible. Si el navegador no puede cifrar y guardar los datos, Galenia bloquea el guardado y avisa; no guarda nuevos datos médicos sin cifrar.
 
