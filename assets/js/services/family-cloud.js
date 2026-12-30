@@ -12,7 +12,7 @@
     function requireActiveFamily() {
       requireClient();
       if (!activeFamilyId || !activePassphrase) {
-        throw new Error('Abre una familia e introduce su frase de cifrado.');
+        throw new Error('Abre una familia e introduce su contraseña de la familia.');
       }
     }
 
@@ -57,7 +57,7 @@
       try {
         value = JSON.parse(await security.decryptPayload(envelope, passphrase));
       } catch (error) {
-        throw new Error('No se pudo descifrar la familia. Comprueba su frase de cifrado.');
+        throw new Error('No se pudo descifrar la familia. Comprueba su contraseña de la familia.');
       }
       return validateFamilyData(value);
     }
@@ -97,7 +97,7 @@
         throw new Error('El nombre de la familia debe tener entre 1 y 80 caracteres.');
       }
       if (cleanPassphrase.length < 16) {
-        throw new Error('Usa una frase de cifrado de al menos 16 caracteres.');
+        throw new Error('Usa una contraseña de la familia de al menos 16 caracteres.');
       }
       const cipherPayload = await encrypt(packState(state), cleanPassphrase);
       const { data, error } = await client.rpc('create_family_with_vault', {
@@ -116,7 +116,7 @@
       requireClient();
       const cleanPassphrase = passphrase.trim();
       if (cleanPassphrase.length < 16) {
-        throw new Error('Introduce la frase de cifrado de esta familia (mínimo 16 caracteres).');
+        throw new Error('Introduce la contraseña de la familia de esta familia (mínimo 16 caracteres).');
       }
       const { data, error } = await client
         .from('family_vaults')
@@ -303,10 +303,10 @@
     // Recifra el estado completo con la nueva frase. Los demás miembros deberán abrir la familia con ella.
     async function changePassphrase(newPassphrase, state) {
       requireActiveFamily();
-      if (role !== 'owner') throw new Error('Solo quien creó la familia puede cambiar la frase de cifrado.');
+      if (role !== 'owner') throw new Error('Solo quien creó la familia puede cambiar la contraseña de la familia.');
       const cleanPassphrase = newPassphrase.trim();
       if (cleanPassphrase.length < 16) {
-        throw new Error('Usa una frase de cifrado de al menos 16 caracteres.');
+        throw new Error('Usa una contraseña de la familia de al menos 16 caracteres.');
       }
       const cipherPayload = await encrypt(packState(state), cleanPassphrase);
       const { data, error } = await client.rpc('save_family_vault', {

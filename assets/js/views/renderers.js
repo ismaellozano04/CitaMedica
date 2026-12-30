@@ -106,7 +106,7 @@ function renderPrivacyPolicy() {
 
       <section>
         <h3>Servicios remotos y copias anteriores</h3>
-        <p>La sincronización familiar es opcional y requiere una cuenta autenticada, una invitación o creación explícita del espacio y una frase de cifrado. Galenia cifra la bóveda en el dispositivo antes de enviarla al proyecto Supabase configurado; la URL, el nombre de familia, correos de invitación, identificadores de cuenta y metadatos de acceso no están dentro de esa bóveda cifrada. Las invitaciones no se envían automáticamente por correo: el administrador comparte el código de invitación y la frase de cifrado por canales separados. El borrado remoto de una familia todavía no está disponible desde la app.</p>
+        <p>La sincronización familiar es opcional y requiere una cuenta autenticada, una invitación o creación explícita del espacio y una contraseña de la familia. Galenia cifra la bóveda en el dispositivo antes de enviarla al proyecto Supabase configurado; la URL, el nombre de familia, correos de invitación, identificadores de cuenta y metadatos de acceso no están dentro de esa bóveda cifrada. Las invitaciones no se envían automáticamente por correo: el administrador comparte el código de invitación y la contraseña de la familia por canales separados. El borrado remoto de una familia todavía no está disponible desde la app.</p>
       </section>
 
       <section>
@@ -186,7 +186,7 @@ function renderGdprConsent() {
             <div>• Por defecto, los datos de salud se guardan cifrados en este dispositivo. Si configuras una cuenta y una familia compartida, Galenia puede sincronizar una bóveda cifrada en Supabase con tu autorización.</div>
             <div>• <strong>PIN de administrador opcional (6 dígitos):</strong> Protege acciones delicadas y puede bloquear la pantalla al abrir Galenia o tras inactividad. Incluye una clave de recuperación.</div>
             <div>• Galenia es una herramienta organizativa; no sustituye el criterio médico profesional. Confirma la información y guarda copias cifradas: sin una copia válida y su frase secreta, los datos pueden no recuperarse.</div>
-            <div>• La sincronización familiar es opcional: requiere cuenta, pertenencia a una familia y su frase de cifrado. Sin esa configuración, los datos permanecen en este dispositivo.</div>
+            <div>• La sincronización familiar es opcional: requiere cuenta, pertenencia a una familia y su contraseña de la familia. Sin esa configuración, los datos permanecen en este dispositivo.</div>
           </div>
           <div class="xs-text muted" style="line-height:1.48;">Galenia trata datos de salud, que la ley protege de forma especial. Si tienes menos de ${MIN_AGE_YEARS} años, una persona adulta de tu familia debe crear la cuenta y gestionar tus datos.</div>
           <label class="check-row xs-text">
@@ -1409,6 +1409,23 @@ function renderCloudAccessPanel(forceOpen = false) {
              ${cloudRolePillHTML(ui.cloudActiveRole)}
            </div>
 
+           ${isOwner && ui.cloudDeleteOpen ? `
+             <form id="cloudDeleteFamilyForm" class="cloud-block cloud-form danger-block" role="alertdialog" aria-labelledby="cloudDeleteTitle">
+               <div id="cloudDeleteTitle" class="cloud-title">Eliminar esta familia</div>
+               <div class="xs-text muted">Se borrará la familia para todas las personas que la forman. Perderán el acceso, y sus datos de la familia se quitarán de este dispositivo. No se puede deshacer.</div>
+               <div class="field">
+                 <label class="field-label" for="cloudDeletePassInput">Contraseña de la familia</label>
+                 <input id="cloudDeletePassInput" class="input-box" type="password" autocomplete="off" required />
+               </div>
+               <label class="check-row xs-text">
+                 <input id="cloudDeleteConfirmInput" type="checkbox" required />
+                 <span>Entiendo que se eliminarán todas las personas y citas de esta familia.</span>
+               </label>
+               <button type="submit" class="btn btn-danger-solid btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar familia definitivamente</button>
+               <button type="button" class="btn btn-secondary btn-block" data-action="cloud-close-delete-family">Cancelar</button>
+             </form>
+           ` : ''}
+
            ${ui.cloudActiveRole === 'viewer' ? `
              <div class="readonly-banner xs-text" role="note">Solo puedes ver esta familia. Los cambios los hace una persona adulta; aquí verás lo que vayan añadiendo.</div>
            ` : ''}
@@ -1418,6 +1435,9 @@ function renderCloudAccessPanel(forceOpen = false) {
              ${ui.cloudActiveRole !== 'owner' ? `
                <button type="button" class="btn btn-danger-soft btn-sm" data-action="leave-family">Salir de esta familia</button>
              ` : ''}
+             ${isOwner ? `
+               <button type="button" class="btn btn-danger-soft btn-sm" data-action="cloud-open-delete-family" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar familia</button>
+             ` : ''}
            </div>
            <div class="xs-text muted">Sincronizar sube tus cambios cifrados y trae los de otros dispositivos. Salir de la familia retira tu acceso y sus datos de este dispositivo.</div>
 
@@ -1425,7 +1445,7 @@ function renderCloudAccessPanel(forceOpen = false) {
              <div class="cloud-subblock">
                <label class="check-row xs-text" style="cursor:pointer;">
                  <input type="checkbox" data-action="cloud-toggle-passphrase-view" ${ui.cloudShowPassphrase ? 'checked' : ''} />
-                 <span>Mostrar frase de cifrado (pide el PIN de administrador)</span>
+                 <span>Mostrar contraseña de la familia (pide el PIN de administrador)</span>
                </label>
                ${ui.cloudShowPassphrase ? `<code class="cloud-code">${esc(ui.cloudPassphrase)}</code>` : ''}
                <div class="xs-text muted">Se guarda cifrada en este dispositivo para no pedirla cada vez. Galenia no puede recuperarla: guárdala en un lugar seguro.</div>
@@ -1462,13 +1482,13 @@ function renderCloudAccessPanel(forceOpen = false) {
                </div>
              `).join('')}
            ` : ''}
-           <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la frase de cifrado si ya no debe leer la familia.</div>
+           <div class="xs-text muted">Quitar a alguien no borra lo que ya tenga en su dispositivo: cambia la contraseña de la familia si ya no debe leer la familia.</div>
          </div>
 
          ${isOwner ? `
            <div class="cloud-block">
              <div class="cloud-title">Código para unirse</div>
-             <div class="xs-text muted">Quien tenga este código puede unirse, pero necesita la frase de cifrado para abrir la familia.</div>
+             <div class="xs-text muted">Quien tenga este código puede unirse, pero necesita la contraseña de la familia para abrir la familia.</div>
              ${ui.cloudLastJoinCode ? `
                <code class="cloud-code">${esc(ui.cloudLastJoinCode)}</code>
                <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudLastJoinCode)}">Copiar código</button>
@@ -1478,19 +1498,19 @@ function renderCloudAccessPanel(forceOpen = false) {
 
            <form id="cloudChangePassphraseForm" class="cloud-block cloud-form">
              <div class="cloud-title">Seguridad</div>
-             <div class="xs-text muted">Cambiar la frase cifra otra vez los datos. Úsalo si alguien ya no debe leer la familia.</div>
+             <div class="xs-text muted">Cambiar la contraseña cifra otra vez los datos. Úsalo si alguien ya no debe leer la familia.</div>
              <details class="stack-details">
-               <summary class="bold xs-text" style="cursor:pointer;">Cambiar frase de cifrado</summary>
-               <div class="xs-text muted">Los demás miembros tendrán que abrir la familia con la frase nueva.</div>
+               <summary class="bold xs-text" style="cursor:pointer;">Cambiar contraseña de la familia</summary>
+               <div class="xs-text muted">Los demás miembros tendrán que abrir la familia con la contraseña nueva.</div>
                <div class="field">
-                 <label class="field-label" for="cloudChangePassInput">Frase nueva (mínimo 16 caracteres)</label>
+                 <label class="field-label" for="cloudChangePassInput">Contraseña nueva (mínimo 16 caracteres)</label>
                  <input id="cloudChangePassInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
                </div>
                <div class="field">
-                 <label class="field-label" for="cloudChangePassConfirmInput">Repite la frase nueva</label>
+                 <label class="field-label" for="cloudChangePassConfirmInput">Repite la contraseña nueva</label>
                  <input id="cloudChangePassConfirmInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
                </div>
-               <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar frase</button>
+               <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar contraseña</button>
              </details>
            </form>
          ` : ''}
@@ -1499,7 +1519,7 @@ function renderCloudAccessPanel(forceOpen = false) {
        ${ui.cloudFamilies.length ? `
          <form id="cloudUnlockForm" class="cloud-block cloud-form">
            <div class="cloud-title">Mis familias</div>
-           <div class="xs-text muted">Una cuenta puede pertenecer a varias familias. Cada una se abre con su propia frase.</div>
+           <div class="xs-text muted">Una cuenta puede pertenecer a varias familias. Cada una se abre con su propia contraseña.</div>
            <div class="field">
              <label class="field-label" for="cloudFamilySelect">Familia</label>
              <select id="cloudFamilySelect" class="input-box" required>
@@ -1511,10 +1531,10 @@ function renderCloudAccessPanel(forceOpen = false) {
              </select>
            </div>
            ${selectedHasKey ? `
-             <div class="xs-text muted">Esta familia ya está guardada cifrada en este dispositivo: se abre sin frase.</div>
+             <div class="xs-text muted">Esta familia ya está guardada cifrada en este dispositivo: se abre sin contraseña.</div>
            ` : `
              <div class="field">
-               <label class="field-label" for="cloudUnlockPassphraseInput">Frase de cifrado de esta familia</label>
+               <label class="field-label" for="cloudUnlockPassphraseInput">Contraseña de la familia de esta familia</label>
                <input id="cloudUnlockPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="current-password" required />
              </div>
              <div class="xs-text muted">Solo la pides la primera vez en este dispositivo. No se envía a Supabase.</div>
@@ -1541,11 +1561,11 @@ function renderCloudAccessPanel(forceOpen = false) {
                <input id="cloudFamilyNameInput" class="input-box" type="text" maxlength="80" required />
              </div>
              <div class="field">
-               <label class="field-label" for="cloudNewFamilyPassphraseInput">Frase de cifrado nueva (mínimo 16 caracteres)</label>
+               <label class="field-label" for="cloudNewFamilyPassphraseInput">Contraseña de la familia nueva (mínimo 16 caracteres)</label>
                <input id="cloudNewFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
              </div>
              <div class="field">
-               <label class="field-label" for="cloudConfirmFamilyPassphraseInput">Repite la frase de cifrado</label>
+               <label class="field-label" for="cloudConfirmFamilyPassphraseInput">Repite la contraseña de la familia</label>
                <input id="cloudConfirmFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
              </div>
              <label class="check-row xs-text">
@@ -1556,7 +1576,7 @@ function renderCloudAccessPanel(forceOpen = false) {
                <input id="cloudCreateConsentInput" type="checkbox" required />
                <span>${state.activeFamilyId
                  ? 'Confirmo que quiero crear un espacio nuevo vacío; no se copiarán los datos de la familia abierta.'
-                 : 'Confirmo que quiero subir a Supabase los datos locales actuales, cifrados con esta frase.'}</span>
+                 : 'Confirmo que quiero subir a Supabase los datos locales actuales, cifrados con esta contraseña.'}</span>
              </label>
              <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy || cannotCreateFamily ? 'disabled' : ''}>${state.activeFamilyId ? 'Crear familia vacía' : 'Crear familia y sincronizar estos datos'}</button>
            </form>
@@ -1581,7 +1601,7 @@ function renderCloudAccessPanel(forceOpen = false) {
                <input id="cloudInviteTokenInput" class="input-box" type="text" inputmode="text" autocomplete="off" required />
              </div>
              <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Aceptar invitación</button>
-             <div class="xs-text muted">Debes entrar con el correo al que se envió la invitación. Después necesitarás la frase de cifrado que te comparta el administrador.</div>
+             <div class="xs-text muted">Debes entrar con el correo al que se envió la invitación. Después necesitarás la contraseña de la familia que te comparta el administrador.</div>
            </form>
          </details>
        </div>
@@ -1600,7 +1620,7 @@ function renderCloudAccessPanel(forceOpen = false) {
                <option value="viewer">Niño o niña: solo ver</option>
              </select>
            </div>
-           <div class="xs-text muted">Quien solo ve no puede añadir, cambiar ni borrar citas. Los menores de 14 años no tienen cuenta propia: los gestiona una persona adulta. La frase de cifrado nunca va en el correo.</div>
+           <div class="xs-text muted">Quien solo ve no puede añadir, cambiar ni borrar citas. Los menores de 14 años no tienen cuenta propia: los gestiona una persona adulta. La contraseña de la familia nunca va en el correo.</div>
            <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
            ${ui.cloudLastInviteToken ? `
              <button type="button" class="btn btn-primary btn-sm btn-block" data-action="open-invite-mail">Abrir correo con la invitación</button>
@@ -1627,8 +1647,8 @@ function renderCloudGate() {
        <div class="stack-xs">
          <h1 style="margin:0;font-size:1.35rem;">${ui.cloudAutoOpening ? 'Abriendo tu familia…' : 'Tu espacio familiar'}</h1>
          <p class="sm-text muted" style="margin:0;">${state.familyKeys?.[state.activeFamilyId]
-           ? 'Se abre sola con la frase guardada cifrada en este dispositivo.'
-           : 'Esta familia aún no está abierta en este dispositivo. Introduce su frase de cifrado una sola vez.'}</p>
+           ? 'Se abre sola con la contraseña guardada cifrada en este dispositivo.'
+           : 'Esta familia aún no está abierta en este dispositivo. Introduce su contraseña de la familia una sola vez.'}</p>
          ${ui.cloudAutoOpenFailed && state.familyKeys?.[state.activeFamilyId] ? `
            <button type="button" class="btn btn-primary btn-sm" data-action="cloud-retry-open" style="align-self:flex-start;">Reintentar</button>
          ` : ''}
@@ -2037,7 +2057,7 @@ function renderAjustesView() {
                   <input id="backupPassphraseInput" class="input-box" type="password" minlength="${BACKUP_PASS_MIN}" autocomplete="new-password" value="${esc(ui.backupPassphrase || '')}" />
                 </div>
                 <div class="field">
-                  <label class="field-label xs-text" for="backupConfirmPassphraseInput">Repite la frase para exportar</label>
+                  <label class="field-label xs-text" for="backupConfirmPassphraseInput">Repite la contraseña para exportar</label>
                   <input id="backupConfirmPassphraseInput" class="input-box" type="password" minlength="${BACKUP_PASS_MIN}" autocomplete="new-password" value="${esc(ui.backupConfirmPassphrase || '')}" />
                 </div>
               </div>

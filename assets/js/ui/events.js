@@ -248,6 +248,19 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'cloud-open-delete-family') {
+    ui.cloudDeleteOpen = true;
+    ui.cloudError = '';
+    render();
+    return;
+  }
+
+  if (action === 'cloud-close-delete-family') {
+    ui.cloudDeleteOpen = false;
+    render();
+    return;
+  }
+
   if (action === 'pro-preview-plan') {
     ui.proPlanPreview = target.dataset.plan;
     render();
@@ -302,12 +315,12 @@ document.addEventListener('click', async (e) => {
       return;
     }
     if (!state.adminPinHash || !state.adminPinSalt) {
-      openDialog({ title: 'Falta el PIN de administrador', body: 'Para ver la frase de cifrado, primero crea un PIN de administrador de 6 dígitos en Ajustes → Seguridad.' });
+      openDialog({ title: 'Falta el PIN de administrador', body: 'Para ver la contraseña de la familia, primero crea un PIN de administrador de 6 dígitos en Ajustes → Seguridad.' });
       render();
       return;
     }
     render();
-    requireAdminAuth('Mostrar frase de cifrado', 'Introduce tu PIN de administrador para ver la frase de esta familia.', () => {
+    requireAdminAuth('Mostrar contraseña de la familia', 'Introduce tu PIN de administrador para ver la contraseña de esta familia.', () => {
       ui.cloudShowPassphrase = true;
       render();
     });
@@ -322,7 +335,7 @@ document.addEventListener('click', async (e) => {
       `Código de invitación: ${ui.cloudLastInviteToken}`,
       '',
       'Abre Galenia, inicia sesión con este correo y usa «Aceptar invitación».',
-      'Te enviaré la frase de cifrado por otro medio, no por correo.'
+      'Te enviaré la contraseña de la familia por otro medio, no por correo.'
     ].join('\n');
     window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     return;
@@ -2006,7 +2019,7 @@ document.addEventListener('submit', async (e) => {
     const familyId = document.getElementById('cloudFamilySelect')?.value || '';
     const passphrase = document.getElementById('cloudUnlockPassphraseInput')?.value || (state.familyKeys || {})[familyId] || '';
     if (!passphrase) {
-      ui.cloudError = 'Escribe la frase de cifrado de esta familia.';
+      ui.cloudError = 'Escribe la contraseña de la familia de esta familia.';
       render();
       return;
     }
@@ -2039,6 +2052,43 @@ document.addEventListener('submit', async (e) => {
     const email = document.getElementById('cloudInviteEmailInput')?.value || '';
     const role = document.getElementById('cloudInviteRoleInput')?.value === 'viewer' ? 'viewer' : 'member';
     await runCloudAction(() => createCloudInvite(email, role));
+    return;
+  }
+
+  if (e.target.id === 'cloudDeleteFamilyForm') {
+    e.preventDefault();
+    const typed = document.getElementById('cloudDeletePassInput')?.value || '';
+    const confirmed = document.getElementById('cloudDeleteConfirmInput')?.checked;
+    if (!confirmed) {
+      ui.cloudError = 'Marca la casilla para confirmar que entiendes lo que se borrará.';
+      renderPreservingFocus();
+      return;
+    }
+    if (!ui.cloudPassphrase || typed !== ui.cloudPassphrase) {
+      ui.cloudError = 'La contraseña de la familia no coincide.';
+      renderPreservingFocus();
+      return;
+    }
+    if (!state.adminPinHash || !state.adminPinSalt) {
+      ui.cloudError = 'Antes crea el PIN de administrador en Ajustes → Seguridad. Hace falta para eliminar una familia.';
+      renderPreservingFocus();
+      return;
+    }
+    openDialog({
+      title: '¿Eliminar la familia para todos?',
+      body: 'Esta acción no se puede deshacer. Pulsa confirmar para introducir el PIN de administrador.',
+      confirmLabel: 'Sí, eliminar',
+      danger: true,
+      onConfirm: () => requireAdminAuth(
+        'Eliminar familia',
+        'Introduce el PIN de administrador para eliminar la familia para todos sus miembros.',
+        () => runCloudAction(async () => {
+          await deleteCloudFamily();
+          ui.cloudDeleteOpen = false;
+          ui.cloudMessage = 'Familia eliminada. Sus miembros ya no tienen acceso a ella.';
+        })
+      )
+    });
     return;
   }
 

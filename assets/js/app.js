@@ -622,7 +622,7 @@
         ui.cloudConflictRevision = 0;
         ui.cloudMessage = startsEmpty
           ? `Familia «${family.name}» creada vacía. La otra familia conserva sus datos por separado.`
-          : `Familia «${family.name}» creada con los datos locales confirmados. Guarda su frase de cifrado en un lugar seguro.`;
+          : `Familia «${family.name}» creada con los datos locales confirmados. Guarda su contraseña de la familia en un lugar seguro.`;
         ui.syncStatusText = 'Sincronizado · revisión 1';
         await refreshCloudFamilies();
         applyingFamilySnapshot = true;
@@ -677,7 +677,7 @@
         await refreshCloudFamilies();
         ui.cloudSelectedFamilyId = familyId;
         ui.cloudInviteTokenInput = '';
-        ui.cloudMessage = 'Invitación aceptada. Selecciona la familia e introduce su frase de cifrado.';
+        ui.cloudMessage = 'Invitación aceptada. Selecciona la familia e introduce su contraseña de la familia.';
 
       }
 
@@ -749,7 +749,7 @@
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede quitar miembros.');
         await familyCloud.removeMember(state.activeFamilyId, userId);
         await refreshFamilyMembers();
-        ui.cloudMessage = 'Miembro retirado. Lo que ya tenga descargado en su dispositivo no se borra: cambia la frase de cifrado para que no pueda leer cambios nuevos.';
+        ui.cloudMessage = 'Miembro retirado. Lo que ya tenga descargado en su dispositivo no se borra: cambia la contraseña de la familia para que no pueda leer cambios nuevos.';
       }
 
       async function cancelCloudInvite(inviteId) {
@@ -765,20 +765,20 @@
         rememberFamilyKey(state.activeFamilyId, newPassphrase.trim());
         ui.cloudShowPassphrase = false;
         ui.syncStatusText = `Sincronizado · revisión ${familyCloud.getActiveFamily().revision}`;
-        ui.cloudMessage = 'Frase de cifrado cambiada. Comparte la frase nueva solo con quien deba seguir dentro.';
+        ui.cloudMessage = 'Contraseña de la familia cambiada. Comparte la contraseña nueva solo con quien deba seguir dentro.';
       }
 
       async function createCloudJoinCode() {
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede generar el código.');
         ui.cloudLastJoinCode = await familyCloud.createJoinCode(state.activeFamilyId);
-        ui.cloudMessage = 'Código generado. Quien lo tenga puede unirse, pero necesita la frase de cifrado para abrir la familia. Si se filtra, genera uno nuevo.';
+        ui.cloudMessage = 'Código generado. Quien lo tenga puede unirse, pero necesita la contraseña de la familia para abrir la familia. Si se filtra, genera uno nuevo.';
       }
 
       async function joinCloudFamilyWithCode(code) {
         const familyId = await familyCloud.joinWithCode(code);
         ui.cloudFamilies = await familyCloud.listFamilies();
         ui.cloudSelectedFamilyId = familyId;
-        ui.cloudMessage = 'Te has unido a la familia. Ábrela con su frase de cifrado.';
+        ui.cloudMessage = 'Te has unido a la familia. Ábrela con su contraseña de la familia.';
       }
 
       async function createCloudInvite(email, role = 'member') {
