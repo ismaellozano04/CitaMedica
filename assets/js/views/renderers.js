@@ -1534,12 +1534,12 @@ function renderCloudAccessPanel(forceOpen = false) {
              <div class="xs-text muted">Esta familia ya está guardada cifrada en este dispositivo: se abre sin contraseña.</div>
            ` : `
              <div class="field">
-               <label class="field-label" for="cloudUnlockPassphraseInput">Contraseña de la familia de esta familia</label>
+               <label class="field-label" for="cloudUnlockPassphraseInput">Contraseña de esta familia</label>
                <input id="cloudUnlockPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="current-password" required />
              </div>
              <div class="xs-text muted">Solo la pides la primera vez en este dispositivo. No se envía a Supabase.</div>
            `}
-           <button type="submit" class="btn btn-primary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>${selectedHasKey ? 'Abrir familia' : 'Abrir con la frase'}</button>
+           <button type="submit" class="btn btn-primary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>${selectedHasKey ? 'Abrir familia' : 'Abrir con la contraseña'}</button>
          </form>
        ` : `
          <div class="cloud-block">

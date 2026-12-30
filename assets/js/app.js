@@ -1736,17 +1736,20 @@
         const prep = getPrepInfo(a.prep);
         const where = [a.hospital, a.room].filter(Boolean).join(' · ');
         const lines = [
-          `*Recordatorio de cita médica*`,
-          `Familiar: *${p ? p.name : 'Familiar'}*`,
-          `Consulta: *${a.specialty || 'Consulta médica'}*`,
-          `Fecha: *${formatShortDate(a.date)}* a las *${a.time} h*`,
+          `Recordatorio de cita médica`,
+          ``,
+          `Paciente: ${p ? p.name : 'Familiar'}`,
+          `Especialidad: ${a.specialty || 'Consulta médica'}`,
+          `Fecha: ${formatShortDate(a.date)}, ${a.time} h`,
           where ? `Centro: ${where}` : '',
           a.doctor ? `Médico/a: ${a.doctor}` : '',
           a.phone ? `Teléfono del centro: ${a.phone}` : '',
-          prep && prep.id !== 'none' ? `Preparación: *${prep.label}*` : '',
-          a.needJustificante ? `Recordar pedir justificante médico` : '',
-          companion ? `Acompaña: ${companion.name}` : 'Va solo/a'
-        ].filter(Boolean);
+          prep && prep.id !== 'none' ? `Preparación: ${prep.label}` : '',
+          a.needJustificante ? `Recuerden solicitar el justificante médico.` : '',
+          companion ? `Acompañante: ${companion.name}` : '',
+          ``,
+          `Enviado desde Galenia · Salud Familiar`
+        ].filter(line => line !== '');
         try {
           await shareText(lines.join('\n'), 'Recordatorio de cita médica');
         } catch (error) {
