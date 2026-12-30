@@ -18,8 +18,10 @@ const BACKUP_FORMAT = 'galenia-encrypted-backup';
 const DEBOUNCE_SAVE_MS = 2000;
 const PRIVACY_VERSION = 'v1.0';
 const TERMS_VERSION = 'v1.0';
-// Edad mínima global (la más alta de la UE por defecto en el RGPD). Si la app se lanza solo en España, puede bajar a 14.
-const MIN_AGE_YEARS = 16;
+// Edad mínima de uso. Lanzamiento en España: 14 años (LOPDGDD art. 7).
+// Para lanzar en otros países, revisar cada mercado: el RGPD permite entre 13 y 16 según el Estado.
+// Mientras no se decida otra cosa, cualquier mercado nuevo debe usar al menos 16.
+const MIN_AGE_YEARS = 14;
 
 
 const MEMBER_COLORS = [
