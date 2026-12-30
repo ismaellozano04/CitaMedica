@@ -810,7 +810,7 @@ function renderWizardView() {
           <button type="button" class="btn btn-secondary btn-sm" data-action="download-ics" data-id="${a.id}">${ICONS.calendar} Calendario</button>
         </div>
 
-        <div class="datetime-row">
+        <div class="datetime-row" style="grid-template-columns:1fr;">
           <button type="button" class="btn btn-primary btn-sm btn-block" data-action="finish-confirm">
             Listo, ver Mis citas
           </button>
@@ -835,7 +835,7 @@ function renderWizardView() {
           <div class="step-bar ${ui.wizardStep >= 2 ? 'on' : ''}"></div>
           <div class="step-bar ${ui.wizardStep >= 3 ? 'on' : ''}"></div>
         </div>
-        ${ui.wizardStep >= 2 ? wizHeaderSummaryHTML(d) : ''}
+        ${ui.wizardStep === 2 ? wizHeaderSummaryHTML(d) : ''}
       </div>
 
       ${ui.wizardStep === 1 ? `
