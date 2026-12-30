@@ -812,7 +812,7 @@ function renderWizardView() {
 
         <div class="datetime-row">
           <button type="button" class="btn btn-secondary btn-sm" data-action="share-wa" data-id="${a.id}">${ICONS.share} Avisar grupo</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="download-ics" data-id="${a.id}">${ICONS.calendar} Calendario</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="download-ics" data-id="${a.id}">${ICONS.calendar} Añadir al calendario</button>
         </div>
 
         <div class="datetime-row" style="grid-template-columns:1fr;">
