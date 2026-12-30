@@ -29,7 +29,7 @@ function scrollWizardTop() {
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
         safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         resetAppLockTimer,
-        acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+        acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
@@ -1765,6 +1765,13 @@ document.addEventListener('change', async (e) => {
     }
     return;
   }
+  if (el.id === 'cloudMyMemberSelect') {
+    setMyMemberForFamily(el.value);
+    saveState();
+    render();
+    return;
+  }
+
   if (el.id === 'cloudFamilySelect') {
     ui.cloudSelectedFamilyId = el.value;
     render();
@@ -2111,6 +2118,13 @@ document.addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = document.getElementById('cloudJoinCodeInput')?.value || '';
     await runCloudAction(() => joinCloudFamilyWithCode(code));
+    return;
+  }
+
+  if (e.target.id === 'cloudProfileForm') {
+    e.preventDefault();
+    const name = document.getElementById('cloudProfileNameInput')?.value || '';
+    await runCloudAction(() => updateProfileName(name));
     return;
   }
 

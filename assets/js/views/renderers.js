@@ -1389,13 +1389,36 @@ function renderCloudAccessPanel(forceOpen = false) {
                  ? `<img src="${esc(avatar)}" alt="" width="40" height="40" referrerpolicy="no-referrer" style="border-radius:50%;" />`
                  : `<span class="person-avatar" style="--person-color:var(--primary);">${esc(displayName[0] || '?')}</span>`}
                <div style="min-width:0;">
-                 <div class="bold sm-text">${esc(displayName)}</div>
+                 <div class="bold sm-text" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                   <span>${esc(displayName)}</span>
+                   ${ui.cloudUnlocked && ui.cloudActiveRole ? cloudRolePillHTML(ui.cloudActiveRole) : ''}
+                 </div>
                  <div class="xs-text muted cloud-email">${esc(ui.cloudUser.email || '')}</div>
                </div>
              </div>`;
            })()}
            <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
          </div>
+
+         <form id="cloudProfileForm" class="cloud-form">
+           <div class="field">
+             <label class="field-label" for="cloudProfileNameInput">Tu nombre visible</label>
+             <input id="cloudProfileNameInput" class="input-box" type="text" maxlength="60" autocomplete="name" value="${esc((ui.cloudUser.user_metadata || {}).full_name || '')}" placeholder="Ej.: Ismael" required />
+           </div>
+           <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Guardar nombre</button>
+         </form>
+
+         ${ui.cloudUnlocked && state.activeFamilyId ? `
+           <div class="field">
+             <label class="field-label" for="cloudMyMemberSelect">¿Qué familiar eres?</label>
+             <select id="cloudMyMemberSelect" class="input-box">
+               <option value="">Sin asignar</option>
+               ${(state.members || []).map(m => `<option value="${esc(m.id)}" ${(state.myMemberByFamily || {})[state.activeFamilyId] === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}
+             </select>
+             <div class="xs-text muted">Solo se guarda en este dispositivo. Sirve para ver tus citas y avisos con tu nombre.</div>
+           </div>
+         ` : ''}
+
          <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
        </div>
 

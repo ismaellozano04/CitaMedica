@@ -218,6 +218,7 @@
           adminPinSalt: '',
           adminRecoveryHash: '',
           adminRecoverySalt: '',
+          myMemberByFamily: {},
           activeFamilyId: '',
           activeFamilyName: '',
           updatedAt: Date.now(),
@@ -764,6 +765,23 @@
         await familyCloud.cancelInvite(inviteId);
         await refreshFamilyMembers();
         ui.cloudMessage = 'Invitación cancelada.';
+      }
+
+      async function updateProfileName(name) {
+        if (!supabaseClient || !ui.cloudUser) throw new Error('Inicia sesión para cambiar tu nombre.');
+        const clean = String(name || '').trim();
+        if (!clean || clean.length > 60) throw new Error('El nombre debe tener entre 1 y 60 caracteres.');
+        const { data, error } = await supabaseClient.auth.updateUser({ data: { full_name: clean } });
+        if (error) throw error;
+        ui.cloudUser = data.user || ui.cloudUser;
+        ui.cloudMessage = 'Nombre actualizado.';
+      }
+
+      function setMyMemberForFamily(memberId) {
+        const familyId = state.activeFamilyId;
+        if (!familyId) return;
+        state.myMemberByFamily = Object.assign({}, state.myMemberByFamily || {}, { [familyId]: memberId || '' });
+        ui.cloudMessage = memberId ? 'Perfil de familiar guardado en este dispositivo.' : 'Perfil de familiar quitado.';
       }
 
       async function createRecoveryCode() {
@@ -2499,7 +2517,7 @@
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
           areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
           randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
-          acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+          acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
