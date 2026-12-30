@@ -654,6 +654,7 @@
         ui.cloudPassphrase = passphrase;
         rememberFamilyKey(familyId, passphrase);
         ui.cloudAutoOpenFailed = false;
+        refreshFamilyMembers().catch(() => {});
         ui.cloudPassphraseInput = '';
         ui.cloudUnlocked = true;
         ui.cloudError = '';

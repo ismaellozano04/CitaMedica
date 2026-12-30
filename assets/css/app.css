@@ -1909,3 +1909,24 @@ button[data-action="del-vac"]:hover {
   background: var(--surface);
   line-height: 1.45;
 }
+
+/* ---- Plantas con el mismo diseño que los centros ---- */
+.center-label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.room-fields {
+  display: flex;
+  flex: 0 0 auto;
+}
+.room-fields .input-box {
+  width: 120px;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
+  border-radius: 10px;
+  box-sizing: border-box;
+}

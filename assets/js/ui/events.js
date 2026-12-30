@@ -1729,6 +1729,14 @@ document.addEventListener('focusout', (e) => {
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.id === 'proTermsInput') {
+    const btn = document.getElementById('proContinueBtn');
+    if (btn) {
+      btn.disabled = !el.checked;
+      btn.textContent = el.checked ? 'Disponible cuando se active Pro' : 'Acepta los términos para continuar';
+    }
+    return;
+  }
   if (el.id === 'cloudFamilySelect') {
     ui.cloudSelectedFamilyId = el.value;
     render();

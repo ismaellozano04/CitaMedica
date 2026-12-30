@@ -1690,12 +1690,15 @@ function renderAjustesView() {
           `).join('') : '<div class="xs-text muted">Aún no hay centros guardados. Se guardan al crear citas.</div>'}
           <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.layers} Plantas por hospital y especialidad</div>
           ${(state.savedRooms || []).length ? (state.savedRooms || []).map((r, idx) => `
-            <div class="row-between xs-text" style="gap:8px;">
-              <span style="min-width:0;">${esc(r.hospital)} · ${esc(r.specialty)}</span>
-              <div class="row-wrap">
-                <input id="savedRoom_${idx}" class="input-box" type="text" value="${esc(r.room)}" data-room-idx="${idx}" aria-label="Planta de ${esc(r.specialty)} en ${esc(r.hospital)}" style="width:150px;" />
-                <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-room" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
+            <div class="center-row">
+              <div class="center-label">
+                <span class="bold xs-text">${esc(r.specialty)}</span>
+                <span class="xs-text muted">${esc(r.hospital)}</span>
               </div>
+              <div class="center-fields room-fields">
+                <input id="savedRoom_${idx}" class="input-box" type="text" value="${esc(r.room)}" data-room-idx="${idx}" aria-label="Planta de ${esc(r.specialty)} en ${esc(r.hospital)}" placeholder="Planta" />
+              </div>
+              <button type="button" class="btn btn-danger-soft btn-xs" data-action="remove-room" data-idx="${idx}" aria-label="Quitar">${ICONS.close}</button>
             </div>
           `).join('') : '<div class="xs-text muted">Aún no hay plantas guardadas. Se guardan al crear citas.</div>'}
           <div class="bold xs-text" style="display:flex;align-items:center;gap:6px;">${ICONS.stethoscope} Médicos por persona y especialidad</div>
@@ -2184,7 +2187,7 @@ function renderAjustesView() {
               <input id="proTermsInput" type="checkbox" />
               <span>Acepto los Términos de uso y las condiciones de la suscripción con renovación automática.</span>
             </label>
-            <button type="button" class="btn btn-primary btn-block" disabled>Disponible cuando se active Pro</button>
+            <button id="proContinueBtn" type="button" class="btn btn-primary btn-block" disabled>Acepta los términos para continuar</button>
             <div class="xs-text muted pro-legal">Precios de ejemplo para diseñar la pantalla. Al activarse, la suscripción se renovará automáticamente y podrás cancelarla en los ajustes de tu tienda.</div>
             <div class="pro-legal-links">
               <button type="button" class="policy-link xs-text" data-action="open-terms">Términos de uso</button>
