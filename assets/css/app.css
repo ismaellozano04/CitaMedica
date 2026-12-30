@@ -1895,3 +1895,17 @@ button[data-action="del-vac"]:hover {
   justify-content: center;
   padding-top: 4px;
 }
+
+/* ---- Rol «solo ver» y aviso de solo lectura ---- */
+.role-pill-viewer {
+  color: var(--text-muted, #5b6470);
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+}
+.readonly-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface);
+  line-height: 1.45;
+}

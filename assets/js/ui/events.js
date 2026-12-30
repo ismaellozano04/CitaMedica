@@ -27,7 +27,7 @@ function scrollWizardTop() {
         openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
         randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-        safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+        safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         resetAppLockTimer,
         acceptCloudInvite, createCloudFamily, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
@@ -832,6 +832,11 @@ document.addEventListener('click', async (e) => {
       await saveState();
       render();
     }
+    return;
+  }
+
+  if ((action === 'delete-person-appts' || action === 'delete-appt') && isReadOnlyFamilyView()) {
+    openDialog({ title: 'Solo puedes ver', body: 'En esta familia tu acceso es solo de lectura. Pide a una persona adulta que borre citas.' });
     return;
   }
 
@@ -1967,6 +1972,12 @@ document.addEventListener('submit', async (e) => {
     const name = document.getElementById('cloudFamilyNameInput')?.value || '';
     const passphrase = document.getElementById('cloudNewFamilyPassphraseInput')?.value || '';
     const repeatedPassphrase = document.getElementById('cloudConfirmFamilyPassphraseInput')?.value || '';
+    const adultConfirmed = document.getElementById('cloudCreateAdultInput')?.checked;
+    if (!adultConfirmed) {
+      ui.cloudError = 'Solo una persona de 18 años o más puede crear y administrar la familia.';
+      renderPreservingFocus();
+      return;
+    }
     const consent = document.getElementById('cloudCreateConsentInput')?.checked;
     if (!consent) {
       ui.cloudError = 'Confirma que quieres subir los datos actuales cifrados antes de crear la familia.';
@@ -2018,7 +2029,8 @@ document.addEventListener('submit', async (e) => {
   if (e.target.id === 'cloudInviteForm') {
     e.preventDefault();
     const email = document.getElementById('cloudInviteEmailInput')?.value || '';
-    await runCloudAction(() => createCloudInvite(email));
+    const role = document.getElementById('cloudInviteRoleInput')?.value === 'viewer' ? 'viewer' : 'member';
+    await runCloudAction(() => createCloudInvite(email, role));
     return;
   }
 

@@ -361,6 +361,11 @@
 
       const supabaseClient = supabaseBridge?.client || null;
 
+      // Solo lectura: el rol «viewer» no puede guardar cambios en la familia abierta.
+      function isReadOnlyFamilyView() {
+        return !!state.activeFamilyId && ui.cloudUnlocked && ui.cloudActiveRole === 'viewer';
+      }
+
       // Registra el consentimiento en el servidor una vez por cuenta y dispositivo,
       // también cuando la persona aceptó antes de tener sesión iniciada.
       async function ensureServerConsent() {
@@ -775,10 +780,10 @@
         ui.cloudMessage = 'Te has unido a la familia. Ábrela con su frase de cifrado.';
       }
 
-      async function createCloudInvite(email) {
+      async function createCloudInvite(email, role = 'member') {
         if (!state.activeFamilyId || !ui.cloudUnlocked) throw new Error('Abre primero la familia que quieres compartir.');
         if (ui.cloudActiveRole !== 'owner') throw new Error('Solo quien creó la familia puede invitar a personas.');
-        const token = await familyCloud.createInvite(state.activeFamilyId, email);
+        const token = await familyCloud.createInvite(state.activeFamilyId, email, role);
         ui.cloudLastInviteToken = token;
         ui.cloudLastInviteEmail = email.trim().toLowerCase();
         ui.cloudMessage = 'Invitación creada y válida durante 7 días. Envía el código a la persona indicada; la app no envía correos automáticamente.';
@@ -1629,6 +1634,10 @@
       }
 
       async function saveWizardAppt() {
+        if (isReadOnlyFamilyView()) {
+          openDialog({ title: 'Solo puedes ver', body: 'En esta familia tu acceso es solo de lectura. Pide a una persona adulta que añada o cambie citas.' });
+          return;
+        }
         const d = ui.wizardData;
         if (ui.otherSpecMode && ui.otherCustomText.trim()) {
           d.specialty = ui.otherCustomText.trim();
@@ -2468,7 +2477,7 @@
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
           leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
           renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
-          enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, safeRemoveStorage, saveBlob, saveWizardAppt, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
+          enableCalendarSync, loadCalendarsForSync, removeAppointmentFromCalendar, safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
           runBidirectionalCalendarSync, syncAppointmentToCalendar,
           resetAppLockTimer,
           showSyncToast, startWizard, toggleDrawer

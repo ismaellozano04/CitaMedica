@@ -1272,9 +1272,15 @@ function renderMedicacionView() {
   `;
 }
 
+function cloudRoleLabel(role) {
+ if (role === 'owner') return 'Administrador';
+ if (role === 'viewer') return 'Solo ver';
+ return 'Miembro';
+}
+
 function cloudRolePillHTML(role) {
- const isOwner = role === 'owner';
- return `<span class="role-pill ${isOwner ? 'role-pill-owner' : 'role-pill-member'}">${isOwner ? 'Administrador' : 'Miembro'}</span>`;
+ const cls = role === 'owner' ? 'role-pill-owner' : (role === 'viewer' ? 'role-pill-viewer' : 'role-pill-member');
+ return `<span class="role-pill ${cls}">${cloudRoleLabel(role)}</span>`;
 }
 
 function renderCloudAccessPanel(forceOpen = false) {
@@ -1403,10 +1409,13 @@ function renderCloudAccessPanel(forceOpen = false) {
              ${cloudRolePillHTML(ui.cloudActiveRole)}
            </div>
 
+           ${ui.cloudActiveRole === 'viewer' ? `
+             <div class="readonly-banner xs-text" role="note">Solo puedes ver esta familia. Los cambios los hace una persona adulta; aquí verás lo que vayan añadiendo.</div>
+           ` : ''}
            <div class="cloud-actions">
              <button type="button" class="btn btn-primary btn-sm" data-action="cloud-sync-now" ${ui.cloudBusy ? 'disabled' : ''}>Sincronizar ahora</button>
              <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-refresh-families" ${ui.cloudBusy ? 'disabled' : ''}>Actualizar familias</button>
-             ${ui.cloudActiveRole === 'member' ? `
+             ${ui.cloudActiveRole !== 'owner' ? `
                <button type="button" class="btn btn-danger-soft btn-sm" data-action="leave-family">Salir de esta familia</button>
              ` : ''}
            </div>
@@ -1496,7 +1505,7 @@ function renderCloudAccessPanel(forceOpen = false) {
              <select id="cloudFamilySelect" class="input-box" required>
                ${ui.cloudFamilies.map(family => `
                  <option value="${esc(family.id)}" ${family.id === ui.cloudSelectedFamilyId ? 'selected' : ''}>
-                   ${esc(family.name)} · ${family.role === 'owner' ? 'administrador' : 'miembro'}
+                   ${esc(family.name)} · ${cloudRoleLabel(family.role).toLowerCase()}
                  </option>
                `).join('')}
              </select>
@@ -1540,6 +1549,10 @@ function renderCloudAccessPanel(forceOpen = false) {
                <input id="cloudConfirmFamilyPassphraseInput" class="input-box" type="password" minlength="16" autocomplete="new-password" required />
              </div>
              <label class="check-row xs-text">
+               <input id="cloudCreateAdultInput" type="checkbox" required />
+               <span>Confirmo que tengo 18 años o más. Quien crea la familia la administra, invita personas y puede pagar.</span>
+             </label>
+             <label class="check-row xs-text">
                <input id="cloudCreateConsentInput" type="checkbox" required />
                <span>${state.activeFamilyId
                  ? 'Confirmo que quiero crear un espacio nuevo vacío; no se copiarán los datos de la familia abierta.'
@@ -1580,7 +1593,14 @@ function renderCloudAccessPanel(forceOpen = false) {
              <label class="field-label" for="cloudInviteEmailInput">Correo exacto de la cuenta invitada</label>
              <input id="cloudInviteEmailInput" class="input-box" type="email" autocomplete="email" placeholder="correo@ejemplo.com" required />
            </div>
-           <div class="xs-text muted">Se invita como <strong>miembro</strong>. La frase de cifrado nunca va en el correo: compártela aparte.</div>
+           <div class="field">
+             <label class="field-label" for="cloudInviteRoleInput">Qué puede hacer en la familia</label>
+             <select id="cloudInviteRoleInput" class="input-box">
+               <option value="member">Adulto: ver y editar citas</option>
+               <option value="viewer">Niño o niña: solo ver</option>
+             </select>
+           </div>
+           <div class="xs-text muted">Quien solo ve no puede añadir, cambiar ni borrar citas. Los menores de 14 años no tienen cuenta propia: los gestiona una persona adulta. La frase de cifrado nunca va en el correo.</div>
            <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Generar invitación válida 7 días</button>
            ${ui.cloudLastInviteToken ? `
              <button type="button" class="btn btn-primary btn-sm btn-block" data-action="open-invite-mail">Abrir correo con la invitación</button>

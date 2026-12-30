@@ -176,9 +176,12 @@
       role = '';
     }
 
-    async function createInvite(familyId, email) {
+    async function createInvite(familyId, email, role = 'member') {
       requireClient();
       const cleanEmail = email.trim().toLowerCase();
+      if (role !== 'member' && role !== 'viewer') {
+        throw new Error('Elige si la persona puede editar o solo ver.');
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
         throw new Error('Introduce un correo válido para la invitación.');
       }
@@ -194,7 +197,8 @@
         p_family_id: familyId,
         p_invited_email: cleanEmail,
         p_token_hash: tokenHash,
-        p_expires_at: expiresAt
+        p_expires_at: expiresAt,
+        p_role: role
       });
       if (error) throw error;
       return token;
