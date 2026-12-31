@@ -577,7 +577,9 @@ document.addEventListener('click', async (e) => {
     if (input) {
       const show = input.type === 'password';
       input.type = show ? 'text' : 'password';
-      target.textContent = show ? 'Ocultar' : 'Mostrar';
+      target.innerHTML = show ? ICONS.eyeOff : ICONS.eye;
+      target.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      target.title = show ? 'Ocultar contraseña' : 'Mostrar contraseña';
     }
     return;
   }

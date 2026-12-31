@@ -2532,8 +2532,9 @@
           btn.type = 'button';
           btn.className = 'pw-toggle';
           btn.dataset.action = 'toggle-pw';
-          btn.textContent = 'Mostrar';
-          btn.setAttribute('aria-label', 'Mostrar u ocultar contraseña');
+          btn.innerHTML = ICONS.eye;
+          btn.setAttribute('aria-label', 'Mostrar contraseña');
+          btn.title = 'Mostrar contraseña';
           wrap.appendChild(btn);
         });
       }
