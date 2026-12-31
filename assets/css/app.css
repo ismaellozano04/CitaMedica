@@ -1495,9 +1495,9 @@ details.cloud-block.cloud-collapse[open] {
 .role-pill {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 3px 11px;
   border-radius: 999px;
-  font-size: 0.66rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
@@ -2067,4 +2067,41 @@ summary.sec-summary {
   background: var(--danger) !important;
   color: #fff !important;
   border: 1px solid var(--danger) !important;
+}
+
+/* Llamar 112: mismo diseño que el botón de escudo de la barra superior */
+.btn.call-112-btn,
+.row-between > .btn.call-112-btn {
+  background: var(--danger-soft) !important;
+  color: var(--danger) !important;
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border)) !important;
+}
+
+/* Copiado: botón que ocupa el lugar del icono, con el check */
+.btn.copy-done {
+  gap: 6px;
+  min-width: 118px;
+  color: var(--primary) !important;
+  border-color: var(--primary) !important;
+  opacity: 1 !important;
+}
+
+/* Cerrar sesión junto al nombre de la cuenta */
+.cloud-block-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cloud-block-head .btn-outline-neutral {
+  margin-left: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Clave de recuperación: copiar y guardar en archivo */
+.recovery-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }

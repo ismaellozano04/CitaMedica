@@ -243,14 +243,14 @@ function renderLogin() {
         <form class="card stack-md" id="onboardingForm">
           <div class="field">
             <label class="field-label" for="loginCodeInput">
-              <span>Código local de este dispositivo</span>
+              <span>Código de tu familia</span>
               <span id="loginCodeCounter" class="xs-text">${codeLen}/${FAMILY_CODE_MAX} · Mín. ${FAMILY_CODE_MIN}</span>
             </label>
             <input id="loginCodeInput" class="input-box bold" type="text" minlength="${FAMILY_CODE_MIN}" maxlength="${FAMILY_CODE_MAX}" value="${esc(state.familyCode)}" style="letter-spacing:0.06em;text-transform:uppercase;" required />
           </div>
 
           <div class="xs-text muted" style="line-height:1.45;">
-            ${ICONS.shieldCheck} <strong>Este código no inicia sesión ni concede acceso a una familia compartida.</strong> Para sincronizar, usa una cuenta y el selector de familias de Ajustes.
+            ${ICONS.shieldCheck} <strong>Es el identificador de tu familia en este dispositivo.</strong> Para entrar desde otro dispositivo, inicia sesión con tu cuenta y elige la familia en Ajustes.
           </div>
 
           ${ui.loginError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.loginError)}</span></div>` : ''}
@@ -265,7 +265,7 @@ function renderLogin() {
             <div class="bold sm-text">Urgencias médicas</div>
             <div class="xs-text muted">Acceso directo al teléfono europeo 112</div>
           </div>
-          <a href="tel:112" class="btn btn-danger-solid btn-sm call-112-btn">
+          <a href="tel:112" class="btn btn-sm call-112-btn">
             ${ICONS.phone} Llamar 112
           </a>
         </div>
@@ -592,7 +592,7 @@ function renderCitasView() {
                 <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
                 <div class="row-wrap">
                   <button type="button" class="btn btn-secondary btn-xs" data-action="open-cip-person" data-person="${selectedMember.id}">Mostrar grande</button>
-                  ${selectedMember.healthCard ? `<button type="button" class="copy-icon-btn" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>` : ''}
+                  ${selectedMember.healthCard ? (ui.copiedText === selectedMember.healthCard ? `<button type="button" class="btn btn-secondary btn-xs copy-done" disabled>${ICONS.check} Copiado</button>` : `<button type="button" class="copy-icon-btn" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>`) : ''}
                 </div>
               </div>
               <div><span class="muted">Grupo sanguíneo:</span> <strong>${esc(selectedMember.blood || '—')}</strong></div>
@@ -1314,6 +1314,11 @@ function renderCloudAccessPanel(forceOpen = false) {
  const familyName = state.activeFamilyName || activeFamily?.name || 'Familia';
  const isOwner = ui.cloudActiveRole === 'owner';
  const panelOpen = forceOpen || !!ui.accCloudOpen;
+ if (ui.cloudMessage) {
+   const toastMsg = ui.cloudMessage;
+   ui.cloudMessage = '';
+   setTimeout(() => showSyncToast(toastMsg), 0);
+ }
  const summaryText = !ui.cloudUser
    ? 'Inicia sesión para sincronizar tu familia'
    : (familyOpen ? `${familyName} · ${isOwner ? 'administrador' : 'miembro'}` : (ui.cloudUser.email || 'Sesión iniciada'));
@@ -1330,7 +1335,7 @@ function renderCloudAccessPanel(forceOpen = false) {
            <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.users}</span>
            <div style="min-width:0;">
              <div id="familyCloudTitle" class="bold sm-text">Cuenta y familia</div>
-             <div class="xs-text muted cloud-summary">${esc(summaryText)}</div>
+             <div class="xs-text muted cloud-summary sensitive">${esc(summaryText)}</div>
            </div>
          </div>
          <span class="accordion-chevron ${panelOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
@@ -1412,10 +1417,11 @@ function renderCloudAccessPanel(forceOpen = false) {
                    <span>${esc(displayName)}</span>
                    ${(ui.cloudUnlocked && ui.cloudActiveRole) || selectedFamilyRole ? cloudRolePillHTML((ui.cloudUnlocked && ui.cloudActiveRole) || selectedFamilyRole) : ''}
                  </div>
-                 <div class="xs-text muted cloud-email">${esc(ui.cloudUser.email || '')}</div>
+                 <div class="xs-text muted cloud-email sensitive">${esc(ui.cloudUser.email || '')}</div>
                </div>
              </div>`;
            })()}
+           <button type="button" class="btn btn-outline-neutral btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout} Cerrar sesión</button>
          </div>
 
          <form id="cloudProfileForm" class="cloud-form">
@@ -1437,7 +1443,6 @@ function renderCloudAccessPanel(forceOpen = false) {
            </div>
          ` : ''}
 
-         <button type="button" class="btn btn-outline-neutral btn-sm btn-block" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout} Cerrar sesión</button>
          <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
        </div>
 
@@ -1505,7 +1510,7 @@ function renderCloudAccessPanel(forceOpen = false) {
                <div class="member-main">
                  <span class="member-avatar" aria-hidden="true">${esc((m.member_email || '?')[0].toUpperCase())}</span>
                  <div style="min-width:0;">
-                   <div class="bold xs-text cloud-email">${esc(m.member_email || 'Sin correo')}</div>
+                   <div class="bold xs-text cloud-email sensitive">${esc(m.member_email || 'Sin correo')}</div>
                    ${cloudRolePillHTML(m.member_role)}
                  </div>
                </div>
@@ -1543,7 +1548,11 @@ function renderCloudAccessPanel(forceOpen = false) {
              <div class="xs-text muted">Sirve para abrir la familia en un dispositivo nuevo si olvidas la contraseña de la familia. Se muestra una sola vez: guárdala en papel. Galenia no la conserva.</div>
              ${ui.cloudRecoveryCode ? `
                <code class="cloud-code">${esc(ui.cloudRecoveryCode)}</code>
-               <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.cloudRecoveryCode)}">Copiar clave</button>
+               <div class="xs-text muted">Se oculta en un minuto. Guárdala ahora.</div>
+               <div class="recovery-actions">
+                 <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.cloudRecoveryCode)}">${ICONS.copy} Copiar</button>
+                 <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-save-recovery-file">Guardar en archivo</button>
+               </div>
                <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-hide-recovery-code">Ya la he guardado</button>
              ` : `
                <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="cloud-create-recovery" ${ui.cloudBusy ? 'disabled' : ''}>Crear clave de recuperación nueva</button>
@@ -1579,7 +1588,7 @@ function renderCloudAccessPanel(forceOpen = false) {
              <select id="cloudFamilySelect" class="input-box" required>
                ${ui.cloudFamilies.map(family => `
                  <option value="${esc(family.id)}" ${family.id === ui.cloudSelectedFamilyId ? 'selected' : ''}>
-                   ${esc(family.name)} · ${cloudRoleLabel(family.role).toLowerCase()}
+                   ${esc(family.name)} · ${cloudRoleLabel(family.role)}
                  </option>
                `).join('')}
              </select>
@@ -1718,7 +1727,6 @@ function renderCloudAccessPanel(forceOpen = false) {
        ` : ''}
      ` : ''}
 
-     ${ui.cloudMessage ? `<div class="xs-text cloud-status" role="status">${esc(ui.cloudMessage)}</div>` : ''}
      ${ui.cloudError && ui.cloudError !== ui.cloudConfigError ? `<div class="conflict-banner" role="alert">${ICONS.alert} <span>${esc(ui.cloudError)}</span></div>` : ''}
      </div>` : ''}
    </section>

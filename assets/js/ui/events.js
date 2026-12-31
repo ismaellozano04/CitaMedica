@@ -29,7 +29,7 @@ function scrollWizardTop() {
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
         safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         resetAppLockTimer,
-        acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+        acceptCloudInvite, createCloudFamily, createRecoveryCode, saveRecoveryFile, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
@@ -248,6 +248,10 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'cloud-save-recovery-file') {
+    saveRecoveryFile(ui.cloudRecoveryCode);
+    return;
+  }
   if (action === 'cloud-create-recovery') {
     await runCloudAction(() => createRecoveryCode());
     return;
@@ -549,6 +553,10 @@ document.addEventListener('click', async (e) => {
         document.execCommand('copy');
         document.body.removeChild(ta);
       } catch (err) {}
+      ui.copiedText = txt;
+      clearTimeout(ui.copiedTimer);
+      ui.copiedTimer = setTimeout(() => { ui.copiedText = ''; render(); }, 2000);
+      render();
     }
     const prev = target.textContent;
     target.textContent = 'Copiado ✓';

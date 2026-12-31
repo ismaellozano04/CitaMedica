@@ -830,11 +830,37 @@
         ui.cloudMessage = memberId ? 'Perfil de familiar guardado.' : 'Perfil de familiar quitado.';
       }
 
+      function saveRecoveryFile(code) {
+        if (!code) return;
+        const text = 'Galenia · Clave de recuperación de familia\n\n' + code + '\n\nGuárdala en un lugar seguro. Sin ella y sin la contraseña de la familia no se puede recuperar.\n';
+        const blob = new Blob([text], { type: 'text/plain' });
+        const filename = 'clave-recuperacion-galenia.txt';
+        if (platform && platform.isNative && platform.shareFile) {
+          platform.shareFile({ blob, filename, title: 'Clave de recuperación' }).catch(() => {});
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
       async function createRecoveryCode() {
         const code = generateLongRecoveryCode();
         await familyCloud.saveRecoveryEnvelope(code);
         ui.cloudRecoveryCode = code;
-        ui.cloudMessage = 'Clave de recuperación creada. Guárdala en papel: se muestra solo ahora.';
+        ui.cloudMessage = 'Clave de recuperación creada. Guárdala ahora: se oculta en un minuto.';
+        clearTimeout(ui.recoveryTimer);
+        ui.recoveryTimer = setTimeout(() => {
+          if (ui.cloudRecoveryCode === code) {
+            ui.cloudRecoveryCode = '';
+            render();
+          }
+        }, 60000);
         return code;
       }
 
@@ -1550,7 +1576,7 @@
                     <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(m.allergies || 'Ninguna conocida')}</strong></div>
                     <div class="row-between">
                       <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
-                      ${m.healthCard ? `<button type="button" class="copy-icon-btn no-print" data-action="copy-text" data-text="${esc(m.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>` : ''}
+                      ${m.healthCard ? (ui.copiedText === m.healthCard ? `<button type="button" class="btn btn-secondary btn-xs copy-done no-print" disabled>${ICONS.check} Copiado</button>` : `<button type="button" class="copy-icon-btn no-print" data-action="copy-text" data-text="${esc(m.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>`) : ''}
                     </div>
                     <div><span class="muted">Notas médicas:</span> ${esc(m.conditions || 'Sin notas')}</div>
                   </div>
@@ -2449,7 +2475,7 @@
         getState: () => state,
         ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS, esc, futureDateStr,
+        showSyncToast, FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS, esc, futureDateStr,
         normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
@@ -2563,7 +2589,7 @@
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
           areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
           randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
-          acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+          acceptCloudInvite, createCloudFamily, createRecoveryCode, saveRecoveryFile, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,
