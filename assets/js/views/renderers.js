@@ -1424,6 +1424,7 @@ function renderCloudAccessPanel(forceOpen = false) {
            <button type="button" class="logout-icon-btn" data-action="cloud-sign-out" aria-label="Cerrar sesión" title="Cerrar sesión" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout}</button>
          </div>
 
+         ${ui.showNameForm ? `
          <form id="cloudProfileForm" class="cloud-form">
            <div class="field">
              <label class="field-label" for="cloudProfileNameInput">Tu nombre visible</label>
@@ -1431,6 +1432,9 @@ function renderCloudAccessPanel(forceOpen = false) {
            </div>
            <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Guardar nombre</button>
          </form>
+         ` : `
+         <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="toggle-name-form" ${ui.cloudBusy ? 'disabled' : ''}>Cambiar nombre</button>
+         `}
 
          ${ui.cloudUnlocked && state.activeFamilyId ? `
            <div class="field">

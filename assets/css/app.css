@@ -2124,11 +2124,11 @@ summary.sec-summary {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 .emergency-shield {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   border-radius: 12px;
   display: inline-flex;
   align-items: center;
@@ -2139,14 +2139,17 @@ summary.sec-summary {
   flex-shrink: 0;
 }
 .emergency-title { min-width: 0; }
-.emergency-title h2 { margin: 0; font-size: 1.15rem; }
+.emergency-title h2 { margin: 0; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.emergency-title .xs-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn.emergency-call {
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 12px;
+  height: 36px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 10px;
   white-space: nowrap;
-  font-size: 0.9rem;
+  font-size: 0.8rem;
 }
+.btn.emergency-call svg { width: 14px; height: 14px; }
 
 /* PIN con un solo botón: alineado a la derecha */
 .pin-actions.pin-actions-single {
@@ -2201,10 +2204,12 @@ summary.sec-summary {
 
 /* Botones de acción de seguridad: mismo ancho en todas las filas */
 .btn.btn-row-action {
-  width: 132px;
-  min-width: 132px;
-  height: 40px;
-  min-height: 40px;
+  width: 132px !important;
+  min-width: 132px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 12px !important;
   justify-content: center;
   white-space: nowrap;
 }
@@ -2223,3 +2228,30 @@ summary.sec-summary {
 }
 /* Selector de color: el personalizado tiene la misma altura que los demás */
 .member-color-custom { min-height: 42px; height: 42px; }
+.member-color-custom-swatch:not(.selected) {
+  background: transparent;
+  color: var(--text);
+  border: 2px dashed var(--text-muted);
+  box-shadow: none;
+}
+
+/* Mostrar u ocultar contraseña */
+.pw-wrap { position: relative; display: block; min-width: 0; }
+.pw-wrap > input { width: 100%; padding-right: 84px !important; }
+.pw-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-elevated, var(--surface));
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pw-toggle:hover { color: var(--text); }

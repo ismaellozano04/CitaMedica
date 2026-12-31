@@ -572,6 +572,20 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'toggle-pw') {
+    const input = target.parentElement && target.parentElement.querySelector('input');
+    if (input) {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      target.textContent = show ? 'Ocultar' : 'Mostrar';
+    }
+    return;
+  }
+  if (action === 'toggle-name-form') {
+    ui.showNameForm = !ui.showNameForm;
+    render();
+    return;
+  }
   if (action === 'copy-text') {
     const txt = target.dataset.text || '';
     if (txt) {
@@ -2212,6 +2226,7 @@ document.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = document.getElementById('cloudProfileNameInput')?.value || '';
     await runCloudAction(() => updateProfileName(name));
+    if (!ui.cloudError) { ui.showNameForm = false; render(); }
     return;
   }
 

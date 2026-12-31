@@ -330,6 +330,7 @@
         cloudRecoverOpen: false,
         cloudMembers: [],
         cloudSections: {},
+        showNameForm: false,
         cloudLastJoinCode: '',
         apptListLimit: 8,
         apptListKey: '',
@@ -2518,7 +2519,29 @@
         platform.replaceReminders(items).catch(error => console.error('No se pudieron programar los recordatorios.', error));
       }
 
+      /* Botón "Mostrar" en todos los campos de contraseña y PIN */
+      function enhancePasswordFields() {
+        document.querySelectorAll('input[type="password"]').forEach(input => {
+          if (input.parentElement && input.parentElement.classList.contains('pw-wrap')) return;
+          const wrap = document.createElement('span');
+          wrap.className = 'pw-wrap';
+          if (input.getAttribute('style')) wrap.setAttribute('style', input.getAttribute('style'));
+          input.parentNode.insertBefore(wrap, input);
+          wrap.appendChild(input);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pw-toggle';
+          btn.dataset.action = 'toggle-pw';
+          btn.textContent = 'Mostrar';
+          btn.setAttribute('aria-label', 'Mostrar u ocultar contraseña');
+          wrap.appendChild(btn);
+        });
+      }
       function render() {
+        renderCore();
+        enhancePasswordFields();
+      }
+      function renderCore() {
         try {
           applyPreferences();
           syncReminders();
