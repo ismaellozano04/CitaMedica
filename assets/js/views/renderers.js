@@ -1421,15 +1421,8 @@ function renderCloudAccessPanel(forceOpen = false) {
                </div>
              </div>`;
            })()}
+           <button type="button" class="logout-icon-btn" data-action="cloud-sign-out" aria-label="Cerrar sesión" title="Cerrar sesión" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout}</button>
          </div>
-
-         <form id="cloudProfileForm" class="cloud-form">
-           <div class="field">
-             <label class="field-label" for="cloudProfileNameInput">Tu nombre visible</label>
-             <input id="cloudProfileNameInput" class="input-box" type="text" maxlength="60" autocomplete="name" value="${esc((ui.cloudUser.user_metadata || {}).full_name || '')}" placeholder="Ej.: Ismael" required />
-           </div>
-           <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Guardar nombre</button>
-         </form>
 
          ${ui.cloudUnlocked && state.activeFamilyId ? `
            <div class="field">
@@ -1442,7 +1435,6 @@ function renderCloudAccessPanel(forceOpen = false) {
            </div>
          ` : ''}
 
-         <button type="button" class="btn btn-quiet btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout} Cerrar sesión</button>
          <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
        </div>
 

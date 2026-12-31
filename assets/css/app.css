@@ -2180,3 +2180,24 @@ summary.sec-summary {
 }
 .btn.flash-ok { animation: galenia-flash-pop 0.3s ease-out; }
 @media (prefers-reduced-motion: reduce) { .btn.flash-ok { animation: none; } }
+
+/* Cerrar sesión: icono rojo junto al nombre */
+.cloud-block-head { align-items: center; }
+.cloud-block-head > .member-main { flex: 1; min-width: 0; }
+.logout-icon-btn {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border));
+  cursor: pointer;
+}
+.logout-icon-btn svg { width: 18px; height: 18px; stroke: currentColor; }
+.logout-icon-btn:hover { filter: brightness(1.08); }
+.logout-icon-btn:disabled { opacity: 0.5; cursor: default; }
