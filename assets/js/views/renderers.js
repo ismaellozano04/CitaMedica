@@ -2043,7 +2043,7 @@ function renderAjustesView() {
                 <div class="bold sm-text">PIN de administrador (6 dígitos)</div>
                 <div class="xs-text muted">${hasAdminPin ? 'Activo ✓ · Protege exportación, borrado y ajustes' : 'Opcional · Recomendado si lo usan personas mayores'}</div>
               </div>
-              <div class="row-wrap">
+              <div class="pin-actions">
                 ${hasAdminPin ? `
                   <button type="button" class="btn btn-secondary btn-sm" data-action="change-admin-pin">Cambiar</button>
                   <button type="button" class="btn btn-danger-soft btn-sm" data-action="remove-pin">Quitar</button>
@@ -2096,9 +2096,11 @@ function renderAjustesView() {
                 <div class="bold sm-text" style="color:var(--primary);">${ICONS.key} Clave de recuperación de un solo uso</div>
                 <div class="xs-text muted">Guarda esta clave en tu propio móvil. Permite restablecer el PIN de 6 dígitos si tus padres lo olvidan:</div>
                 <div class="cip-big-code" style="font-size:1.2rem;background:var(--surface);">${esc(ui.generatedRecoveryCode)}</div>
-                <button type="button" class="btn btn-primary btn-sm btn-block" data-action="copy-text" data-text="${esc(ui.generatedRecoveryCode)}">
-                  Copiar clave
-                </button>
+                <div class="xs-text muted">Se oculta en un minuto. Guárdala ahora.</div>
+                <div class="recovery-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="copy-text" data-text="${esc(ui.generatedRecoveryCode)}">${ICONS.copy} Copiar</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="save-admin-recovery-file">Guardar en archivo</button>
+                </div>
               </div>
             ` : ''}
 

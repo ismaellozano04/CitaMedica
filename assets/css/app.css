@@ -2105,3 +2105,16 @@ summary.sec-summary {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+/* Botones de PIN: mismo tamaño */
+.pin-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(104px, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+.pin-actions .btn { min-height: 40px; }
+
+/* Copiado en una sola línea */
+.btn.copy-done { white-space: nowrap; }
+.copy-icon-btn svg { width: 16px; height: 16px; stroke: currentColor; flex-shrink: 0; }

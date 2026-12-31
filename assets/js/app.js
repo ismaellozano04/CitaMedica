@@ -830,9 +830,9 @@
         ui.cloudMessage = memberId ? 'Perfil de familiar guardado.' : 'Perfil de familiar quitado.';
       }
 
-      function saveRecoveryFile(code) {
+      function saveRecoveryFile(code, label = 'Clave de recuperación de familia') {
         if (!code) return;
-        const text = 'Galenia · Clave de recuperación de familia\n\n' + code + '\n\nGuárdala en un lugar seguro. Sin ella y sin la contraseña de la familia no se puede recuperar.\n';
+        const text = 'Galenia · ' + label + '\n\n' + code + '\n\nGuárdala en un lugar seguro. Sin ella y sin la contraseña de la familia no se puede recuperar.\n';
         const blob = new Blob([text], { type: 'text/plain' });
         const filename = 'clave-recuperacion-galenia.txt';
         if (platform && platform.isNative && platform.shareFile) {
@@ -1558,7 +1558,7 @@
                   <div class="xs-text muted">Alergias, grupo sanguíneo y tarjetas</div>
                 </div>
               </div>
-              <a href="tel:112" class="btn btn-sm" style="background:var(--danger);color:#FFF;">
+              <a href="tel:112" class="btn btn-sm call-112-btn">
                 ${ICONS.phone} Llamar 112
               </a>
             </div>

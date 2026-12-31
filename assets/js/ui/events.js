@@ -80,6 +80,11 @@ function scrollWizardTop() {
         }, duration);
       }
 
+      function hideAdminRecoveryLater() {
+        clearTimeout(ui.adminRecTimer);
+        ui.adminRecTimer = setTimeout(() => { ui.generatedRecoveryCode = ''; render(); }, 60000);
+      }
+
       async function runCloudAction(action) {
         ui.cloudBusy = true;
         ui.cloudError = '';
@@ -88,6 +93,11 @@ function scrollWizardTop() {
         try {
           await action();
           if (ui.cloudUnlocked && state.activeFamilyId) await refreshFamilyMembers().catch(() => {});
+          if (ui.cloudMessage) {
+            const okMessage = ui.cloudMessage;
+            ui.cloudMessage = '';
+            showSyncToast(okMessage);
+          }
         } catch (error) {
           const errorMessage = error.message || 'No se pudo completar la operación de Supabase.';
           const rateLimitDetails = `${error.code || ''} ${errorMessage}`.toLowerCase();
@@ -248,6 +258,10 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'save-admin-recovery-file') {
+    saveRecoveryFile(ui.generatedRecoveryCode, 'Clave de recuperación del PIN de administrador');
+    return;
+  }
   if (action === 'cloud-save-recovery-file') {
     saveRecoveryFile(ui.cloudRecoveryCode);
     return;
@@ -425,6 +439,7 @@ document.addEventListener('click', async (e) => {
       state.adminRecoverySalt = nextRecSalt;
       state.adminRecoveryHash = await hashSecretWithSalt(nextRecCode, nextRecSalt);
       ui.generatedRecoveryCode = nextRecCode;
+      hideAdminRecoveryLater();
       ui.accSecurityOpen = true;
       addAudit('PIN restablecido con clave de recuperación');
       await saveState();
@@ -480,6 +495,7 @@ document.addEventListener('click', async (e) => {
     state.adminRecoverySalt = nextRecSalt;
     state.adminRecoveryHash = await hashSecretWithSalt(nextRecCode, nextRecSalt);
     ui.generatedRecoveryCode = nextRecCode;
+    hideAdminRecoveryLater();
     ui.settingsRecoveryCodeInput = '';
     ui.settingsRecoveryNewPinInput = '';
     ui.settingsRecoveryError = '';
@@ -543,27 +559,32 @@ document.addEventListener('click', async (e) => {
   if (action === 'copy-text') {
     const txt = target.dataset.text || '';
     if (txt) {
-      try {
+      const showCopied = () => {
+        ui.copiedText = txt;
+        clearTimeout(ui.copiedTimer);
+        ui.copiedTimer = setTimeout(() => { ui.copiedText = ''; render(); }, 2000);
+        render();
+      };
+      const fallbackCopy = () => {
         const ta = document.createElement('textarea');
         ta.value = txt;
+        ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
         ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        document.execCommand('copy');
+        try { document.execCommand('copy'); } catch (err) {}
         document.body.removeChild(ta);
-      } catch (err) {}
-      ui.copiedText = txt;
-      clearTimeout(ui.copiedTimer);
-      ui.copiedTimer = setTimeout(() => { ui.copiedText = ''; render(); }, 2000);
-      render();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(showCopied).catch(() => { fallbackCopy(); showCopied(); });
+      } else {
+        fallbackCopy();
+        showCopied();
+      }
     }
-    const prev = target.textContent;
-    target.textContent = 'Copiado ✓';
-    setTimeout(() => { target.textContent = prev; }, 1400);
     return;
   }
-
   if (action === 'accept-gdpr') {
     const termsAccepted = document.getElementById('gdprTermsConsentInput')?.checked;
     const healthAccepted = document.getElementById('gdprHealthConsentInput')?.checked;
@@ -1327,6 +1348,7 @@ document.addEventListener('click', async (e) => {
     state.adminRecoverySalt = recSalt;
     state.adminRecoveryHash = await hashSecretWithSalt(recCode, recSalt);
     ui.generatedRecoveryCode = recCode;
+    hideAdminRecoveryLater();
     ui.newPinInput = '';
     ui.pinSetupError = '';
     ui.showPinSetup = false;
@@ -1365,17 +1387,23 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'toggle-simple-mode') {
-    requireAdminAuth(
-      state.simpleReadOnlyMode ? 'Desactivar modo lectura sencillo' : 'Activar modo lectura sencillo',
-      'Protege los cambios accidentales cuando el móvil lo usan personas mayores',
-      async () => {
-        state.simpleReadOnlyMode = !state.simpleReadOnlyMode;
-        addAudit(`Modo lectura sencillo ${state.simpleReadOnlyMode ? 'activado' : 'desactivado'}`);
-        await saveState();
-        showSyncToast(state.simpleReadOnlyMode ? 'Modo lectura sencillo activo ✓' : 'Modo edición completo activo');
-        render();
-      }
-    );
+    if (!state.simpleReadOnlyMode) {
+      // Activar no pide PIN: el modo solo evita cambios por error.
+      state.simpleReadOnlyMode = true;
+      addAudit('Modo lectura sencillo activado');
+      await saveState();
+      showSyncToast('Modo lectura sencillo activo ✓');
+      render();
+      return;
+    }
+    // Desactivar sí pide el PIN de administrador.
+    requireAdminAuth('Desactivar modo lectura sencillo', 'Introduce el PIN de administrador para volver al modo de edición completo', async () => {
+      state.simpleReadOnlyMode = false;
+      addAudit('Modo lectura sencillo desactivado');
+      await saveState();
+      showSyncToast('Modo edición completo activo');
+      render();
+    });
     return;
   }
 
