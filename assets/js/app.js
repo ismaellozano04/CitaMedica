@@ -1538,7 +1538,7 @@
             </div>
             <div class="stack-sm">
               ${state.members.length ? state.members.map(m => `
-                <div class="card" style="padding:13px 15px;">
+                <div class="card" style="padding:9px 12px;">
                   <div class="row-between">
                     <div class="row-wrap">
                       <span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>
@@ -1546,11 +1546,11 @@
                     </div>
                     <span class="status-pill" style="font-weight:800;">Grupo ${esc(m.blood || '—')}</span>
                   </div>
-                  <div class="sm-text stack-xs" style="margin-top:8px;">
+                  <div class="sm-text stack-xs" style="margin-top:6px;">
                     <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(m.allergies || 'Ninguna conocida')}</strong></div>
                     <div class="row-between">
                       <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
-                      ${m.healthCard ? `<button type="button" class="btn btn-secondary btn-xs no-print" data-action="copy-text" data-text="${esc(m.healthCard)}">Copiar</button>` : ''}
+                      ${m.healthCard ? `<button type="button" class="copy-icon-btn no-print" data-action="copy-text" data-text="${esc(m.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>` : ''}
                     </div>
                     <div><span class="muted">Notas médicas:</span> ${esc(m.conditions || 'Sin notas')}</div>
                   </div>

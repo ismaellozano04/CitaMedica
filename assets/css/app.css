@@ -2027,3 +2027,36 @@ summary.sec-summary {
   border: 1px dashed var(--border-strong);
   background: color-mix(in srgb, var(--primary) 6%, transparent);
 }
+
+/* Llamar 112 siempre en rojo, aunque haya reglas generales de botones */
+.btn.btn-danger-solid,
+.btn.call-112-btn {
+  background: var(--danger) !important;
+  color: #fff !important;
+  border: 1px solid var(--danger) !important;
+}
+
+/* Copiar tarjeta: icono pequeño */
+.copy-icon-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+.copy-icon-btn:hover { border-color: var(--border-strong); }
+
+/* Cerrar sesión: botón contorneado, distinto de las acciones principales */
+.btn.btn-outline-neutral {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  gap: 8px;
+}

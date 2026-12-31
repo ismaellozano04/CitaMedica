@@ -265,7 +265,7 @@ function renderLogin() {
             <div class="bold sm-text">Urgencias médicas</div>
             <div class="xs-text muted">Acceso directo al teléfono europeo 112</div>
           </div>
-          <a href="tel:112" class="btn btn-danger-solid btn-sm">
+          <a href="tel:112" class="btn btn-danger-solid btn-sm call-112-btn">
             ${ICONS.phone} Llamar 112
           </a>
         </div>
@@ -592,7 +592,7 @@ function renderCitasView() {
                 <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
                 <div class="row-wrap">
                   <button type="button" class="btn btn-secondary btn-xs" data-action="open-cip-person" data-person="${selectedMember.id}">Mostrar grande</button>
-                  ${selectedMember.healthCard ? `<button type="button" class="btn btn-secondary btn-xs" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}">Copiar</button>` : ''}
+                  ${selectedMember.healthCard ? `<button type="button" class="copy-icon-btn" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>` : ''}
                 </div>
               </div>
               <div><span class="muted">Grupo sanguíneo:</span> <strong>${esc(selectedMember.blood || '—')}</strong></div>
@@ -1412,7 +1412,6 @@ function renderCloudAccessPanel(forceOpen = false) {
                </div>
              </div>`;
            })()}
-           <button type="button" class="btn btn-secondary btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>Cerrar sesión</button>
          </div>
 
          <form id="cloudProfileForm" class="cloud-form">
@@ -1434,6 +1433,7 @@ function renderCloudAccessPanel(forceOpen = false) {
            </div>
          ` : ''}
 
+         <button type="button" class="btn btn-outline-neutral btn-sm btn-block" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout} Cerrar sesión</button>
          <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
        </div>
 
