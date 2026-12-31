@@ -2060,3 +2060,11 @@ summary.sec-summary {
   border: 1px solid var(--border-strong);
   gap: 8px;
 }
+
+/* Llamar 112 dentro de filas (row-between) también en rojo */
+.row-between > .btn.call-112-btn,
+.btn.btn-danger-solid.call-112-btn {
+  background: var(--danger) !important;
+  color: #fff !important;
+  border: 1px solid var(--danger) !important;
+}
