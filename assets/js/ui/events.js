@@ -1774,6 +1774,8 @@ document.addEventListener('change', async (e) => {
 
   if (el.id === 'cloudFamilySelect') {
     ui.cloudSelectedFamilyId = el.value;
+    state.lastCloudFamilyId = el.value;
+    saveState();
     render();
     return;
   }

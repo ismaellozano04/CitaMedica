@@ -1297,11 +1297,6 @@ function myMemberId() {
   return (state.memberAssignments || {})[userId] || '';
 }
 
-function familyTagText(id) {
-  const clean = String(id || '').replace(/-/g, '').toUpperCase();
-  return clean ? `Código ${clean.slice(0, 4)}-${clean.slice(4, 8)}` : '';
-}
-
 function renderCloudAccessPanel(forceOpen = false) {
  const activeFamily = state.activeFamilyId
    ? ui.cloudFamilies.find(family => family.id === state.activeFamilyId)
@@ -1447,7 +1442,7 @@ function renderCloudAccessPanel(forceOpen = false) {
            <div class="cloud-block-head">
              <div style="min-width:0;">
                <div class="cloud-kicker">Familia abierta</div>
-               <div class="cloud-title">${esc(familyName)} <span class="xs-text muted">${familyTagText(state.activeFamilyId)}</span></div>
+               <div class="cloud-title">${esc(familyName)}</div>
              </div>
              ${cloudRolePillHTML(ui.cloudActiveRole)}
            </div>
@@ -1580,7 +1575,7 @@ function renderCloudAccessPanel(forceOpen = false) {
              <select id="cloudFamilySelect" class="input-box" required>
                ${ui.cloudFamilies.map(family => `
                  <option value="${esc(family.id)}" ${family.id === ui.cloudSelectedFamilyId ? 'selected' : ''}>
-                   ${esc(family.name)} · ${familyTagText(family.id)} · ${cloudRoleLabel(family.role).toLowerCase()}
+                   ${esc(family.name)} · ${cloudRoleLabel(family.role).toLowerCase()}
                  </option>
                `).join('')}
              </select>

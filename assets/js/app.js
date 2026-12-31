@@ -223,6 +223,8 @@
           adminRecoverySalt: '',
           memberAssignments: {},
           localHealthCards: {},
+          cloudFamiliesCache: [],
+          lastCloudFamilyId: '',
           activeFamilyId: '',
           activeFamilyName: '',
           updatedAt: Date.now(),
@@ -396,11 +398,15 @@
         await ensureServerConsent();
         const families = await familyCloud.listFamilies();
         ui.cloudFamilies = families;
+        // Guardamos la lista y la última familia elegida para que aparezcan al abrir la app.
+        state.cloudFamiliesCache = families.map(f => ({ id: f.id, name: f.name, role: f.role }));
         if (!families.some(family => family.id === ui.cloudSelectedFamilyId)) {
+          const remembered = families.some(family => family.id === state.lastCloudFamilyId) ? state.lastCloudFamilyId : '';
           ui.cloudSelectedFamilyId = families.some(family => family.id === state.activeFamilyId)
             ? state.activeFamilyId
-            : (families[0]?.id || '');
+            : (remembered || families[0]?.id || '');
         }
+        saveState();
         return families;
       }
 
@@ -410,6 +416,11 @@
           const { data, error } = await supabaseClient.auth.getSession();
           if (error) throw error;
           ui.cloudUser = data.session?.user || null;
+          // Muestra de inmediato las familias guardadas; luego se sincronizan con el servidor.
+          if (ui.cloudUser && !ui.cloudFamilies.length && state.cloudFamiliesCache && state.cloudFamiliesCache.length) {
+            ui.cloudFamilies = state.cloudFamiliesCache.slice();
+            ui.cloudSelectedFamilyId = state.lastCloudFamilyId || ui.cloudFamilies[0].id;
+          }
           ui.cloudPasswordRecovery = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
           if (ui.cloudUser) await refreshCloudFamilies();
           renderPreservingFocus();
@@ -531,6 +542,7 @@
         ui.cloudActiveRole = '';
         ui.cloudFamilies = [];
         ui.cloudSelectedFamilyId = '';
+        state.cloudFamiliesCache = [];
         ui.cloudLastInviteToken = '';
         ui.syncStatusText = 'Local';
         state.activeFamilyId = '';
@@ -576,6 +588,10 @@
         if (!ui.cloudUser || !key) return;
         ui.cloudAutoOpening = true;
         try {
+          if (!ui.cloudFamilies.length && state.cloudFamiliesCache && state.cloudFamiliesCache.length) {
+            ui.cloudFamilies = state.cloudFamiliesCache.slice();
+            ui.cloudSelectedFamilyId = state.lastCloudFamilyId || ui.cloudFamilies[0].id;
+          }
           if (!ui.cloudFamilies.length) await refreshCloudFamilies();
           await openCloudFamily(state.activeFamilyId, key);
         } catch (error) {
