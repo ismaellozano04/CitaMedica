@@ -1495,9 +1495,9 @@ details.cloud-block.cloud-collapse[open] {
 .role-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.66rem;
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
@@ -2016,4 +2016,14 @@ summary.sec-summary {
   opacity: 0.55 !important;
   line-height: 1.35 !important;
   margin-top: -2px !important;
+}
+
+/* Miembro extra de Galenia Pro (vista previa) */
+.pro-addon {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
 }

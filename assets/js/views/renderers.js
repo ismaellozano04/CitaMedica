@@ -2279,10 +2279,15 @@ function renderAjustesView() {
               <div class="xs-text muted">Propuesta de beneficios para la versión Pro. Estas funciones aún no están activas.</div>
             </div>
             <ul class="pro-benefits">
-              <li>${ICONS.check} Más de una familia y más de dos personas</li>
+              <li>${ICONS.check} Hasta 5 personas en tu familia</li>
+              <li>${ICONS.check} Muchas más citas, con documentos, notas y recordatorios</li>
               <li>${ICONS.check} Copias de seguridad cifradas automáticas</li>
               <li>${ICONS.check} Soporte prioritario por correo</li>
             </ul>
+            <div class="pro-addon">
+              <div class="bold sm-text">Miembro extra <span class="pro-badge">2,99 € · pago único</span></div>
+              <div class="xs-text muted">Añade una niñera, un abuelo o cualquier otra persona por encima del límite. Si cancelas Pro, el miembro extra se queda.</div>
+            </div>
             <div class="pro-plans" role="radiogroup" aria-label="Planes de ejemplo">
               ${[
                 { id: 'mensual', name: 'Mensual', price: '3,99 €', per: '/mes', note: 'Cancela cuando quieras' },
