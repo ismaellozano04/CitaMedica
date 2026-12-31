@@ -1298,6 +1298,11 @@ function myMemberId() {
   return (state.memberAssignments || {})[userId] || '';
 }
 
+function familyTagText(id) {
+  const clean = String(id || '').replace(/-/g, '').toUpperCase();
+  return clean ? `Código ${clean.slice(0, 4)}-${clean.slice(4, 8)}` : '';
+}
+
 function renderCloudAccessPanel(forceOpen = false) {
  const activeFamily = state.activeFamilyId
    ? ui.cloudFamilies.find(family => family.id === state.activeFamilyId)
@@ -1443,7 +1448,7 @@ const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloud
            <div class="cloud-block-head">
              <div style="min-width:0;">
                <div class="cloud-kicker">Familia abierta</div>
-               <div class="cloud-title">${esc(familyName)}</div>
+               <div class="cloud-title">${esc(familyName)} <span class="xs-text muted">${familyTagText(state.activeFamilyId)}</span></div>
              </div>
              ${cloudRolePillHTML(ui.cloudActiveRole)}
            </div>
@@ -1576,7 +1581,7 @@ const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloud
              <select id="cloudFamilySelect" class="input-box" required>
                ${ui.cloudFamilies.map(family => `
                  <option value="${esc(family.id)}" ${family.id === ui.cloudSelectedFamilyId ? 'selected' : ''}>
-                   ${esc(family.name)} · ${cloudRoleLabel(family.role).toLowerCase()}
+                   ${esc(family.name)} · ${familyTagText(family.id)} · ${cloudRoleLabel(family.role).toLowerCase()}
                  </option>
                `).join('')}
              </select>
@@ -1594,7 +1599,7 @@ const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloud
          </form>
          ${!selectedHasKey ? `
            <details class="cloud-block cloud-collapse" ${ui.cloudRecoverOpen ? 'open' : ''}>
-             <summary class="bold xs-text" style="cursor:pointer;">No recuerdo la contraseña</summary>
+             <summary class="sec-summary" style="cursor:pointer;">No recuerdo la contraseña</summary>
              ${true ? `
                <form id="cloudRecoverForm" class="cloud-form" style="margin-top:12px;">
                  <div class="field">
@@ -1608,7 +1613,7 @@ const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloud
          ` : ''}
          ${selectedFamilyRole === 'owner' ? `
            <details class="cloud-block cloud-collapse">
-             <summary class="bold xs-text" style="cursor:pointer;">Eliminar esta familia</summary>
+             <summary class="sec-summary" style="cursor:pointer;">Eliminar esta familia</summary>
              <form id="cloudDeleteSelectedForm" class="cloud-form" style="margin-top:12px;">
                <div class="xs-text muted">Borra la familia para todos sus miembros. Las citas y datos de esa familia se eliminan; tus tarjetas sanitarias locales se conservan en este dispositivo.</div>
                <div class="field">
@@ -1631,11 +1636,11 @@ const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloud
        `}
 
        <details class="cloud-block cloud-collapse">
-         <summary class="bold xs-text">Añadir familia</summary>
+         <summary class="sec-summary">Añadir familia</summary>
          <div class="xs-text muted">Crear una nueva, unirte con un código o aceptar una invitación.</div>
 
          <details class="cloud-collapse stack-details" data-section="createFamily" ${(ui.cloudSections.createFamily ?? !state.activeFamilyId) ? 'open' : ''}>
-           <summary class="bold xs-text" style="cursor:pointer;">Crear otra familia</summary>
+           <summary class="sec-summary" style="cursor:pointer;">Crear otra familia</summary>
            <form id="cloudCreateFamilyForm" class="cloud-form" style="margin-top:12px;">
              ${cannotCreateFamily ? '<div class="xs-text muted">Abre la familia guardada en este dispositivo o cierra la sesión antes de crear otra.</div>' : ''}
              <div class="field">
@@ -1676,7 +1681,7 @@ const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloud
          </details>
 
          <details class="cloud-collapse stack-details" data-section="accept" ${ui.cloudSections.accept ? 'open' : ''}>
-           <summary class="bold xs-text" style="cursor:pointer;">Aceptar invitación</summary>
+           <summary class="sec-summary" style="cursor:pointer;">Aceptar invitación</summary>
            <form id="cloudAcceptInviteForm" class="cloud-form" style="margin-top:12px;">
              <div class="field">
                <label class="field-label" for="cloudInviteTokenInput">Código de invitación recibido por correo o mensaje</label>
@@ -1933,7 +1938,7 @@ function renderAjustesView() {
             `).join('')}
 
             <details class="stack-details stack-sm" style="padding-top:12px;border-top:1px solid var(--border);">
-              <summary class="field-label">Añadir nuevo familiar</summary>
+              <summary class="sec-summary">Añadir nuevo familiar</summary>
               <div class="datetime-row">
                 <div class="field">
                   <label class="field-label" for="newMemberNameInput">Nombre</label>
