@@ -1,5 +1,44 @@
 // Cada paso empieza arriba, después del render (así no hay que subir a mano).
 /* Confirmación visual en el propio botón (Copiado ✓ / Guardado ✓) */
+/* Bloqueo de intentos de PIN: persistente en el dispositivo.
+   Tras cada 5 fallos la espera crece: 30 s, 1 min, 2 min, 5 min, 15 min, 30 min, 1 h. */
+const PIN_LOCK_KEY = 'galenia_pin_lock_v1';
+const PIN_LOCK_STEPS_SEC = [30, 60, 120, 300, 900, 1800, 3600];
+function readPinLock() {
+  try {
+    const v = JSON.parse(localStorage.getItem(PIN_LOCK_KEY) || 'null');
+    if (v && Number.isFinite(v.fails) && Number.isFinite(v.retryAt)) return v;
+  } catch (e) {}
+  return { fails: 0, retryAt: 0 };
+}
+function writePinLock(v) {
+  try { localStorage.setItem(PIN_LOCK_KEY, JSON.stringify(v)); } catch (e) {}
+}
+/* Devuelve el texto de espera si el PIN está bloqueado, o '' si se puede probar. */
+function pinLockMessage() {
+  const lock = readPinLock();
+  const left = lock.retryAt - Date.now();
+  if (left <= 0) return '';
+  const seconds = Math.ceil(left / 1000);
+  const human = seconds >= 60 ? `${Math.ceil(seconds / 60)} minutos` : `${seconds} segundos`;
+  return `Demasiados intentos. Espera ${human} antes de probar otra vez.`;
+}
+/* Registra el resultado de un intento de PIN. */
+function recordPinResult(ok) {
+  if (ok) { writePinLock({ fails: 0, retryAt: 0 }); return ''; }
+  const lock = readPinLock();
+  lock.fails += 1;
+  let msg = 'PIN incorrecto. Comprueba los 6 dígitos e inténtalo de nuevo.';
+  if (lock.fails % 5 === 0) {
+    const level = Math.min(Math.floor(lock.fails / 5) - 1, PIN_LOCK_STEPS_SEC.length - 1);
+    const waitSec = PIN_LOCK_STEPS_SEC[level];
+    lock.retryAt = Date.now() + waitSec * 1000;
+    msg = `PIN incorrecto. Se bloquean los intentos durante ${waitSec >= 60 ? Math.round(waitSec / 60) + ' minutos' : waitSec + ' segundos'}.`;
+  }
+  writePinLock(lock);
+  return msg;
+}
+
 function flashButtonLabel(btn, text) {
   if (!btn || btn.dataset.flashing === '1') return;
   const original = btn.innerHTML;
@@ -1959,6 +1998,13 @@ document.addEventListener('change', async (e) => {
   if (el.id === 'importBackupInput' && el.files && el.files[0]) {
     const file = el.files[0];
     el.value = '';
+    if (file.size > 5 * 1024 * 1024) {
+      openDialog({
+        title: 'Archivo demasiado grande',
+        body: 'La copia de seguridad supera 5 MB y no es una copia de Galenia válida.'
+      });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async (ev) => {
       if (typeof ev.target.result !== 'string') {
@@ -2271,10 +2317,10 @@ document.addEventListener('submit', async (e) => {
       if (pinInput) pinInput.focus();
       return;
     }
-    if (Date.now() < ui.appLockRetryAt) {
-      const seconds = Math.ceil((ui.appLockRetryAt - Date.now()) / 1000);
+    const waitMsg = pinLockMessage();
+    if (waitMsg) {
       if (errorEl) {
-        errorEl.textContent = `Demasiados intentos. Espera ${seconds} segundos antes de probar otra vez.`;
+        errorEl.textContent = waitMsg;
         errorEl.hidden = false;
       }
       return;
@@ -2285,6 +2331,7 @@ document.addEventListener('submit', async (e) => {
         state.adminPinHash = await hashSecretWithSalt(pin, state.adminPinSalt || '');
         await saveState();
       }
+      recordPinResult(true);
       ui.isLocked = false;
       ui.appLockError = '';
       ui.appLockAttempts = 0;
@@ -2297,19 +2344,14 @@ document.addEventListener('submit', async (e) => {
       return;
     }
     ui.appLockAttempts += 1;
+    const failMsg = recordPinResult(false);
     if (pinInput) {
       pinInput.value = '';
       pinInput.focus();
     }
     if (errorEl) {
-      errorEl.textContent = ui.appLockAttempts >= 5
-        ? 'PIN incorrecto. Se bloquearán nuevos intentos durante 30 segundos.'
-        : 'PIN incorrecto. Comprueba los 6 dígitos e inténtalo de nuevo.';
+      errorEl.textContent = failMsg;
       errorEl.hidden = false;
-    }
-    if (ui.appLockAttempts >= 5) {
-      ui.appLockAttempts = 0;
-      ui.appLockRetryAt = Date.now() + 30_000;
     }
     return;
   }
@@ -2323,17 +2365,26 @@ document.addEventListener('submit', async (e) => {
       if (errEl) { errEl.textContent = 'Introduce el PIN de administrador de 6 dígitos.'; errEl.style.display = 'flex'; }
       return;
     }
+    const waitMsg = pinLockMessage();
+    if (waitMsg) {
+      if (errEl) { errEl.textContent = waitMsg; errEl.style.display = 'flex'; }
+      return;
+    }
     const pinCheck = await verifySecretHash(pinVal, state.adminPinSalt || '', state.adminPinHash);
     if (pinCheck.ok) {
       if (pinCheck.legacy) {
         state.adminPinHash = await hashSecretWithSalt(pinVal, state.adminPinSalt || '');
         await saveState();
       }
+      recordPinResult(true);
       const fn = context.pendingAdminActionFn;
       closePinPrompt();
       if (typeof fn === 'function') await fn();
     } else if (errEl) {
-      errEl.textContent = 'PIN incorrecto. Puedes usar tu clave de recuperación si lo olvidaste.';
+      const failMsg = recordPinResult(false);
+      errEl.textContent = failMsg.startsWith('PIN incorrecto. Comprueba')
+        ? 'PIN incorrecto. Puedes usar tu clave de recuperación si lo olvidaste.'
+        : failMsg;
       errEl.style.display = 'flex';
     }
     return;
