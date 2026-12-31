@@ -2201,3 +2201,13 @@ summary.sec-summary {
 .logout-icon-btn svg { width: 18px; height: 18px; stroke: currentColor; }
 .logout-icon-btn:hover { filter: brightness(1.08); }
 .logout-icon-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Botones de acción de seguridad: mismo ancho en todas las filas */
+.btn.btn-row-action {
+  width: 132px;
+  min-width: 132px;
+  justify-content: center;
+  white-space: nowrap;
+}
+.pin-actions { grid-template-columns: repeat(2, 132px); }
+.pin-actions.pin-actions-single { grid-template-columns: 132px; margin-left: auto; }

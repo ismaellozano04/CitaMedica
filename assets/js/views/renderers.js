@@ -2037,10 +2037,10 @@ function renderAjustesView() {
               </div>
               <div class="${hasAdminPin ? 'pin-actions' : 'pin-actions pin-actions-single'}">
                 ${hasAdminPin ? `
-                  <button type="button" class="btn btn-secondary btn-sm" data-action="change-admin-pin">Cambiar</button>
-                  <button type="button" class="btn btn-danger-soft btn-sm" data-action="remove-pin">Quitar</button>
+                  <button type="button" class="btn btn-row-action btn-secondary btn-sm" data-action="change-admin-pin">Cambiar</button>
+                  <button type="button" class="btn btn-row-action btn-danger-soft btn-sm" data-action="remove-pin">Quitar</button>
                 ` : `
-                  <button type="button" class="btn btn-primary btn-sm" data-action="toggle-pin-setup">${ui.showPinSetup ? 'Cancelar' : 'Configurar'}</button>
+                  <button type="button" class="btn btn-row-action btn-primary btn-sm" data-action="toggle-pin-setup">${ui.showPinSetup ? 'Cancelar' : 'Configurar'}</button>
                 `}
               </div>
             </div>
@@ -2055,7 +2055,7 @@ function renderAjustesView() {
                   ${state.appLockEnabled ? 'Desactivar' : 'Activar'}
                 </button>
               ` : `
-                <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-pin-setup">Configurar PIN</button>
+                <button type="button" class="btn btn-row-action btn-secondary btn-sm" data-action="toggle-pin-setup">Configurar PIN</button>
               `}
             </div>
 
@@ -2065,11 +2065,11 @@ function renderAjustesView() {
                 <div class="xs-text muted">${state.biometricEnabled ? 'Activo · Abre el bloqueo con biometría del dispositivo' : 'Opcional · Usa biometría o credencial del dispositivo'}</div>
               </div>
               ${hasAdminPin ? `
-                <button type="button" class="btn ${state.biometricEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-biometric-lock">
+                <button type="button" class="btn btn-row-action ${state.biometricEnabled ? 'btn-secondary' : 'btn-primary'} btn-sm" data-action="toggle-biometric-lock">
                   ${state.biometricEnabled ? 'Desactivar' : 'Activar'}
                 </button>
               ` : `
-                <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-pin-setup">Configurar PIN</button>
+                <button type="button" class="btn btn-row-action btn-secondary btn-sm" data-action="toggle-pin-setup">Configurar PIN</button>
               `}
             </div>
 
@@ -2127,7 +2127,7 @@ function renderAjustesView() {
                 <div class="bold sm-text">Modo lectura sencillo</div>
                 <div class="xs-text muted">Permite ver y confirmar citas sin editar ni borrar por error</div>
               </div>
-              <button type="button" class="btn ${state.simpleReadOnlyMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-action="toggle-simple-mode">
+              <button type="button" class="btn btn-row-action ${state.simpleReadOnlyMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-action="toggle-simple-mode">
                 ${state.simpleReadOnlyMode ? 'Activo ✓' : 'Activar'}
               </button>
             </div>
@@ -2137,7 +2137,7 @@ function renderAjustesView() {
                 <div class="bold sm-text">Modo privacidad visual</div>
                 <div class="xs-text muted">Difumina centros médicos, tarjetas, notas y medicación</div>
               </div>
-              <button type="button" class="btn btn-secondary btn-sm" data-action="toggle-privacy">
+              <button type="button" class="btn btn-row-action btn-secondary btn-sm" data-action="toggle-privacy">
                 ${state.privacy ? 'Desactivar' : 'Activar'}
               </button>
             </div>
