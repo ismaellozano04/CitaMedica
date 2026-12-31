@@ -962,7 +962,11 @@ function renderWizardView() {
                 ${d.repeat.endMode === 'date' ? `
                   <div class="field">
                     <label class="field-label" for="wizRepeatUntil">Fecha de fin</label>
-                    <input id="wizRepeatUntil" class="input-box" type="date" value="${esc(d.repeat.until || '')}" style="width:100%;min-width:0;" />
+                    <div class="date-picker-box">
+                      <span class="date-display-text">${d.repeat.until ? formatShortDate(d.repeat.until) : 'Elegir fecha'}</span>
+                      <span class="muted">${ICONS.calendar}</span>
+                      <input id="wizRepeatUntil" type="date" class="date-native-overlay" value="${esc(d.repeat.until || '')}" />
+                    </div>
                   </div>
                 ` : ''}
               ` : ''}
