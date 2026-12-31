@@ -1,4 +1,57 @@
 // Cada paso empieza arriba, después del render (así no hay que subir a mano).
+/* Confirmación visual en el propio botón (Copiado ✓ / Guardado ✓) */
+/* Bloqueo de intentos de PIN: persistente en el dispositivo.
+   Tras cada 5 fallos la espera crece: 30 s, 1 min, 2 min, 5 min, 15 min, 30 min, 1 h. */
+const PIN_LOCK_KEY = 'galenia_pin_lock_v1';
+const PIN_LOCK_STEPS_SEC = [30, 60, 120, 300, 900, 1800, 3600];
+function readPinLock() {
+  try {
+    const v = JSON.parse(localStorage.getItem(PIN_LOCK_KEY) || 'null');
+    if (v && Number.isFinite(v.fails) && Number.isFinite(v.retryAt)) return v;
+  } catch (e) {}
+  return { fails: 0, retryAt: 0 };
+}
+function writePinLock(v) {
+  try { localStorage.setItem(PIN_LOCK_KEY, JSON.stringify(v)); } catch (e) {}
+}
+/* Devuelve el texto de espera si el PIN está bloqueado, o '' si se puede probar. */
+function pinLockMessage() {
+  const lock = readPinLock();
+  const left = lock.retryAt - Date.now();
+  if (left <= 0) return '';
+  const seconds = Math.ceil(left / 1000);
+  const human = seconds >= 60 ? `${Math.ceil(seconds / 60)} minutos` : `${seconds} segundos`;
+  return `Demasiados intentos. Espera ${human} antes de probar otra vez.`;
+}
+/* Registra el resultado de un intento de PIN. */
+function recordPinResult(ok) {
+  if (ok) { writePinLock({ fails: 0, retryAt: 0 }); return ''; }
+  const lock = readPinLock();
+  lock.fails += 1;
+  let msg = 'PIN incorrecto. Comprueba los 6 dígitos e inténtalo de nuevo.';
+  if (lock.fails % 5 === 0) {
+    const level = Math.min(Math.floor(lock.fails / 5) - 1, PIN_LOCK_STEPS_SEC.length - 1);
+    const waitSec = PIN_LOCK_STEPS_SEC[level];
+    lock.retryAt = Date.now() + waitSec * 1000;
+    msg = `PIN incorrecto. Se bloquean los intentos durante ${waitSec >= 60 ? Math.round(waitSec / 60) + ' minutos' : waitSec + ' segundos'}.`;
+  }
+  writePinLock(lock);
+  return msg;
+}
+
+function flashButtonLabel(btn, text) {
+  if (!btn || btn.dataset.flashing === '1') return;
+  const original = btn.innerHTML;
+  btn.dataset.flashing = '1';
+  btn.classList.add('copy-done', 'flash-ok');
+  btn.textContent = text;
+  setTimeout(() => {
+    btn.innerHTML = original;
+    btn.classList.remove('copy-done', 'flash-ok');
+    delete btn.dataset.flashing;
+  }, 2000);
+}
+
 function scrollWizardTop() {
   const go = () => {
     window.scrollTo(0, 0);
@@ -29,7 +82,7 @@ function scrollWizardTop() {
         renderDrawer, renderPreservingFocus, requireAdminAuth, resetDeviceKey, saveState,
         safeRemoveStorage, saveBlob, saveWizardAppt, isReadOnlyFamilyView, scheduleDebouncedSave, scheduleFollowUp, shareWhatsAppAppt,
         resetAppLockTimer,
-        acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+        acceptCloudInvite, createCloudFamily, createRecoveryCode, saveRecoveryFile, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
         refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
         signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, syncActiveFamilyNow, lockCloudFamily,
         deleteCloudFamily, leaveCloudFamily, deleteCloudAccount, recordGdprConsent, exportPersonalData,
@@ -80,6 +133,11 @@ function scrollWizardTop() {
         }, duration);
       }
 
+      function hideAdminRecoveryLater() {
+        clearTimeout(ui.adminRecTimer);
+        ui.adminRecTimer = setTimeout(() => { ui.generatedRecoveryCode = ''; render(); }, 60000);
+      }
+
       async function runCloudAction(action) {
         ui.cloudBusy = true;
         ui.cloudError = '';
@@ -88,6 +146,11 @@ function scrollWizardTop() {
         try {
           await action();
           if (ui.cloudUnlocked && state.activeFamilyId) await refreshFamilyMembers().catch(() => {});
+          if (ui.cloudMessage) {
+            const okMessage = ui.cloudMessage;
+            ui.cloudMessage = '';
+            showSyncToast(okMessage);
+          }
         } catch (error) {
           const errorMessage = error.message || 'No se pudo completar la operación de Supabase.';
           const rateLimitDetails = `${error.code || ''} ${errorMessage}`.toLowerCase();
@@ -248,6 +311,16 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'save-admin-recovery-file') {
+    saveRecoveryFile(ui.generatedRecoveryCode, 'Clave de recuperación');
+    flashButtonLabel(target, 'Guardado ✓');
+    return;
+  }
+  if (action === 'cloud-save-recovery-file') {
+    saveRecoveryFile(ui.cloudRecoveryCode);
+    flashButtonLabel(target, 'Guardado ✓');
+    return;
+  }
   if (action === 'cloud-create-recovery') {
     await runCloudAction(() => createRecoveryCode());
     return;
@@ -421,6 +494,7 @@ document.addEventListener('click', async (e) => {
       state.adminRecoverySalt = nextRecSalt;
       state.adminRecoveryHash = await hashSecretWithSalt(nextRecCode, nextRecSalt);
       ui.generatedRecoveryCode = nextRecCode;
+      hideAdminRecoveryLater();
       ui.accSecurityOpen = true;
       addAudit('PIN restablecido con clave de recuperación');
       await saveState();
@@ -476,6 +550,7 @@ document.addEventListener('click', async (e) => {
     state.adminRecoverySalt = nextRecSalt;
     state.adminRecoveryHash = await hashSecretWithSalt(nextRecCode, nextRecSalt);
     ui.generatedRecoveryCode = nextRecCode;
+    hideAdminRecoveryLater();
     ui.settingsRecoveryCodeInput = '';
     ui.settingsRecoveryNewPinInput = '';
     ui.settingsRecoveryError = '';
@@ -536,26 +611,47 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
+  if (action === 'toggle-pw') {
+    const input = target.parentElement && target.parentElement.querySelector('input');
+    if (input) {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      target.innerHTML = show ? ICONS.eyeOff : ICONS.eye;
+      target.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+      target.title = show ? 'Ocultar contraseña' : 'Mostrar contraseña';
+    }
+    return;
+  }
+  if (action === 'toggle-name-form') {
+    ui.showNameForm = !ui.showNameForm;
+    render();
+    return;
+  }
   if (action === 'copy-text') {
     const txt = target.dataset.text || '';
     if (txt) {
-      try {
+      const btn = target;
+      const showCopied = () => flashButtonLabel(btn, 'Copiado ✓');
+      const fallbackCopy = () => {
         const ta = document.createElement('textarea');
         ta.value = txt;
+        ta.setAttribute('readonly', '');
         ta.style.position = 'fixed';
         ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        document.execCommand('copy');
+        try { document.execCommand('copy'); } catch (err) {}
         document.body.removeChild(ta);
-      } catch (err) {}
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(showCopied).catch(() => { fallbackCopy(); showCopied(); });
+      } else {
+        fallbackCopy();
+        showCopied();
+      }
     }
-    const prev = target.textContent;
-    target.textContent = 'Copiado ✓';
-    setTimeout(() => { target.textContent = prev; }, 1400);
     return;
   }
-
   if (action === 'accept-gdpr') {
     const termsAccepted = document.getElementById('gdprTermsConsentInput')?.checked;
     const healthAccepted = document.getElementById('gdprHealthConsentInput')?.checked;
@@ -1319,6 +1415,7 @@ document.addEventListener('click', async (e) => {
     state.adminRecoverySalt = recSalt;
     state.adminRecoveryHash = await hashSecretWithSalt(recCode, recSalt);
     ui.generatedRecoveryCode = recCode;
+    hideAdminRecoveryLater();
     ui.newPinInput = '';
     ui.pinSetupError = '';
     ui.showPinSetup = false;
@@ -1357,17 +1454,23 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'toggle-simple-mode') {
-    requireAdminAuth(
-      state.simpleReadOnlyMode ? 'Desactivar modo lectura sencillo' : 'Activar modo lectura sencillo',
-      'Protege los cambios accidentales cuando el móvil lo usan personas mayores',
-      async () => {
-        state.simpleReadOnlyMode = !state.simpleReadOnlyMode;
-        addAudit(`Modo lectura sencillo ${state.simpleReadOnlyMode ? 'activado' : 'desactivado'}`);
-        await saveState();
-        showSyncToast(state.simpleReadOnlyMode ? 'Modo lectura sencillo activo ✓' : 'Modo edición completo activo');
-        render();
-      }
-    );
+    if (!state.simpleReadOnlyMode) {
+      // Activar no pide PIN: el modo solo evita cambios por error.
+      state.simpleReadOnlyMode = true;
+      addAudit('Modo lectura sencillo activado');
+      await saveState();
+      showSyncToast('Modo lectura sencillo activo ✓');
+      render();
+      return;
+    }
+    // Desactivar sí pide el PIN de administrador.
+    requireAdminAuth('Desactivar modo lectura sencillo', 'Introduce el PIN de administrador para volver al modo de edición completo', async () => {
+      state.simpleReadOnlyMode = false;
+      addAudit('Modo lectura sencillo desactivado');
+      await saveState();
+      showSyncToast('Modo edición completo activo');
+      render();
+    });
     return;
   }
 
@@ -1774,6 +1877,8 @@ document.addEventListener('change', async (e) => {
 
   if (el.id === 'cloudFamilySelect') {
     ui.cloudSelectedFamilyId = el.value;
+    state.lastCloudFamilyId = el.value;
+    saveState();
     render();
     return;
   }
@@ -1893,6 +1998,13 @@ document.addEventListener('change', async (e) => {
   if (el.id === 'importBackupInput' && el.files && el.files[0]) {
     const file = el.files[0];
     el.value = '';
+    if (file.size > 5 * 1024 * 1024) {
+      openDialog({
+        title: 'Archivo demasiado grande',
+        body: 'La copia de seguridad supera 5 MB y no es una copia de Galenia válida.'
+      });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async (ev) => {
       if (typeof ev.target.result !== 'string') {
@@ -2162,6 +2274,7 @@ document.addEventListener('submit', async (e) => {
     e.preventDefault();
     const name = document.getElementById('cloudProfileNameInput')?.value || '';
     await runCloudAction(() => updateProfileName(name));
+    if (!ui.cloudError) { ui.showNameForm = false; render(); }
     return;
   }
 
@@ -2204,10 +2317,10 @@ document.addEventListener('submit', async (e) => {
       if (pinInput) pinInput.focus();
       return;
     }
-    if (Date.now() < ui.appLockRetryAt) {
-      const seconds = Math.ceil((ui.appLockRetryAt - Date.now()) / 1000);
+    const waitMsg = pinLockMessage();
+    if (waitMsg) {
       if (errorEl) {
-        errorEl.textContent = `Demasiados intentos. Espera ${seconds} segundos antes de probar otra vez.`;
+        errorEl.textContent = waitMsg;
         errorEl.hidden = false;
       }
       return;
@@ -2218,6 +2331,7 @@ document.addEventListener('submit', async (e) => {
         state.adminPinHash = await hashSecretWithSalt(pin, state.adminPinSalt || '');
         await saveState();
       }
+      recordPinResult(true);
       ui.isLocked = false;
       ui.appLockError = '';
       ui.appLockAttempts = 0;
@@ -2230,19 +2344,14 @@ document.addEventListener('submit', async (e) => {
       return;
     }
     ui.appLockAttempts += 1;
+    const failMsg = recordPinResult(false);
     if (pinInput) {
       pinInput.value = '';
       pinInput.focus();
     }
     if (errorEl) {
-      errorEl.textContent = ui.appLockAttempts >= 5
-        ? 'PIN incorrecto. Se bloquearán nuevos intentos durante 30 segundos.'
-        : 'PIN incorrecto. Comprueba los 6 dígitos e inténtalo de nuevo.';
+      errorEl.textContent = failMsg;
       errorEl.hidden = false;
-    }
-    if (ui.appLockAttempts >= 5) {
-      ui.appLockAttempts = 0;
-      ui.appLockRetryAt = Date.now() + 30_000;
     }
     return;
   }
@@ -2256,17 +2365,26 @@ document.addEventListener('submit', async (e) => {
       if (errEl) { errEl.textContent = 'Introduce el PIN de administrador de 6 dígitos.'; errEl.style.display = 'flex'; }
       return;
     }
+    const waitMsg = pinLockMessage();
+    if (waitMsg) {
+      if (errEl) { errEl.textContent = waitMsg; errEl.style.display = 'flex'; }
+      return;
+    }
     const pinCheck = await verifySecretHash(pinVal, state.adminPinSalt || '', state.adminPinHash);
     if (pinCheck.ok) {
       if (pinCheck.legacy) {
         state.adminPinHash = await hashSecretWithSalt(pinVal, state.adminPinSalt || '');
         await saveState();
       }
+      recordPinResult(true);
       const fn = context.pendingAdminActionFn;
       closePinPrompt();
       if (typeof fn === 'function') await fn();
     } else if (errEl) {
-      errEl.textContent = 'PIN incorrecto. Puedes usar tu clave de recuperación si lo olvidaste.';
+      const failMsg = recordPinResult(false);
+      errEl.textContent = failMsg.startsWith('PIN incorrecto. Comprueba')
+        ? 'PIN incorrecto. Puedes usar tu clave de recuperación si lo olvidaste.'
+        : failMsg;
       errEl.style.display = 'flex';
     }
     return;

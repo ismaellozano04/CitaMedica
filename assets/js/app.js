@@ -223,6 +223,8 @@
           adminRecoverySalt: '',
           memberAssignments: {},
           localHealthCards: {},
+          cloudFamiliesCache: [],
+          lastCloudFamilyId: '',
           activeFamilyId: '',
           activeFamilyName: '',
           updatedAt: Date.now(),
@@ -328,6 +330,7 @@
         cloudRecoverOpen: false,
         cloudMembers: [],
         cloudSections: {},
+        showNameForm: false,
         cloudLastJoinCode: '',
         apptListLimit: 8,
         apptListKey: '',
@@ -396,11 +399,15 @@
         await ensureServerConsent();
         const families = await familyCloud.listFamilies();
         ui.cloudFamilies = families;
+        // Guardamos la lista y la última familia elegida para que aparezcan al abrir la app.
+        state.cloudFamiliesCache = families.map(f => ({ id: f.id, name: f.name, role: f.role }));
         if (!families.some(family => family.id === ui.cloudSelectedFamilyId)) {
+          const remembered = families.some(family => family.id === state.lastCloudFamilyId) ? state.lastCloudFamilyId : '';
           ui.cloudSelectedFamilyId = families.some(family => family.id === state.activeFamilyId)
             ? state.activeFamilyId
-            : (families[0]?.id || '');
+            : (remembered || families[0]?.id || '');
         }
+        saveState();
         return families;
       }
 
@@ -410,6 +417,11 @@
           const { data, error } = await supabaseClient.auth.getSession();
           if (error) throw error;
           ui.cloudUser = data.session?.user || null;
+          // Muestra de inmediato las familias guardadas; luego se sincronizan con el servidor.
+          if (ui.cloudUser && !ui.cloudFamilies.length && state.cloudFamiliesCache && state.cloudFamiliesCache.length) {
+            ui.cloudFamilies = state.cloudFamiliesCache.slice();
+            ui.cloudSelectedFamilyId = state.lastCloudFamilyId || ui.cloudFamilies[0].id;
+          }
           ui.cloudPasswordRecovery = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
           if (ui.cloudUser) await refreshCloudFamilies();
           renderPreservingFocus();
@@ -531,6 +543,7 @@
         ui.cloudActiveRole = '';
         ui.cloudFamilies = [];
         ui.cloudSelectedFamilyId = '';
+        state.cloudFamiliesCache = [];
         ui.cloudLastInviteToken = '';
         ui.syncStatusText = 'Local';
         state.activeFamilyId = '';
@@ -576,6 +589,10 @@
         if (!ui.cloudUser || !key) return;
         ui.cloudAutoOpening = true;
         try {
+          if (!ui.cloudFamilies.length && state.cloudFamiliesCache && state.cloudFamiliesCache.length) {
+            ui.cloudFamilies = state.cloudFamiliesCache.slice();
+            ui.cloudSelectedFamilyId = state.lastCloudFamilyId || ui.cloudFamilies[0].id;
+          }
           if (!ui.cloudFamilies.length) await refreshCloudFamilies();
           await openCloudFamily(state.activeFamilyId, key);
         } catch (error) {
@@ -814,11 +831,37 @@
         ui.cloudMessage = memberId ? 'Perfil de familiar guardado.' : 'Perfil de familiar quitado.';
       }
 
+      function saveRecoveryFile(code, label = 'Clave de recuperación de familia') {
+        if (!code) return;
+        const text = 'Galenia · ' + label + '\n\n' + code + '\n\nGuárdala en un lugar seguro. Sin ella y sin la contraseña de la familia no se puede recuperar.\n';
+        const blob = new Blob([text], { type: 'text/plain' });
+        const filename = 'clave-recuperacion-galenia.txt';
+        if (platform && platform.isNative && platform.shareFile) {
+          platform.shareFile({ blob, filename, title: 'Clave de recuperación' }).catch(() => {});
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
       async function createRecoveryCode() {
         const code = generateLongRecoveryCode();
         await familyCloud.saveRecoveryEnvelope(code);
         ui.cloudRecoveryCode = code;
-        ui.cloudMessage = 'Clave de recuperación creada. Guárdala en papel: se muestra solo ahora.';
+        ui.cloudMessage = 'Clave de recuperación creada. Guárdala ahora: se oculta en un minuto.';
+        clearTimeout(ui.recoveryTimer);
+        ui.recoveryTimer = setTimeout(() => {
+          if (ui.cloudRecoveryCode === code) {
+            ui.cloudRecoveryCode = '';
+            render();
+          }
+        }, 60000);
         return code;
       }
 
@@ -1508,21 +1551,19 @@
         const content = document.getElementById('emergencyContent');
         content.innerHTML = `
           <div class="stack-md">
-            <div class="row-between">
-              <div class="row-wrap">
-                <span class="icon-btn emergency-btn" style="width:40px;height:40px;">${ICONS.crossShield}</span>
-                <div>
-                  <h2 style="margin:0;font-size:1.15rem;">Ficha de Emergencia</h2>
-                  <div class="xs-text muted">Alergias, grupo sanguíneo y tarjetas</div>
-                </div>
+            <div class="emergency-head">
+              <span class="emergency-shield" aria-hidden="true">${ICONS.crossShield}</span>
+              <div class="emergency-title">
+                <h2>Ficha de Emergencia</h2>
+                <div class="xs-text muted">Alergias, grupo sanguíneo y tarjetas</div>
               </div>
-              <a href="tel:112" class="btn btn-sm" style="background:var(--danger);color:#FFF;">
+              <a href="tel:112" class="btn btn-sm call-112-btn emergency-call">
                 ${ICONS.phone} Llamar 112
               </a>
             </div>
             <div class="stack-sm">
               ${state.members.length ? state.members.map(m => `
-                <div class="card" style="padding:13px 15px;">
+                <div class="card" style="padding:9px 12px;">
                   <div class="row-between">
                     <div class="row-wrap">
                       <span class="person-avatar sm" style="--person-color:${m.color}">${esc(m.name[0])}</span>
@@ -1530,11 +1571,11 @@
                     </div>
                     <span class="status-pill" style="font-weight:800;">Grupo ${esc(m.blood || '—')}</span>
                   </div>
-                  <div class="sm-text stack-xs" style="margin-top:8px;">
+                  <div class="sm-text stack-xs" style="margin-top:6px;">
                     <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(m.allergies || 'Ninguna conocida')}</strong></div>
                     <div class="row-between">
-                      <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
-                      ${m.healthCard ? `<button type="button" class="btn btn-secondary btn-xs no-print" data-action="copy-text" data-text="${esc(m.healthCard)}">Copiar</button>` : ''}
+                      <span class="sensitive"><span class="muted">Tarjeta sanitaria:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
+                      ${m.healthCard ? (ui.copiedText === m.healthCard ? `<button type="button" class="btn btn-secondary btn-xs copy-done no-print" disabled>${ICONS.check} Copiado</button>` : `<button type="button" class="copy-icon-btn no-print" data-action="copy-text" data-text="${esc(m.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>`) : ''}
                     </div>
                     <div><span class="muted">Notas médicas:</span> ${esc(m.conditions || 'Sin notas')}</div>
                   </div>
@@ -2433,7 +2474,7 @@
         getState: () => state,
         ui, APP_VERSION, ICONS, MEMBER_COLORS, BLOOD_GROUPS, PREP_OPTIONS,
         CORE_SPECIALTIES, EXTRA_SPECIALTIES, TIME_SLOTS, MONTHS_ES, DAYS_SHORT,
-        FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS, esc, futureDateStr,
+        showSyncToast, FAMILY_CODE_MIN, FAMILY_CODE_MAX, BACKUP_PASS_MIN, PRIVACY_VERSION, TERMS_VERSION, MIN_AGE_YEARS, esc, futureDateStr,
         normalizeHexColor, areColorsSimilar,
         formatShortDate, parseApptDateTime, isPastAppt, getDaysDiff, getStatusBadge,
         getPrepInfo, findConflict, getMember
@@ -2478,7 +2519,30 @@
         platform.replaceReminders(items).catch(error => console.error('No se pudieron programar los recordatorios.', error));
       }
 
+      /* Botón "Mostrar" en todos los campos de contraseña y PIN */
+      function enhancePasswordFields() {
+        document.querySelectorAll('input[type="password"]').forEach(input => {
+          if (input.parentElement && input.parentElement.classList.contains('pw-wrap')) return;
+          const wrap = document.createElement('span');
+          wrap.className = 'pw-wrap';
+          if (input.getAttribute('style')) wrap.setAttribute('style', input.getAttribute('style'));
+          input.parentNode.insertBefore(wrap, input);
+          wrap.appendChild(input);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'pw-toggle';
+          btn.dataset.action = 'toggle-pw';
+          btn.innerHTML = ICONS.eye;
+          btn.setAttribute('aria-label', 'Mostrar contraseña');
+          btn.title = 'Mostrar contraseña';
+          wrap.appendChild(btn);
+        });
+      }
       function render() {
+        renderCore();
+        enhancePasswordFields();
+      }
+      function renderCore() {
         try {
           applyPreferences();
           syncReminders();
@@ -2547,7 +2611,7 @@
           closePrivacyPolicy, defaultState, decryptPayload, downloadICS, encryptPayload, flushPendingSave, formatShortDate, generateRecoveryCode,
           areColorsSimilar, normalizeHexColor, hashSecretWithSalt, verifySecretHash, openCipModal, openDialog, openEmergencyModal, openPrivacyPolicy, 
           randomSaltHex, refreshFamilyHash, render, renderCipModalContent,
-          acceptCloudInvite, createCloudFamily, createRecoveryCode, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
+          acceptCloudInvite, createCloudFamily, createRecoveryCode, saveRecoveryFile, recoverFamilyWithCode, updateProfileName, setMyMemberForFamily, deleteFamilyWithPassphrase, createCloudInvite, openCloudFamily, refreshFamilyMembers, removeCloudMember, cancelCloudInvite, changeFamilyPassphrase, createCloudJoinCode, joinCloudFamilyWithCode,
           refreshCloudFamilies, resolveFamilyConflictLocal, resolveFamilyConflictRemote,
           signInCloudAccount, signInWithGoogleAccount, signOutCloudAccount, signUpCloudAccount, sendCloudPasswordReset,
           completeCloudPasswordRecovery, syncActiveFamilyNow, lockCloudFamily, deleteCloudFamily,

@@ -372,7 +372,7 @@
       }
       const bytes = new Uint8Array(16);
       window.crypto.getRandomValues(bytes);
-      // 32 caracteres: cada byte mapea sin sesgo porque 256 es múltiplo de 32.
+      // 16 caracteres (80 bits): cada byte mapea sin sesgo porque 256 es múltiplo de 32.
       const chars = Array.from(bytes, b => JOIN_CODE_ALPHABET[b % 32]).join('');
       return chars.match(/.{1,4}/g).join('-');
     }

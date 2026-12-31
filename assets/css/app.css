@@ -296,7 +296,7 @@ body.privacy-on .sensitive {
 
 @media (max-width: 679px) {
   .app-shell {
-    padding-bottom: calc(160px + env(safe-area-inset-bottom));
+    padding-bottom: calc(124px + env(safe-area-inset-bottom));
   }
   .topbar-actions { gap: 5px; }
   .bottom-dock-wrap { padding-left: 12px; padding-right: 12px; }
@@ -1020,9 +1020,9 @@ body.privacy-on .sensitive {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 34px;
+  bottom: calc(38px + env(safe-area-inset-bottom));
   z-index: 50;
-  padding: 6px 16px calc(10px + env(safe-area-inset-bottom));
+  padding: 6px 16px 0;
   pointer-events: none;
   display: flex;
   justify-content: center;
@@ -1495,9 +1495,9 @@ details.cloud-block.cloud-collapse[open] {
 .role-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px 10px;
+  padding: 3px 11px;
   border-radius: 999px;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
@@ -1990,6 +1990,15 @@ button[data-action="del-vac"]:hover {
   box-sizing: border-box;
 }
 
+
+/* Títulos de sección plegables: mismo tamaño en toda la app */
+summary.sec-summary {
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  color: var(--text) !important;
+  line-height: 1.3 !important;
+  padding: 12px 0 !important;
+}
 /* ---- Misma letra SOLO para las etiquetas (labels) ---- */
 .field-label,
 .member-edit-details label {
@@ -2008,3 +2017,243 @@ button[data-action="del-vac"]:hover {
   line-height: 1.35 !important;
   margin-top: -2px !important;
 }
+
+/* Miembro extra de Galenia Pro (vista previa) */
+.pro-addon {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--border-strong);
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+}
+
+/* Llamar 112 siempre en rojo, aunque haya reglas generales de botones */
+.btn.btn-danger-solid,
+.btn.call-112-btn {
+  background: var(--danger) !important;
+  color: #fff !important;
+  border: 1px solid var(--danger) !important;
+}
+
+/* Copiar tarjeta: icono pequeño */
+.copy-icon-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-elevated);
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+.copy-icon-btn:hover { border-color: var(--border-strong); }
+
+/* Cerrar sesión: botón contorneado, distinto de las acciones principales */
+.btn.btn-outline-neutral {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  gap: 8px;
+}
+
+/* Llamar 112 dentro de filas (row-between) también en rojo */
+.row-between > .btn.call-112-btn,
+.btn.btn-danger-solid.call-112-btn {
+  background: var(--danger) !important;
+  color: #fff !important;
+  border: 1px solid var(--danger) !important;
+}
+
+/* Llamar 112: mismo diseño que el botón de escudo de la barra superior */
+.btn.call-112-btn,
+.row-between > .btn.call-112-btn {
+  background: var(--danger-soft) !important;
+  color: var(--danger) !important;
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border)) !important;
+}
+
+/* Copiado: botón que ocupa el lugar del icono, con el check */
+.btn.copy-done {
+  gap: 6px;
+  min-width: 118px;
+  color: var(--primary) !important;
+  border-color: var(--primary) !important;
+  opacity: 1 !important;
+}
+
+/* Cerrar sesión junto al nombre de la cuenta */
+.cloud-block-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.cloud-block-head .btn-outline-neutral {
+  margin-left: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Clave de recuperación: copiar y guardar en archivo */
+.recovery-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Botones de PIN: mismo tamaño */
+.pin-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(104px, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+.pin-actions .btn { min-height: 40px; }
+
+/* Copiado en una sola línea */
+.btn.copy-done { white-space: nowrap; }
+.copy-icon-btn svg { width: 16px; height: 16px; stroke: currentColor; flex-shrink: 0; }
+
+/* Ficha de emergencia: escudo al lado del título */
+.emergency-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.emergency-shield {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border));
+  flex-shrink: 0;
+}
+.emergency-title { min-width: 0; }
+.emergency-title h2 { margin: 0; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.emergency-title .xs-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn.emergency-call {
+  height: 36px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+.btn.emergency-call svg { width: 14px; height: 14px; }
+
+/* PIN con un solo botón: alineado a la derecha */
+.pin-actions.pin-actions-single {
+  grid-template-columns: auto;
+  margin-left: auto;
+}
+.pin-actions.pin-actions-single .btn { min-width: 128px; }
+
+/* Cerrar sesión: discreto */
+.btn.btn-quiet {
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.btn.btn-quiet:hover { color: var(--text); text-decoration: underline; }
+
+/* Copiado en la ficha: el botón crece para mostrar el texto */
+.copy-icon-btn.copy-done { width: auto; min-width: 118px; padding: 0 12px; font-size: 0.8rem; }
+
+/* Confirmación en el botón: aparece con un pequeño rebote */
+@keyframes galenia-flash-pop {
+  0% { transform: scale(0.94); }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+.btn.flash-ok { animation: galenia-flash-pop 0.3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .btn.flash-ok { animation: none; } }
+
+/* Cerrar sesión: icono rojo junto al nombre */
+.cloud-block-head { align-items: center; }
+.cloud-block-head > .member-main { flex: 1; min-width: 0; }
+.logout-icon-btn {
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border));
+  cursor: pointer;
+}
+.logout-icon-btn svg { width: 18px; height: 18px; stroke: currentColor; }
+.logout-icon-btn:hover { filter: brightness(1.08); }
+.logout-icon-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Botones de acción de seguridad: mismo ancho en todas las filas */
+.btn.btn-row-action {
+  width: 132px !important;
+  min-width: 132px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 12px !important;
+  justify-content: center;
+  white-space: nowrap;
+}
+.pin-actions { grid-template-columns: repeat(2, 132px); }
+.pin-actions.pin-actions-single { grid-template-columns: 132px; margin-left: auto; }
+
+/* Campos con botón Guardar: misma altura y ancho en nombre y correo */
+.datetime-row.save-field-row { align-items: stretch; }
+.datetime-row.save-field-row > .input-box { min-height: 46px; }
+.btn.btn-save-field {
+  width: 150px;
+  min-width: 150px;
+  min-height: 46px;
+  justify-content: center;
+  white-space: nowrap;
+}
+/* Selector de color: el personalizado tiene la misma altura que los demás */
+.member-color-custom { min-height: 42px; height: 42px; }
+.member-color-custom-swatch:not(.selected) {
+  background: transparent;
+  color: var(--text);
+  border: 2px dashed var(--text-muted);
+  box-shadow: none;
+}
+
+/* Mostrar u ocultar contraseña */
+.pw-wrap { position: relative; display: block; min-width: 0; }
+.pw-wrap > input { width: 100%; padding-right: 48px !important; }
+.pw-toggle {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.pw-toggle svg { width: 18px; height: 18px; }
+.pw-toggle:hover { color: var(--text); }
