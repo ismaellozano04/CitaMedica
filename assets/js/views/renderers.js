@@ -48,7 +48,7 @@
             ${isPresetColor ? '' : `
             <label class="member-color-custom" title="${esc(customColorLabel)}">
               <span class="member-color-custom-swatch ${isPresetColor ? '' : 'selected'}" style="--swatch-color:${selectedColor};" aria-hidden="true">${isPresetColor ? '+' : '✓'}</span>
-              <span class="member-color-custom-label">${isPresetColor ? 'Personalizar' : 'Personalizado'}</span>
+              ${isPresetColor ? '' : '<span class="member-color-custom-label">Personalizado</span>'}
               <input
                 type="color"
                 class="member-color-custom-input"
@@ -1425,6 +1425,14 @@ function renderCloudAccessPanel(forceOpen = false) {
            })()}
            <button type="button" class="logout-icon-btn" data-action="cloud-sign-out" aria-label="Cerrar sesión" title="Cerrar sesión" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout}</button>
          </div>
+
+         <form id="cloudProfileForm" class="cloud-form">
+           <div class="field">
+             <label class="field-label" for="cloudProfileNameInput">Tu nombre visible</label>
+             <input id="cloudProfileNameInput" class="input-box" type="text" maxlength="60" autocomplete="name" value="${esc((ui.cloudUser.user_metadata || {}).full_name || '')}" placeholder="Ej.: Ismael" required />
+           </div>
+           <button type="submit" class="btn btn-secondary btn-sm btn-block" ${ui.cloudBusy ? 'disabled' : ''}>Guardar nombre</button>
+         </form>
 
          ${ui.cloudUnlocked && state.activeFamilyId ? `
            <div class="field">
