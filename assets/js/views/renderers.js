@@ -265,7 +265,7 @@ function renderLogin() {
             <div class="bold sm-text">Urgencias médicas</div>
             <div class="xs-text muted">Acceso directo al teléfono europeo 112</div>
           </div>
-          <a href="tel:112" class="btn btn-danger-soft btn-sm">
+          <a href="tel:112" class="btn btn-danger-solid btn-sm">
             ${ICONS.phone} Llamar 112
           </a>
         </div>
