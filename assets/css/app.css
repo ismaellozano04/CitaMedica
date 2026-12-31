@@ -2118,3 +2118,49 @@ summary.sec-summary {
 /* Copiado en una sola línea */
 .btn.copy-done { white-space: nowrap; }
 .copy-icon-btn svg { width: 16px; height: 16px; stroke: currentColor; flex-shrink: 0; }
+
+/* Ficha de emergencia: escudo al lado del título */
+.emergency-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.emergency-shield {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--border));
+  flex-shrink: 0;
+}
+.emergency-title { flex: 1; min-width: 160px; }
+.emergency-title h2 { margin: 0; font-size: 1.15rem; }
+.btn.emergency-call {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* PIN con un solo botón: alineado a la derecha */
+.pin-actions-single { grid-template-columns: minmax(112px, auto); justify-content: end; }
+
+/* Cerrar sesión: discreto */
+.btn.btn-quiet {
+  background: transparent;
+  color: var(--text-muted);
+  border: 0;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.btn.btn-quiet:hover { color: var(--text); text-decoration: underline; }
+
+/* Copiado en la ficha: el botón crece para mostrar el texto */
+.copy-icon-btn.copy-done { width: auto; min-width: 118px; padding: 0 12px; font-size: 0.8rem; }

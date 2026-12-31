@@ -1421,7 +1421,6 @@ function renderCloudAccessPanel(forceOpen = false) {
                </div>
              </div>`;
            })()}
-           <button type="button" class="btn btn-outline-neutral btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout} Cerrar sesión</button>
          </div>
 
          <form id="cloudProfileForm" class="cloud-form">
@@ -1443,6 +1442,7 @@ function renderCloudAccessPanel(forceOpen = false) {
            </div>
          ` : ''}
 
+         <button type="button" class="btn btn-quiet btn-sm" data-action="cloud-sign-out" ${ui.cloudBusy ? 'disabled' : ''}>${ICONS.logout} Cerrar sesión</button>
          <button type="button" class="btn btn-danger-soft btn-sm btn-block" data-action="delete-cloud-account" ${ui.cloudBusy ? 'disabled' : ''}>Eliminar mi cuenta y datos remotos</button>
        </div>
 
@@ -1894,7 +1894,7 @@ function renderAjustesView() {
 
                 <div id="memberDetails_${idx}" class="member-edit-details stack-sm" ${ui.expandedMemberId === m.id ? '' : 'hidden'}>
                   <div class="field">
-                    <label class="field-label xs-text" for="memberName_${idx}">Nombre del familiar</label>
+                    <label class="field-label xs-text" for="memberName_${idx}">Nombre</label>
                     <div class="datetime-row" style="grid-template-columns:minmax(0,1fr) auto;">
                       <input id="memberName_${idx}" class="input-box" type="text" maxlength="80" value="${esc(m.name)}" aria-label="Nombre del familiar" />
                       <button type="button" class="btn btn-secondary btn-sm" data-action="save-member-name" data-member-index="${idx}">Guardar nombre</button>
@@ -1923,8 +1923,8 @@ function renderAjustesView() {
                       </select>
                     </div>
                     <div class="field">
-                      <label class="field-label xs-text" for="memberCard_${idx}">Tarjeta sanitaria del país/región</label>
-                      <input id="memberCard_${idx}" class="input-box sensitive" data-member-card="${idx}" value="${esc(m.healthCard || '')}" placeholder="País/región y número" />
+                      <label class="field-label xs-text" for="memberCard_${idx}">Tarjeta sanitaria</label>
+                      <input id="memberCard_${idx}" class="input-box sensitive" data-member-card="${idx}" value="${esc(m.healthCard || '')}" placeholder="Ej. España · 12345" />
                     </div>
                   </div>
 
@@ -2043,7 +2043,7 @@ function renderAjustesView() {
                 <div class="bold sm-text">PIN de administrador (6 dígitos)</div>
                 <div class="xs-text muted">${hasAdminPin ? 'Activo ✓ · Protege exportación, borrado y ajustes' : 'Opcional · Recomendado si lo usan personas mayores'}</div>
               </div>
-              <div class="pin-actions">
+              <div class="${hasAdminPin ? 'pin-actions' : 'pin-actions pin-actions-single'}">
                 ${hasAdminPin ? `
                   <button type="button" class="btn btn-secondary btn-sm" data-action="change-admin-pin">Cambiar</button>
                   <button type="button" class="btn btn-danger-soft btn-sm" data-action="remove-pin">Quitar</button>

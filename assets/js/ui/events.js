@@ -559,11 +559,18 @@ document.addEventListener('click', async (e) => {
   if (action === 'copy-text') {
     const txt = target.dataset.text || '';
     if (txt) {
+      const btn = target;
       const showCopied = () => {
-        ui.copiedText = txt;
-        clearTimeout(ui.copiedTimer);
-        ui.copiedTimer = setTimeout(() => { ui.copiedText = ''; render(); }, 2000);
-        render();
+        if (btn.dataset.copied === '1') return;
+        const original = btn.innerHTML;
+        btn.dataset.copied = '1';
+        btn.classList.add('copy-done');
+        btn.textContent = 'Copiado ✓';
+        setTimeout(() => {
+          btn.innerHTML = original;
+          btn.classList.remove('copy-done');
+          delete btn.dataset.copied;
+        }, 2000);
       };
       const fallbackCopy = () => {
         const ta = document.createElement('textarea');

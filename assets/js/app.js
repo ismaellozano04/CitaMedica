@@ -1550,15 +1550,13 @@
         const content = document.getElementById('emergencyContent');
         content.innerHTML = `
           <div class="stack-md">
-            <div class="row-between">
-              <div class="row-wrap">
-                <span class="icon-btn emergency-btn" style="width:40px;height:40px;">${ICONS.crossShield}</span>
-                <div>
-                  <h2 style="margin:0;font-size:1.15rem;">Ficha de Emergencia</h2>
-                  <div class="xs-text muted">Alergias, grupo sanguíneo y tarjetas</div>
-                </div>
+            <div class="emergency-head">
+              <span class="emergency-shield" aria-hidden="true">${ICONS.crossShield}</span>
+              <div class="emergency-title">
+                <h2>Ficha de Emergencia</h2>
+                <div class="xs-text muted">Alergias, grupo sanguíneo y tarjetas</div>
               </div>
-              <a href="tel:112" class="btn btn-sm call-112-btn">
+              <a href="tel:112" class="btn btn-sm call-112-btn emergency-call">
                 ${ICONS.phone} Llamar 112
               </a>
             </div>
