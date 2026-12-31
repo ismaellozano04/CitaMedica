@@ -1573,7 +1573,7 @@
                   <div class="sm-text stack-xs" style="margin-top:6px;">
                     <div><span class="muted">Alergias:</span> <strong style="color:var(--danger);">${esc(m.allergies || 'Ninguna conocida')}</strong></div>
                     <div class="row-between">
-                      <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
+                      <span class="sensitive"><span class="muted">Tarjeta sanitaria:</span> <strong>${esc(m.healthCard || 'Sin registrar')}</strong></span>
                       ${m.healthCard ? (ui.copiedText === m.healthCard ? `<button type="button" class="btn btn-secondary btn-xs copy-done no-print" disabled>${ICONS.check} Copiado</button>` : `<button type="button" class="copy-icon-btn no-print" data-action="copy-text" data-text="${esc(m.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>`) : ''}
                     </div>
                     <div><span class="muted">Notas médicas:</span> ${esc(m.conditions || 'Sin notas')}</div>

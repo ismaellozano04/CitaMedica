@@ -589,7 +589,7 @@ function renderCitasView() {
           ${ui.expandedMedicalId === selectedMember.id ? `
             <div class="sm-text sensitive stack-xs" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
               <div class="row-between">
-                <span class="sensitive"><span class="muted">Tarjeta local:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
+                <span class="sensitive"><span class="muted">Tarjeta sanitaria:</span> <strong>${esc(selectedMember.healthCard || 'Sin registrar')}</strong></span>
                 <div class="row-wrap">
                   <button type="button" class="btn btn-secondary btn-xs" data-action="open-cip-person" data-person="${selectedMember.id}">Mostrar grande</button>
                   ${selectedMember.healthCard ? (ui.copiedText === selectedMember.healthCard ? `<button type="button" class="btn btn-secondary btn-xs copy-done" disabled>${ICONS.check} Copiado</button>` : `<button type="button" class="copy-icon-btn" data-action="copy-text" data-text="${esc(selectedMember.healthCard)}" aria-label="Copiar tarjeta" title="Copiar tarjeta">${ICONS.copy}</button>`) : ''}
@@ -2093,7 +2093,7 @@ function renderAjustesView() {
 
             ${ui.generatedRecoveryCode ? `
               <div class="card stack-sm" style="background:var(--surface-elevated);border-color:var(--primary);">
-                <div class="bold sm-text" style="color:var(--primary);">${ICONS.key} Clave de recuperación de un solo uso</div>
+                <div class="bold sm-text" style="color:var(--primary);">${ICONS.key} Clave de recuperación</div>
                 <div class="xs-text muted">Guarda esta clave en tu propio móvil. Permite restablecer el PIN de 6 dígitos si tus padres lo olvidan:</div>
                 <div class="cip-big-code" style="font-size:1.2rem;background:var(--surface);">${esc(ui.generatedRecoveryCode)}</div>
                 <div class="xs-text muted">Se oculta en un minuto. Guárdala ahora.</div>

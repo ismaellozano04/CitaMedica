@@ -1,4 +1,18 @@
 // Cada paso empieza arriba, después del render (así no hay que subir a mano).
+/* Confirmación visual en el propio botón (Copiado ✓ / Guardado ✓) */
+function flashButtonLabel(btn, text) {
+  if (!btn || btn.dataset.flashing === '1') return;
+  const original = btn.innerHTML;
+  btn.dataset.flashing = '1';
+  btn.classList.add('copy-done', 'flash-ok');
+  btn.textContent = text;
+  setTimeout(() => {
+    btn.innerHTML = original;
+    btn.classList.remove('copy-done', 'flash-ok');
+    delete btn.dataset.flashing;
+  }, 2000);
+}
+
 function scrollWizardTop() {
   const go = () => {
     window.scrollTo(0, 0);
@@ -259,11 +273,13 @@ document.addEventListener('click', async (e) => {
   }
 
   if (action === 'save-admin-recovery-file') {
-    saveRecoveryFile(ui.generatedRecoveryCode, 'Clave de recuperación del PIN de administrador');
+    saveRecoveryFile(ui.generatedRecoveryCode, 'Clave de recuperación');
+    flashButtonLabel(target, 'Guardado ✓');
     return;
   }
   if (action === 'cloud-save-recovery-file') {
     saveRecoveryFile(ui.cloudRecoveryCode);
+    flashButtonLabel(target, 'Guardado ✓');
     return;
   }
   if (action === 'cloud-create-recovery') {
@@ -560,18 +576,7 @@ document.addEventListener('click', async (e) => {
     const txt = target.dataset.text || '';
     if (txt) {
       const btn = target;
-      const showCopied = () => {
-        if (btn.dataset.copied === '1') return;
-        const original = btn.innerHTML;
-        btn.dataset.copied = '1';
-        btn.classList.add('copy-done');
-        btn.textContent = 'Copiado ✓';
-        setTimeout(() => {
-          btn.innerHTML = original;
-          btn.classList.remove('copy-done');
-          delete btn.dataset.copied;
-        }, 2000);
-      };
+      const showCopied = () => flashButtonLabel(btn, 'Copiado ✓');
       const fallbackCopy = () => {
         const ta = document.createElement('textarea');
         ta.value = txt;
