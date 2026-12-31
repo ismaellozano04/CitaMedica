@@ -45,6 +45,7 @@
                 ></button>
               `;
             }).join('')}
+            ${isPresetColor ? '' : `
             <label class="member-color-custom" title="${esc(customColorLabel)}">
               <span class="member-color-custom-swatch ${isPresetColor ? '' : 'selected'}" style="--swatch-color:${selectedColor};" aria-hidden="true">${isPresetColor ? '+' : '✓'}</span>
               <span class="member-color-custom-label">${isPresetColor ? 'Personalizar' : 'Personalizado'}</span>
@@ -57,6 +58,7 @@
                 aria-label="${esc(customColorLabel)}"
               />
             </label>
+            `}
           </div>
           ${similarMember ? `<span class="member-color-warning" role="status">Este color es demasiado parecido al de ${esc(similarMember.name)}. Cambia uno para distinguirlos.</span>` : ''}
         `;
@@ -1887,17 +1889,17 @@ function renderAjustesView() {
                 <div id="memberDetails_${idx}" class="member-edit-details stack-sm" ${ui.expandedMemberId === m.id ? '' : 'hidden'}>
                   <div class="field">
                     <label class="field-label xs-text" for="memberName_${idx}">Nombre</label>
-                    <div class="datetime-row" style="grid-template-columns:minmax(0,1fr) auto;">
+                    <div class="datetime-row save-field-row" style="grid-template-columns:minmax(0,1fr) auto;">
                       <input id="memberName_${idx}" class="input-box" type="text" maxlength="80" value="${esc(m.name)}" aria-label="Nombre del familiar" />
-                      <button type="button" class="btn btn-secondary btn-sm" data-action="save-member-name" data-member-index="${idx}">Guardar nombre</button>
+                      <button type="button" class="btn btn-secondary btn-save-field" data-action="save-member-name" data-member-index="${idx}">Guardar nombre</button>
                     </div>
                   </div>
 
                   <div class="field">
                     <label class="field-label xs-text" for="memberEmail_${idx}">Correo para invitaciones (opcional)</label>
-                    <div class="datetime-row" style="grid-template-columns:minmax(0,1fr) auto;">
+                    <div class="datetime-row save-field-row" style="grid-template-columns:minmax(0,1fr) auto;">
                       <input id="memberEmail_${idx}" class="input-box sensitive" type="email" autocomplete="email" value="${esc(m.email || '')}" aria-label="Correo para invitar a ${esc(m.name)}" />
-                      <button type="button" class="btn btn-secondary btn-sm" data-action="save-member-email" data-member-index="${idx}">Guardar correo</button>
+                      <button type="button" class="btn btn-secondary btn-save-field" data-action="save-member-email" data-member-index="${idx}">Guardar correo</button>
                     </div>
                     <div class="xs-text muted cipher-hint">Se guarda cifrado en este dispositivo. Galenia no consulta los miembros de Google o Apple.</div>
                   </div>
