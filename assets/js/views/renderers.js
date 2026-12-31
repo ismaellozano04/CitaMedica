@@ -45,7 +45,6 @@
                 ></button>
               `;
             }).join('')}
-            ${isPresetColor ? '' : `
             <label class="member-color-custom" title="${esc(customColorLabel)}">
               <span class="member-color-custom-swatch ${isPresetColor ? '' : 'selected'}" style="--swatch-color:${selectedColor};" aria-hidden="true">${isPresetColor ? '+' : '✓'}</span>
               ${isPresetColor ? '' : '<span class="member-color-custom-label">Personalizado</span>'}
@@ -58,7 +57,6 @@
                 aria-label="${esc(customColorLabel)}"
               />
             </label>
-            `}
           </div>
           ${similarMember ? `<span class="member-color-warning" role="status">Este color es demasiado parecido al de ${esc(similarMember.name)}. Cambia uno para distinguirlos.</span>` : ''}
         `;
@@ -1944,7 +1942,7 @@ function renderAjustesView() {
               </div>
             `).join('')}
 
-            <details class="stack-details stack-sm" style="padding-top:12px;border-top:1px solid var(--border);">
+            <details data-section="addMember" class="stack-details stack-sm" style="padding-top:12px;border-top:1px solid var(--border);" ${ui.cloudSections.addMember ? 'open' : ''}>
               <summary class="sec-summary">Añadir nuevo familiar</summary>
               <div class="datetime-row">
                 <div class="field">

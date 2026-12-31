@@ -2203,6 +2203,8 @@ summary.sec-summary {
 .btn.btn-row-action {
   width: 132px;
   min-width: 132px;
+  height: 40px;
+  min-height: 40px;
   justify-content: center;
   white-space: nowrap;
 }
