@@ -511,7 +511,6 @@ function renderCitasView() {
 
   const selectedMember = ui.filterPerson !== 'all' ? getMember(ui.filterPerson) : null;
 
-  // Listado de 8 citas por persona y pestaña; «Ver más» añade 8 más.
   const limitKey = `${ui.statusTab}|${ui.filterPerson}`;
   if (ui.apptListKey !== limitKey) {
     ui.apptListKey = limitKey;
@@ -1311,7 +1310,7 @@ function renderCloudAccessPanel(forceOpen = false) {
  const cloudEmailCooldown = ui.cloudEmailCooldownUntil > Date.now();
  const familyKeys = state.familyKeys || {};
  const selectedHasKey = !!ui.cloudSelectedFamilyId && !!familyKeys[ui.cloudSelectedFamilyId];
-const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloudSelectedFamilyId) || {}).role || '';
+ const selectedFamilyRole = ((ui.cloudFamilies || []).find(f => f.id === ui.cloudSelectedFamilyId) || {}).role || '';
  const familyOpen = !!state.activeFamilyId && ui.cloudUnlocked;
  const familyName = state.activeFamilyName || activeFamily?.name || 'Familia';
  const isOwner = ui.cloudActiveRole === 'owner';
@@ -1746,7 +1745,7 @@ function renderCloudGate() {
  `;
 }
 
-/* Vista 4: Ajustes con PIN de administrador solo para acciones delicadas + Código de recuperación + Modo sencillo + Salir */
+/* Vista 4: Ajustes */
 function renderAjustesView() {
   if (!ui.newMemberColorChosen) {
     ui.newMemberColor = MEMBER_COLORS.find(option =>
@@ -1770,15 +1769,15 @@ function renderAjustesView() {
 
       ${renderCloudAccessPanel()}
 
-
-      <!-- Centros, plantas y médicos guardados (mismo diseño que el resto de secciones) -->
+      <!-- Centros, plantas y médicos guardados -->
       <div class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accCentersOpen" aria-expanded="${ui.accCentersOpen}">
           <div class="row-wrap">
             <span class="spec-badge" style="width:34px;height:34px;border-radius:10px;">${ICONS.hospital}</span>
             <div>
               <div class="bold sm-text">Centros, plantas y médicos</div>
-              <div class="xs-text muted">${(state.savedCenters || []).length} ${(state.savedCenters || []).length === 1 ? 'centro' : 'centros'} · ${(state.savedRooms || []).length} ${(state.savedRooms || []).length === 1 ? 'planta' : 'plantas'} · ${(state.savedDoctors || []).length} ${(state.savedDoctors || []).length === 1 ? 'médico' : 'médicos'}</div>            </div>
+              <div class="xs-text muted">${(state.savedCenters || []).length} ${(state.savedCenters || []).length === 1 ? 'centro' : 'centros'} · ${(state.savedRooms || []).length} ${(state.savedRooms || []).length === 1 ? 'planta' : 'plantas'} · ${(state.savedDoctors || []).length} ${(state.savedDoctors || []).length === 1 ? 'médico' : 'médicos'}</div>
+            </div>
           </div>
           <span class="accordion-chevron ${ui.accCentersOpen ? 'open' : ''}">${ICONS.chevronDown}</span>
         </button>
@@ -1860,7 +1859,6 @@ function renderAjustesView() {
         ` : ''}
       </div>
 
-
       <!-- 1. Familiares y fichas médicas -->
       <div class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accMembersOpen" aria-expanded="${ui.accMembersOpen}">
@@ -1902,7 +1900,7 @@ function renderAjustesView() {
                       <input id="memberEmail_${idx}" class="input-box sensitive" type="email" autocomplete="email" value="${esc(m.email || '')}" aria-label="Correo para invitar a ${esc(m.name)}" />
                       <button type="button" class="btn btn-secondary btn-sm" data-action="save-member-email" data-member-index="${idx}">Guardar correo</button>
                     </div>
-                    <div class="xs-text muted">Se guarda cifrado en este dispositivo. Galenia no consulta los miembros de Google o Apple.</div>
+                    <div class="xs-text muted cipher-hint">Se guarda cifrado en este dispositivo. Galenia no consulta los miembros de Google o Apple.</div>
                   </div>
 
                   <div class="member-color-row">
@@ -2267,7 +2265,7 @@ function renderAjustesView() {
         ` : ''}
       </div>
 
-      <!-- Galenia Pro: vista previa de diseño (sin cobros ni funciones activas) -->
+      <!-- Galenia Pro: vista previa de diseño -->
       <section class="card stack-md">
         <button type="button" class="accordion-header" data-action="toggle-acc" data-acc="accProOpen" aria-expanded="${!!ui.accProOpen}">
           <div class="row-wrap" style="min-width:0;">
@@ -2339,7 +2337,7 @@ function renderAjustesView() {
         </div>
       </div>
 
-      <!-- Salir al inicio (sin marco extra) -->
+      <!-- Salir al inicio -->
       <button type="button" class="btn btn-secondary btn-block" data-action="logout">
         ${ICONS.logout} Salir a la pantalla de inicio
       </button>
@@ -2410,22 +2408,22 @@ function renderConflictBanner() {
   `;
 }
       return {
-      renderFooter,
-      renderPrivacyPolicy,
-      renderDrawer,
-      renderGdprConsent,
-      renderLogin,
-      renderAppLock,
-      renderHeader,
-      renderApptCard,
-      renderCitasView,
-      renderApptDetail,
-      renderWizardView,
-      renderMedicacionView,
-      renderAjustesView,
-      renderCloudGate,
-      renderDock,
-      renderConflictBanner
+        renderFooter,
+        renderPrivacyPolicy,
+        renderDrawer,
+        renderGdprConsent,
+        renderLogin,
+        renderAppLock,
+        renderHeader,
+        renderApptCard,
+        renderCitasView,
+        renderApptDetail,
+        renderWizardView,
+        renderMedicacionView,
+        renderAjustesView,
+        renderCloudGate,
+        renderDock,
+        renderConflictBanner
       };
     }
   });
