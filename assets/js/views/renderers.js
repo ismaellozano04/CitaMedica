@@ -1954,7 +1954,7 @@ function renderAjustesView() {
               </div>
               <div class="datetime-row">
                 <div class="field">
-                  <label class="field-label" for="newMemberCardInput">País y número de tarjeta sanitaria</label>
+                  <label class="field-label" for="newMemberCardInput">Tarjeta sanitaria</label>
                   <input id="newMemberCardInput" class="input-box sensitive" type="text" placeholder="Ej. España · 12345" value="${esc(ui.newMemberHealthCard)}" />
                 </div>
                 <div class="field">
